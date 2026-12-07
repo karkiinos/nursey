@@ -37,7 +37,7 @@ export const SYSTEM_BLOCKS: Anthropic.Beta.BetaTextBlockParam[] = [
   {
     type: "text",
     text: NURSING_SYSTEM,
-    cache_control: { type: "ephemeral" },
+    cache_control: { type: "ephemeral", ttl: "1h" },
   },
 ];
 
