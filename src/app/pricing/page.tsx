@@ -33,6 +33,10 @@ const FAQS = [
     q: "Are there any hidden usage caps on Pro?",
     a: "We keep Pro generous enough for a full nursing semester: up to 35 lecture uploads per month, up to 100 fresh non-repeating NCLEX questions per lecture, and 300 Ask-My-Notes tutor messages per month.",
   },
+  {
+    q: "Can I use Nursey on my iPhone or iPad?",
+    a: "Yes! Open Nursey in Safari on your iPhone, tap Share → Add to Home Screen, and it launches full-screen like an app—perfect for snapping whiteboard photos in class or reviewing flashcards before clinicals.",
+  },
 ];
 
 export default function PricingPage() {
@@ -129,7 +133,7 @@ export default function PricingPage() {
                 onClick={chooseFree}
                 className="w-full rounded-2xl border border-brand-200 bg-white py-3 text-sm font-semibold text-[#6b4658] hover:bg-brand-50"
               >
-                Switch back to Free (Preview)
+                Switch back to Starter
               </button>
             )}
           </div>
@@ -179,13 +183,13 @@ export default function PricingPage() {
               className="btn-pink w-full rounded-2xl py-3 text-sm font-bold"
             >
               {isPro
-                ? "✨ Future RN Pro Active (Preview)"
+                ? "✨ Future RN Pro Active"
                 : cycle === "yearly"
                   ? `Start Future RN Pro — $${PRICING.pro.priceYearlyTotal}/yr`
                   : `Start Future RN Pro — $${PRICING.pro.priceMonthly}/mo`}
             </button>
             <p className="text-center text-[11px] text-[#8a6578]">
-              Preview mode: activates Pro locally right now so you can test every feature before hooking up Stripe.
+              Cancel anytime in 1 click · Your saved lectures &amp; flashcards always stay put.
             </p>
           </div>
         </div>

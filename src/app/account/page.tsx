@@ -110,9 +110,9 @@ export default function SettingsPage() {
                   <div className="mt-0.5 font-medium text-brand-950">{profile.memberSince}</div>
                 </div>
                 <div className="py-3">
-                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#9e7a8c]">Password</div>
+                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#9e7a8c]">Account status</div>
                   <div className="mt-0.5 leading-relaxed text-[#7a5467]">
-                    Tester &amp; preview mode active (use <code className="rounded bg-brand-50 px-1 text-brand-700">sigma</code> / <code className="rounded bg-brand-50 px-1 text-brand-700">sigma</code> anytime).
+                    Signed in · Your lectures and progress are saved on this device.
                   </div>
                 </div>
               </div>
@@ -211,7 +211,7 @@ export default function SettingsPage() {
                 onClick={() => update({ plan: "free" })}
                 className="rounded-full border border-brand-200 bg-white px-5 py-2.5 text-xs font-bold text-[#6b4658] hover:bg-brand-50"
               >
-                Switch to Free (Test paywalls)
+                Switch to Starter
               </button>
             ) : (
               <button
@@ -227,28 +227,43 @@ export default function SettingsPage() {
           </div>
 
           <div className="mt-5 space-y-5 text-xs">
-            <div>
-              <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#9e7a8c]">Includes</div>
-              <ul className="mt-2 space-y-1.5 text-[#5c394b]">
-                <li>✓ 1 lecture upload ({lectureCount}/{limits.maxLectures} used)</li>
-                <li>✓ 1 NCLEX practice quiz (up to 20 questions with every-option rationales)</li>
-                <li>✓ Ask My Notes ({profile.tutorMessagesUsed}/{limits.maxTutorMessages} chats), study guides &amp; flashcards</li>
-                <li>✓ Learn (Beta): 2 clinical topics per lecture</li>
-              </ul>
-            </div>
+            {isPro ? (
+              <div>
+                <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#9e7a8c]">Your Pro plan includes</div>
+                <ul className="mt-2 space-y-1.5 text-[#4a2b3b]">
+                  <li>✓ <strong>Unlimited lectures</strong> ({lectureCount}/{limits.maxLectures} uploaded this month)</li>
+                  <li>✓ <strong>Up to 100 fresh NCLEX MC &amp; SATA questions</strong> per lecture with every-option rationales</li>
+                  <li>✓ <strong>Ask My Notes tutor</strong> ({profile.tutorMessagesUsed}/{limits.maxTutorMessages} chats used this month)</li>
+                  <li>✓ <strong>Exam Review</strong> across up to 10 lectures &amp; <strong>Quiz My Gaps</strong></li>
+                  <li>✓ <strong>Every topic in Learn</strong>, <strong>Listen</strong> audio read-aloud &amp; cohort share links</li>
+                </ul>
+              </div>
+            ) : (
+              <>
+                <div>
+                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#9e7a8c]">Includes</div>
+                  <ul className="mt-2 space-y-1.5 text-[#5c394b]">
+                    <li>✓ 1 lecture upload ({lectureCount}/{limits.maxLectures} used)</li>
+                    <li>✓ 1 NCLEX practice quiz (up to 20 questions with every-option rationales)</li>
+                    <li>✓ Ask My Notes ({profile.tutorMessagesUsed}/{limits.maxTutorMessages} chats), study guides &amp; flashcards</li>
+                    <li>✓ Learn (Beta): 2 clinical topics per lecture</li>
+                  </ul>
+                </div>
 
-            <div>
-              <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#9e7a8c]">Pro unlocks</div>
-              <ul className="mt-2 space-y-1.5 text-[#4a2b3b]">
-                <li>✓ <strong>Every lecture</strong> — up to 35 uploads/month fair use</li>
-                <li>✓ <strong>Unlimited quizzes</strong>, every choice explained from your own slides</li>
-                <li>✓ <strong>My gaps</strong> — quizzes targeting just the topics you&apos;re shaky on</li>
-                <li>✓ <strong>Every topic in Learn</strong> — your lectures taught one topic at a time</li>
-                <li>✓ <strong>Exam Review</strong> — one cumulative quiz across up to 10 lectures</li>
-                <li>✓ <strong>Listen</strong> — your study guides read aloud on your commute to clinicals</li>
-                <li>✓ Study guides, flashcards, cohort share links &amp; Ask My Notes on every lecture</li>
-              </ul>
-            </div>
+                <div>
+                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#9e7a8c]">Pro unlocks</div>
+                  <ul className="mt-2 space-y-1.5 text-[#4a2b3b]">
+                    <li>✓ <strong>Every lecture</strong> — up to 35 uploads/month fair use</li>
+                    <li>✓ <strong>Unlimited quizzes</strong>, every choice explained from your own slides</li>
+                    <li>✓ <strong>My gaps</strong> — quizzes targeting just the topics you&apos;re shaky on</li>
+                    <li>✓ <strong>Every topic in Learn</strong> — your lectures taught one topic at a time</li>
+                    <li>✓ <strong>Exam Review</strong> — one cumulative quiz across up to 10 lectures</li>
+                    <li>✓ <strong>Listen</strong> — your study guides read aloud on your commute to clinicals</li>
+                    <li>✓ Study guides, flashcards, cohort share links &amp; Ask My Notes on every lecture</li>
+                  </ul>
+                </div>
+              </>
+            )}
 
             <div>
               <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#9e7a8c]">Select plan</div>
@@ -299,7 +314,7 @@ export default function SettingsPage() {
                 </button>
               </div>
               <p className="mt-2.5 text-center text-[11px] text-[#9e7a8c]">
-                Secured by Stripe at launch · cancel anytime · Preview mode toggles Pro locally right now.
+                Cancel anytime · Your lectures, notes, and flashcards always stay put.
               </p>
             </div>
           </div>

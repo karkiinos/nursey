@@ -1,16 +1,22 @@
 import { generateJSON, errorResponse } from "@/lib/ai";
 import { FLASHCARD_INSTRUCTIONS } from "@/lib/prompts";
+import { checkRateLimit, MAX_NOTES_CHARS } from "@/lib/ratelimit";
 import { FlashcardsSchema } from "@/lib/schemas";
 
 export const maxDuration = 300;
 
 export async function POST(req: Request) {
+  const limited = checkRateLimit(req);
+  if (limited) return limited;
   try {
     const { notes, count, avoid } = (await req.json()) as { notes: string; count?: number; avoid?: string[] };
+    if (typeof notes !== "string" || !notes.trim() || notes.length > MAX_NOTES_CHARS) {
+      return Response.json({ error: "Invalid lecture notes payload." }, { status: 400 });
+    }
     const { cards } = await generateJSON(
       FlashcardsSchema,
       notes,
-      FLASHCARD_INSTRUCTIONS(Math.min(count || 25, 60), avoid || []),
+      FLASHCARD_INSTRUCTIONS(Math.min(Math.max(count || 25, 1), 60), Array.isArray(avoid) ? avoid.slice(0, 200) : []),
       "low",
       16000,
       "fast",

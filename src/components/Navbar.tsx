@@ -90,24 +90,32 @@ export default function Navbar() {
             </div>
           </>
         ) : (
-          <nav className="ml-auto flex items-center gap-0.5 text-sm sm:gap-1">
-            {APP_NAV.map((item) => {
-              const active = path.startsWith(item.href);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`rounded-full px-2.5 py-1.5 font-medium transition sm:px-3 ${
-                    active
-                      ? "bg-brand-100 text-brand-700"
-                      : "text-[#634353] hover:bg-brand-50 hover:text-brand-700"
-                  }`}
-                >
-                  <span className="sm:hidden">{item.short}</span>
-                  <span className="hidden sm:inline">{item.label}</span>
-                </Link>
-              );
-            })}
+          <nav className="ml-auto flex items-center gap-1 text-sm">
+            <div className="hidden items-center gap-1 md:flex">
+              {APP_NAV.map((item) => {
+                const active = path.startsWith(item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`rounded-full px-3 py-1.5 font-medium transition ${
+                      active
+                        ? "bg-brand-100 text-brand-700"
+                        : "text-[#634353] hover:bg-brand-50 hover:text-brand-700"
+                    }`}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </div>
+
+            <Link
+              href="/calendar"
+              className="rounded-full border border-brand-200 bg-white px-3 py-1.5 text-xs font-bold text-brand-700 hover:bg-brand-50 md:hidden"
+            >
+              Open app
+            </Link>
 
             <Link
               href="/account"
@@ -116,14 +124,14 @@ export default function Navbar() {
                   ? "border-lavender-200 bg-lavender-50 text-lavender-700 hover:bg-lavender-100"
                   : "border-brand-200 bg-white text-brand-700 hover:bg-brand-50"
               }`}
-              title="Account & Plan"
+              title="Settings & Plan"
             >
               {hydrated && isPro ? "✨ Pro RN" : "Starter"}
             </Link>
 
             <Link
               href="/upload"
-              className="btn-pink ml-1 rounded-full px-3.5 py-1.5 text-sm font-semibold"
+              className="btn-pink rounded-full px-3.5 py-1.5 text-xs font-semibold sm:text-sm"
             >
               + Upload
             </Link>

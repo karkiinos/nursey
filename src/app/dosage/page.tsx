@@ -47,7 +47,7 @@ const PROBLEMS: CalcProblem[] = [
     steps: [
       "Convert hours to minutes: 4 hr × 60 = 240 min",
       "Formula: (Volume × Drop factor) ÷ Time in minutes = (500 × 15) ÷ 240",
-      "7,500 ÷ 240 = 31.25 -> rounds to 31 gtt/min",
+      "7,500 ÷ 240 = 31.25 → rounds to 31 gtt/min",
     ],
   },
   {
@@ -152,7 +152,11 @@ export default function DosageCalcPage() {
           <p className="text-base leading-relaxed text-brand-950">{p.stem}</p>
 
           <form onSubmit={check} className="mt-5 flex flex-wrap items-center gap-2">
+            <label htmlFor="dosage-answer" className="sr-only">
+              Your numeric answer in {p.unit}
+            </label>
             <input
+              id="dosage-answer"
               type="number"
               step="any"
               value={input}

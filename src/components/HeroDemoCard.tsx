@@ -8,7 +8,7 @@ const DEMO_OPTIONS = [
     rationale: "Correct. Morning dosing prevents nocturia and nighttime fall risk (Slide 4).",
   },
   {
-    text: "Weigh daily and report >= 2 lb gain in 24 hours",
+    text: "Weigh daily and report ≥ 2 lb gain in 24 hours",
     correct: true,
     rationale: "Correct. Rapid weight gain signals worsening fluid overload requiring HCP follow-up (Slide 4).",
   },
@@ -25,7 +25,7 @@ const DEMO_OPTIONS = [
   {
     text: "Switch to a potassium salt substitute on meals",
     correct: false,
-    rationale: "Incorrect. Salt substitutes aren't recommended without HCP guidance; teach whole K+-rich foods (Slide 4).",
+    rationale: "Incorrect. Salt substitutes aren't recommended without HCP guidance; teach whole K⁺-rich foods (Slide 4).",
   },
 ];
 
@@ -82,9 +82,9 @@ export default function HeroDemoCard() {
           <button
             type="button"
             onClick={() => setPaused((p) => !p)}
-            className="rounded-full border border-brand-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-[#7a5467] hover:bg-brand-50"
+            className="rounded-full border border-brand-200 bg-white px-2.5 py-0.5 text-[10px] font-semibold text-[#7a5467] hover:bg-brand-50"
           >
-            {paused ? "▶ Play" : "⏸ Paused?"}
+            {paused ? "▶ Auto-play" : "⏸ Pause"}
           </button>
         </div>
       </div>
@@ -123,7 +123,7 @@ export default function HeroDemoCard() {
                   <span className="text-xs">{o.correct ? "✅" : picked ? "❌" : ""}</span>
                 )}
               </button>
-              {current.checked && (o.correct || picked || i === 2) && (
+              {current.checked && (
                 <p
                   className={`mx-1 mt-1 rounded-xl px-2.5 py-1.5 text-[11px] leading-snug ${
                     o.correct ? "bg-emerald-50/70 text-emerald-950" : "bg-brand-50/80 text-[#5c394b]"

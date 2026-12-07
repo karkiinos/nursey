@@ -1,6 +1,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { client, MODEL_FAST, SYSTEM_BLOCKS, lectureBlock, errorResponse } from "@/lib/ai";
 import { TUTOR_INSTRUCTIONS } from "@/lib/prompts";
+import { checkRateLimit, MAX_NOTES_CHARS } from "@/lib/ratelimit";
 
 export const maxDuration = 300;
 
@@ -8,9 +9,21 @@ type Turn = { role: "user" | "assistant"; content: string };
 
 // "Ask my notes": a tutor that only answers from the lecture. Streams plain text.
 export async function POST(req: Request) {
+  const limited = checkRateLimit(req);
+  if (limited) return limited;
   try {
     const { notes, messages } = (await req.json()) as { notes: string; messages: Turn[] };
-    const history: Anthropic.Beta.BetaMessageParam[] = messages.map((m, i) =>
+    if (typeof notes !== "string" || !notes.trim() || notes.length > MAX_NOTES_CHARS) {
+      return Response.json({ error: "Invalid lecture notes payload." }, { status: 400 });
+    }
+    if (!Array.isArray(messages) || messages.length === 0) {
+      return Response.json({ error: "No chat messages provided." }, { status: 400 });
+    }
+    const safeMessages = messages.slice(-20).map((m) => ({
+      role: m.role === "assistant" ? ("assistant" as const) : ("user" as const),
+      content: String(m.content || "").slice(0, 4000),
+    }));
+    const history: Anthropic.Beta.BetaMessageParam[] = safeMessages.map((m, i) =>
       i === 0 && m.role === "user"
         ? {
             role: "user",

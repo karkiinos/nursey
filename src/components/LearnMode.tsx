@@ -99,7 +99,7 @@ export default function LearnMode({ lecture }: { lecture: Lecture }) {
                   </div>
                   <p className="mt-0.5 text-sm text-[#6b4658]">{t.summary}</p>
                   <div className="mt-1 text-xs text-[#9e7a8c]">
-                    {t.sources} · {topicCards} cards · {topicQs} NCLEX checks
+                    {t.sources} · {topicCards} {topicCards === 1 ? "card" : "cards"} · {topicQs} NCLEX {topicQs === 1 ? "check" : "checks"}
                   </div>
                 </div>
                 <button

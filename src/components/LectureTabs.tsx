@@ -253,12 +253,19 @@ export function Topics({ lecture }: { lecture: Lecture }) {
 // ---------------------------------------------------------------- Ask my notes (tutor)
 export function Tutor({ lecture }: { lecture: Lecture }) {
   const { profile, limits, isPro, update } = useStudentProfile();
-  const msgs = useLiveQuery(() => db.chats.where({ lectureId: lecture.id }).sortBy("at"), [lecture.id]);
+  const msgs = useLiveQuery(
+    async () => (await db.chats.where("lectureId").equals(lecture.id).toArray()).sort((a, b) => a.at - b.at),
+    [lecture.id],
+  );
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState<string | null>(null);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
-  useEffect(() => endRef.current?.scrollIntoView({ behavior: "smooth" }), [msgs?.length, streaming]);
+  useEffect(() => {
+    if (msgs?.length || streaming !== null) {
+      endRef.current?.scrollIntoView?.({ behavior: "smooth" });
+    }
+  }, [msgs?.length, streaming]);
 
   const send = async (text: string) => {
     if (!text.trim() || streaming !== null) return;
@@ -398,7 +405,10 @@ export function MyNotes({ lecture }: { lecture: Lecture }) {
 // ---------------------------------------------------------------- Sources (files, photos, transcription)
 export function Sources({ lecture }: { lecture: Lecture }) {
   const { limits, isPro } = useStudentProfile();
-  const files = useLiveQuery(() => db.files.where({ lectureId: lecture.id }).sortBy("addedAt"), [lecture.id]);
+  const files = useLiveQuery(
+    async () => (await db.files.where("lectureId").equals(lecture.id).toArray()).sort((a, b) => a.addedAt - b.addedAt),
+    [lecture.id],
+  );
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");

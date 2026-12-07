@@ -132,7 +132,10 @@ function Listen({ sections }: { sections: { title: string; paras: Para[] }[] }) 
     };
     load();
     speechSynthesis.onvoiceschanged = load;
-    return () => speechSynthesis.cancel();
+    return () => {
+      speechSynthesis.onvoiceschanged = null;
+      speechSynthesis.cancel();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -191,16 +194,26 @@ function Listen({ sections }: { sections: { title: string; paras: Para[] }[] }) 
 
   return (
     <>
-      <div className="card-cute sticky top-16 z-20 flex flex-wrap items-center gap-2 rounded-2xl bg-white/95 p-3 backdrop-blur">
-        <button onClick={toggle} className="btn-pink rounded-xl px-4 py-1.5 text-sm font-bold">
+      <div className="card-cute sticky top-16 z-20 flex flex-wrap items-center gap-2 rounded-2xl bg-white p-3 shadow-md">
+        <button onClick={toggle} className="btn-pink shrink-0 rounded-xl px-4 py-1.5 text-sm font-bold">
           {playing ? "⏸ Pause" : isPro ? "🎧 Listen" : "🔒 Listen (Pro)"}
         </button>
-        <button onClick={() => skip(-1)} className="rounded-lg px-2 py-1 hover:bg-brand-50" aria-label="Previous">⏮</button>
-        <button onClick={() => skip(1)} className="rounded-lg px-2 py-1 hover:bg-brand-50" aria-label="Next">⏭</button>
-        <select value={voice} onChange={(e) => setVoice(e.target.value)} className="min-w-0 max-w-48 flex-1 rounded-xl border border-brand-200 bg-white px-2 py-1 text-xs">
+        <button onClick={() => skip(-1)} className="shrink-0 rounded-lg px-2 py-1 hover:bg-brand-50" aria-label="Previous">⏮</button>
+        <button onClick={() => skip(1)} className="shrink-0 rounded-lg px-2 py-1 hover:bg-brand-50" aria-label="Next">⏭</button>
+        <select
+          value={voice}
+          onChange={(e) => setVoice(e.target.value)}
+          aria-label="Voice"
+          className="h-9 min-w-0 max-w-[165px] flex-1 truncate rounded-xl border border-brand-200 bg-white px-2.5 text-xs sm:max-w-[220px]"
+        >
           {voices.map((v) => <option key={v.name} value={v.name}>{v.name}</option>)}
         </select>
-        <select value={rate} onChange={(e) => setRate(Number(e.target.value))} className="rounded-xl border border-brand-200 bg-white px-2 py-1 text-xs">
+        <select
+          value={rate}
+          onChange={(e) => setRate(Number(e.target.value))}
+          aria-label="Reading speed"
+          className="h-9 shrink-0 rounded-xl border border-brand-200 bg-white px-2 text-xs"
+        >
           {[0.8, 1, 1.15, 1.3, 1.5].map((r) => <option key={r} value={r}>{r}×</option>)}
         </select>
       </div>

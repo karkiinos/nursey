@@ -69,11 +69,11 @@ export default function UpgradeModal({
               className="btn-pink w-full rounded-2xl py-3 text-sm font-bold"
             >
               {cycle === "yearly"
-                ? `Unlock Future RN Pro — $${PRICING.pro.priceYearlyTotal}/yr (Preview)`
-                : `Unlock Future RN Pro — $${PRICING.pro.priceMonthly}/mo (Preview)`}
+                ? `Unlock Future RN Pro — $${PRICING.pro.priceYearlyTotal}/yr`
+                : `Unlock Future RN Pro — $${PRICING.pro.priceMonthly}/mo`}
             </button>
             <p className="text-center text-[11px] text-[#8a6578]">
-              Stripe checkout plugs in at launch — clicking above unlocks Pro instantly in Preview Mode.
+              Cancel anytime · Your lectures and flashcards stay saved if you ever downgrade.
             </p>
             <div className="flex items-center justify-between pt-1 text-xs">
               <Link href="/pricing" onClick={onClose} className="font-semibold text-brand-600 hover:underline">

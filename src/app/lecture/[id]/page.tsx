@@ -1,5 +1,5 @@
 "use client";
-import { Suspense, use, useState } from "react";
+import { Component, Suspense, use, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, deleteLecture } from "@/lib/db";
@@ -22,6 +22,34 @@ const TABS = [
   ["sources", "Sources & photos"],
 ] as const;
 type Tab = (typeof TABS)[number][0];
+
+class TabBoundary extends Component<{ children: ReactNode; resetKey: string }, { hasError: boolean }> {
+  state = { hasError: false };
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  componentDidUpdate(prev: { resetKey: string }) {
+    if (prev.resetKey !== this.props.resetKey && this.state.hasError) {
+      this.setState({ hasError: false });
+    }
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="card-cute rounded-3xl p-6 text-center">
+          <p className="font-bold text-brand-900">Something hiccuped loading this tab.</p>
+          <button
+            onClick={() => this.setState({ hasError: false })}
+            className="btn-pink mt-3 rounded-full px-4 py-2 text-xs font-bold"
+          >
+            Try again
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 export default function LecturePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -87,7 +115,7 @@ function Lecture({ id }: { id: string }) {
           </span>
           {lecture.previewMode && (
             <span className="rounded-full bg-lavender-100 px-2.5 py-0.5 text-xs font-semibold text-lavender-700">
-              ✨ Preview Mode (AI not connected yet)
+              ✨ Sample Lecture
             </span>
           )}
         </div>
@@ -134,13 +162,13 @@ function Lecture({ id }: { id: string }) {
         </div>
       </div>
 
-      <div className="-mx-4 mb-5 overflow-x-auto px-4">
-        <div className="flex w-max gap-1 rounded-2xl border border-brand-200/70 bg-white/80 p-1 shadow-xs">
+      <div className="mb-5">
+        <div className="flex flex-wrap gap-1 rounded-2xl border border-brand-200/70 bg-white/85 p-1.5 shadow-xs">
           {TABS.map(([k, label]) => (
             <button
               key={k}
               onClick={() => setTab(k)}
-              className={`whitespace-nowrap rounded-xl px-3.5 py-1.5 text-sm font-semibold transition ${
+              className={`whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-semibold transition sm:px-3.5 sm:text-sm ${
                 tab === k
                   ? "bg-brand-600 text-white shadow-xs"
                   : "text-[#6b4658] hover:bg-brand-50 hover:text-brand-700"
@@ -152,14 +180,16 @@ function Lecture({ id }: { id: string }) {
         </div>
       </div>
 
-      {tab === "guide" && <GuideView lecture={lecture} />}
-      {tab === "learn" && <LearnMode lecture={lecture} />}
-      {tab === "quiz" && <QuizSetup lecture={lecture} />}
-      {tab === "cards" && <Flashcards lectureId={id} />}
-      {tab === "ask" && <Tutor lecture={lecture} />}
-      {tab === "topics" && <Topics lecture={lecture} />}
-      {tab === "notes" && <MyNotes lecture={lecture} />}
-      {tab === "sources" && <Sources lecture={lecture} />}
+      <TabBoundary resetKey={tab}>
+        {tab === "guide" && <GuideView lecture={lecture} />}
+        {tab === "learn" && <LearnMode lecture={lecture} />}
+        {tab === "quiz" && <QuizSetup lecture={lecture} />}
+        {tab === "cards" && <Flashcards lectureId={id} />}
+        {tab === "ask" && <Tutor lecture={lecture} />}
+        {tab === "topics" && <Topics lecture={lecture} />}
+        {tab === "notes" && <MyNotes lecture={lecture} />}
+        {tab === "sources" && <Sources lecture={lecture} />}
+      </TabBoundary>
     </SourceProvider>
   );
 }

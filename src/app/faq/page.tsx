@@ -29,7 +29,7 @@ const ALL_FAQS: { cat: Exclude<Category, "All">; q: string; a: string }[] = [
   {
     cat: "Beyond the quiz",
     q: "What is Learn Mode?",
-    a: "Learn Mode teaches your lecture one topic at a time before you take a full quiz: Clinical Snapshot -> Quick Recall Cards -> NCLEX Clinical Check. Free accounts can try 2 topics per lecture; Pro unlocks every topic.",
+    a: "Learn Mode teaches your lecture one topic at a time before you take a full quiz: Clinical Snapshot → Quick Recall Cards → NCLEX Clinical Check. Free accounts can try 2 topics per lecture; Pro unlocks every topic.",
   },
   {
     cat: "Beyond the quiz",
@@ -59,7 +59,7 @@ const ALL_FAQS: { cat: Exclude<Category, "All">; q: string; a: string }[] = [
   {
     cat: "The app",
     q: "Can I use Nursey on my iPhone or iPad?",
-    a: "Yes! Nursey is mobile-friendly and supports snapping whiteboard/handout photos straight from your phone camera. On iPhone, tap Share -> Add to Home Screen in Safari for an app-like experience.",
+    a: "Yes! Nursey is mobile-friendly and supports snapping whiteboard/handout photos straight from your phone camera. On iPhone, tap Share → Add to Home Screen in Safari for an app-like experience.",
   },
 ];
 

@@ -207,9 +207,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             >
               ☰
             </button>
-            <Link href="/calendar" className="flex items-center gap-1.5 font-display text-lg font-bold text-brand-900">
+            <Link href="/calendar" className="flex items-center gap-2 font-display text-lg font-bold text-brand-900">
               <NurseyLogo size={26} />
-              Nursey<span className="text-brand-500">.</span>
+              <span>Nursey<span className="text-brand-500">.</span></span>
             </Link>
             <Link href="/upload" className="btn-pink rounded-full px-3 py-1 text-xs font-bold">
               + Upload

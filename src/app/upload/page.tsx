@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "@/lib/db";
@@ -19,7 +19,14 @@ export default function Upload() {
   const [error, setError] = useState("");
   const [drag, setDrag] = useState(false);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
+  const [previews, setPreviews] = useState<string[]>([]);
   const pickRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const urls = files.map((f) => (isImage(f) ? URL.createObjectURL(f) : ""));
+    setPreviews(urls);
+    return () => urls.forEach((u) => u && URL.revokeObjectURL(u));
+  }, [files]);
   const camRef = useRef<HTMLInputElement>(null);
   const lectureCount = useLiveQuery(() => db.lectures.count(), []) ?? 0;
   const customCourses = useLiveQuery(async () => [...new Set((await db.lectures.toArray()).map((l) => l.course))], []);
@@ -111,9 +118,9 @@ export default function Upload() {
         <ul className="card-cute divide-y divide-brand-100 rounded-2xl">
           {files.map((f, i) => (
             <li key={i} className="flex items-center gap-3 px-4 py-2.5">
-              {isImage(f) ? (
+              {isImage(f) && previews[i] ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={URL.createObjectURL(f)} alt="" className="h-10 w-10 rounded-xl object-cover" />
+                <img src={previews[i]} alt="" className="h-10 w-10 rounded-xl object-cover" />
               ) : (
                 <span className="grid h-10 w-10 place-items-center rounded-xl bg-brand-100 text-xs font-bold uppercase text-brand-700">
                   {f.name.split(".").pop()}
@@ -181,7 +188,7 @@ export default function Upload() {
         {busy ? "Preparing your nursing studio…" : "Build my study guide, NCLEX quiz & flashcards ✨"}
       </button>
       <p className="text-center text-xs text-[#8a6578]">
-        AI not connected yet? No problem — uploads automatically open in Preview Mode so you can test the whole workflow right now!
+        Reading your lecture, meds, and diagrams takes about 1–2 minutes. Keep this tab open while Nursey builds your study studio.
       </p>
 
       {upgradeOpen && <UpgradeModal feature="more_lectures" onClose={() => setUpgradeOpen(false)} />}

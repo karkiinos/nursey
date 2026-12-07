@@ -17,7 +17,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "Are the questions really like my nursing school exams?",
-    a: "Yes. Every item is written at the application and analysis level using the NCSBN Clinical Judgment Model (recognize cues -> analyze -> prioritize -> act -> evaluate), ABCs, Maslow, and Five Rights of Delegation — with both multiple choice and SATA.",
+    a: "Yes. Every item is written at the application and analysis level using the NCSBN Clinical Judgment Model (recognize cues → analyze → prioritize → act → evaluate), ABCs, Maslow, and Five Rights of Delegation — with both multiple choice and SATA.",
   },
   {
     q: "How do you prevent AI hallucinations or outside drug values?",
@@ -57,18 +57,10 @@ export default function FrontPage() {
             <div className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-brand-600">
               Built for nursing students
             </div>
-            <h1 className="font-display mt-3 text-4xl font-bold leading-[1.08] text-brand-950 sm:text-5xl lg:text-[3.35rem]">
+            <h1 className="font-display mt-3 text-4xl font-bold leading-[1.12] text-brand-950 sm:text-5xl lg:text-[3.35rem]">
               The{" "}
-              <span className="relative inline-block italic text-brand-600">
+              <span className="italic text-brand-600 underline decoration-brand-300 decoration-wavy decoration-2 underline-offset-[6px]">
                 cuter, smarter way
-                <svg
-                  viewBox="0 0 220 12"
-                  className="absolute -bottom-1.5 left-0 w-full text-brand-300"
-                  fill="none"
-                  aria-hidden
-                >
-                  <path d="M2 8.5C58 2.5 162 2 218 8" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" />
-                </svg>
               </span>{" "}
               through{" "}
               <span className="italic text-brand-700">nursing school.</span>
@@ -141,9 +133,9 @@ export default function FrontPage() {
         <div className="mt-8 grid gap-5 md:grid-cols-2">
           {/* Card 1 */}
           <div className="card-cute relative overflow-hidden rounded-3xl p-6">
-            <span className="font-display pointer-events-none absolute top-2 right-5 text-7xl font-bold text-brand-100">1</span>
-            <h3 className="font-display relative text-xl font-bold text-brand-900">Upload your lecture</h3>
-            <p className="relative mt-1.5 text-sm leading-relaxed text-[#6b4658]">
+            <span className="font-display pointer-events-none select-none absolute top-3 right-5 text-5xl font-bold text-brand-100/80">1</span>
+            <h3 className="font-display relative pr-10 text-xl font-bold text-brand-900">Upload your lecture</h3>
+            <p className="relative mt-1.5 pr-8 text-sm leading-relaxed text-[#6b4658]">
               Drop your professor&apos;s slide deck, Word notes, or snap photos of clinical handouts &amp; whiteboards right from your phone.
             </p>
             <div className="relative mt-4 flex flex-wrap gap-1.5 text-xs font-semibold">
@@ -157,9 +149,9 @@ export default function FrontPage() {
 
           {/* Card 2 */}
           <div className="card-cute relative overflow-hidden rounded-3xl p-6">
-            <span className="font-display pointer-events-none absolute top-2 right-5 text-7xl font-bold text-brand-100">2</span>
-            <h3 className="font-display relative text-xl font-bold text-brand-900">Shape your quiz</h3>
-            <p className="relative mt-1.5 text-sm leading-relaxed text-[#6b4658]">
+            <span className="font-display pointer-events-none select-none absolute top-3 right-5 text-5xl font-bold text-brand-100/80">2</span>
+            <h3 className="font-display relative pr-10 text-xl font-bold text-brand-900">Shape your quiz</h3>
+            <p className="relative mt-1.5 pr-8 text-sm leading-relaxed text-[#6b4658]">
               Choose your question count, dial in exactly how many SATA questions you want, filter by topic, or type a custom focus.
             </p>
             <div className="relative mt-4 flex flex-wrap items-center gap-1.5 text-xs font-bold">
@@ -180,9 +172,9 @@ export default function FrontPage() {
 
           {/* Card 3 */}
           <div className="card-cute relative overflow-hidden rounded-3xl p-6">
-            <span className="font-display pointer-events-none absolute top-2 right-5 text-7xl font-bold text-brand-100">3</span>
-            <h3 className="font-display relative text-xl font-bold text-brand-900">The nursing study guide comes with it</h3>
-            <p className="relative mt-1.5 text-sm leading-relaxed text-[#6b4658]">
+            <span className="font-display pointer-events-none select-none absolute top-3 right-5 text-5xl font-bold text-brand-100/80">3</span>
+            <h3 className="font-display relative pr-10 text-xl font-bold text-brand-900">The nursing study guide comes with it</h3>
+            <p className="relative mt-1.5 pr-8 text-sm leading-relaxed text-[#6b4658]">
               Automatically structured the way nursing exams test — Medication tables, Critical Lab values, Priorities &amp; Safety red flags, and NCLEX traps.
             </p>
             <div className="relative mt-4 flex flex-wrap gap-1.5 text-xs font-semibold">
@@ -196,9 +188,9 @@ export default function FrontPage() {
 
           {/* Card 4 */}
           <div className="card-cute relative overflow-hidden rounded-3xl p-6">
-            <span className="font-display pointer-events-none absolute top-2 right-5 text-7xl font-bold text-brand-100">4</span>
-            <h3 className="font-display relative text-xl font-bold text-brand-900">Miss it, then master it</h3>
-            <p className="relative mt-1.5 text-sm leading-relaxed text-[#6b4658]">
+            <span className="font-display pointer-events-none select-none absolute top-3 right-5 text-5xl font-bold text-brand-100/80">4</span>
+            <h3 className="font-display relative pr-10 text-xl font-bold text-brand-900">Miss it, then master it</h3>
+            <p className="relative mt-1.5 pr-8 text-sm leading-relaxed text-[#6b4658]">
               Replay only the questions you missed, drill weak topics on your Topic Map, and reinforce meds &amp; labs with spaced-repetition flashcards.
             </p>
             <div className="relative mt-4 space-y-1.5 text-xs">
@@ -241,8 +233,8 @@ export default function FrontPage() {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-white/20 bg-white/10 p-5 text-sm">
-              <div className="text-xs font-bold uppercase tracking-wider text-brand-200">📌 Slide 4 · Your Lecture Deck</div>
+            <div className="rounded-2xl border border-white/25 bg-white/15 p-5 text-sm">
+              <div className="text-xs font-extrabold uppercase tracking-wider text-white">📌 Slide 4 · Your Lecture Deck</div>
               <ul className="mt-2.5 space-y-1.5 text-brand-50">
                 <li>• Check baseline &amp; daily <strong>K⁺, Mg²⁺, BUN, Creatinine</strong> and BP</li>
                 <li className="rounded-lg bg-brand-400/30 px-2 py-1 font-semibold text-white">
