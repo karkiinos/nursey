@@ -1,0 +1,319 @@
+"use client";
+import { use, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useLiveQuery } from "dexie-react-hooks";
+import { db, uid, type Question } from "@/lib/db";
+import { isCorrect, startMissed } from "@/lib/study";
+import { CJMM_LABEL } from "@/lib/schemas";
+import { recordStudyActivity, useStudentProfile } from "@/lib/plans";
+import { encodeSharedQuiz } from "@/lib/share";
+import { Cited, SourceProvider } from "@/components/Source";
+import UpgradeModal from "@/components/UpgradeModal";
+
+const LETTERS = "ABCDEFGH";
+
+export default function QuizPage({ params }: { params: Promise<{ id: string }> }) {
+  return (
+    <SourceProvider>
+      <Quiz id={use(params).id} />
+    </SourceProvider>
+  );
+}
+
+function Quiz({ id }: { id: string }) {
+  const router = useRouter();
+  const attempt = useLiveQuery(() => db.attempts.get(id), [id]);
+  const questions = useLiveQuery(async () => {
+    const a = await db.attempts.get(id);
+    if (!a) return [];
+    return (await db.questions.bulkGet(a.questionIds)).filter((q): q is Question => !!q);
+  }, [id]);
+  const [idx, setIdx] = useState(0);
+  const [sel, setSel] = useState<number[]>([]);
+  const [checked, setChecked] = useState(false);
+  const [showReview, setShowReview] = useState(false);
+
+  // Resume where she left off.
+  useEffect(() => {
+    if (attempt && questions && idx === 0 && !checked) {
+      const firstOpen = questions.findIndex((q) => !(q.id in attempt.answers));
+      if (firstOpen > 0) setIdx(firstOpen);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attempt?.id, questions?.length]);
+
+  if (!attempt || !questions) return null;
+  const done = !!attempt.finishedAt;
+  if (done || showReview) return <Results attemptId={id} questions={questions} onRetakeMissed={async () => router.push(`/quiz/${await startMissed(attempt.lectureIds, id)}`)} />;
+
+  const q = questions[idx];
+  if (!q) return <p className="text-center text-[#6b4658]">This quiz has no questions.</p>;
+
+  const toggle = (i: number) => {
+    if (checked) return;
+    if (q.type === "mc") setSel([i]);
+    else setSel(sel.includes(i) ? sel.filter((x) => x !== i) : [...sel, i]);
+  };
+
+  const check = async () => {
+    const ok = isCorrect(q, sel);
+    await db.attempts.update(id, { answers: { ...attempt.answers, [q.id]: sel }, correct: { ...attempt.correct, [q.id]: ok } });
+    recordStudyActivity();
+    setChecked(true);
+  };
+
+  const next = async () => {
+    setChecked(false);
+    setSel([]);
+    if (idx + 1 >= questions.length) {
+      await db.attempts.update(id, { finishedAt: Date.now() });
+      setShowReview(true);
+    } else setIdx(idx + 1);
+  };
+
+  const flag = async () => {
+    if (!confirm("Remove this question? It won't show up again.")) return;
+    await db.questions.update(q.id, { flagged: true });
+    await next();
+  };
+
+  const right = isCorrect(q, sel);
+
+  return (
+    <div className="mx-auto max-w-2xl">
+      <div className="mb-3 flex items-center gap-3 text-sm text-[#7a5467]">
+        <Link href={`/lecture/${q.lectureId}`} className="font-semibold hover:text-brand-700">← {attempt.title}</Link>
+        <span className="ml-auto font-bold text-brand-700">
+          {idx + 1} / {questions.length}
+        </span>
+      </div>
+      <div className="mb-4 h-2 overflow-hidden rounded-full bg-brand-100">
+        <div className="h-full bg-gradient-to-r from-brand-400 to-brand-600 transition-all" style={{ width: `${((idx + (checked ? 1 : 0)) / questions.length) * 100}%` }} />
+      </div>
+
+      <div className="card-cute rounded-3xl p-5 sm:p-6">
+        <div className="mb-3 flex flex-wrap gap-1.5 text-xs">
+          <span className="rounded-full bg-brand-100 px-2.5 py-0.5 font-bold text-brand-700">
+            {q.type === "sata" ? "SELECT ALL THAT APPLY" : "MULTIPLE CHOICE"}
+          </span>
+          <span className="rounded-full bg-lavender-100 px-2.5 py-0.5 font-semibold text-lavender-700">{q.topic}</span>
+        </div>
+        <p className="text-[1.05rem] leading-relaxed text-[#2d1b24]">{q.stem}</p>
+        {q.type === "sata" && !/select all/i.test(q.stem) && <p className="mt-1 text-sm font-semibold text-brand-600">Select all that apply.</p>}
+
+        <div className="mt-4 space-y-2">
+          {q.options.map((o, i) => {
+            const picked = sel.includes(i);
+            let style = picked ? "border-brand-500 bg-brand-50" : "border-brand-100 hover:border-brand-300";
+            if (checked) {
+              if (o.correct) style = "border-emerald-500 bg-emerald-50";
+              else if (picked) style = "border-rose-400 bg-rose-50";
+              else style = "border-brand-100 opacity-80";
+            }
+            return (
+              <div key={i}>
+                <button onClick={() => toggle(i)} className={`flex w-full items-start gap-3 rounded-2xl border px-3.5 py-3 text-left transition ${style}`}>
+                  <span className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center border text-xs font-bold ${q.type === "sata" ? "rounded-md" : "rounded-full"} ${picked ? "border-brand-600 bg-brand-600 text-white" : "border-brand-300 text-brand-700"}`}>
+                    {q.type === "sata" ? (picked ? "✓" : "") : LETTERS[i]}
+                  </span>
+                  <span className="flex-1">{o.text}</span>
+                  {checked && <span className="text-sm">{o.correct ? "✅" : picked ? "❌" : ""}</span>}
+                </button>
+                {checked && (
+                  <p className={`mx-1 mt-1 mb-2 rounded-xl px-3.5 py-2 text-sm leading-relaxed ${o.correct ? "bg-emerald-50/70 text-emerald-950" : "bg-brand-50/60 text-[#5c394b]"}`}>
+                    <Cited text={o.rationale} lectureId={q.lectureId} />
+                  </p>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {checked && (
+          <div className="mt-4 space-y-2 rounded-2xl border border-brand-100 bg-brand-50/70 p-4 text-sm">
+            <div className={`text-base font-extrabold ${right ? "text-emerald-700" : "text-rose-600"}`}>
+              {right ? "Correct! Great clinical judgment 💗" : "Not quite — review each rationale above!"}
+            </div>
+            <p><span className="font-bold text-brand-900">Nursing concept:</span> {q.concept}</p>
+            <p><span className="font-bold text-brand-900">Test-taking tip:</span> {q.tip}</p>
+            <p className="flex flex-wrap gap-1.5 pt-1 text-xs text-[#6b4658]">
+              <span className="rounded-full bg-white px-2.5 py-0.5">From: <Cited text={q.source} lectureId={q.lectureId} /></span>
+              <span className="rounded-full bg-white px-2.5 py-0.5">{q.client_need}</span>
+              <span className="rounded-full bg-lavender-100 px-2.5 py-0.5 font-semibold text-lavender-700">CJMM: {CJMM_LABEL[q.cjmm_step]}</span>
+              <span className="rounded-full bg-white px-2.5 py-0.5 capitalize">{q.level}</span>
+            </p>
+          </div>
+        )}
+
+        <div className="mt-5 flex items-center gap-3">
+          <button onClick={flag} className="text-xs text-[#9e7a8c] hover:text-rose-600">⚑ Bad question</button>
+          <div className="ml-auto">
+            {!checked ? (
+              <button disabled={!sel.length} onClick={check} className="btn-pink rounded-xl px-5 py-2.5 text-sm font-bold disabled:opacity-40">
+                Check answer
+              </button>
+            ) : (
+              <button onClick={next} className="btn-pink rounded-xl px-5 py-2.5 text-sm font-bold">
+                {idx + 1 >= questions.length ? "See results 🎉" : "Next question →"}
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Results({ attemptId, questions, onRetakeMissed }: { attemptId: string; questions: Question[]; onRetakeMissed: () => void }) {
+  const { profile, isPro } = useStudentProfile();
+  const attempt = useLiveQuery(() => db.attempts.get(attemptId), [attemptId]);
+  const [copiedUrl, setCopiedUrl] = useState("");
+  const [upgradeOpen, setUpgradeOpen] = useState(false);
+
+  const byTopic = useMemo(() => {
+    const m = new Map<string, { n: number; r: number }>();
+    for (const q of questions) {
+      if (!attempt || !(q.id in attempt.correct)) continue;
+      const t = m.get(q.topic) || { n: 0, r: 0 };
+      t.n++;
+      if (attempt.correct[q.id]) t.r++;
+      m.set(q.topic, t);
+    }
+    return [...m.entries()].sort((a, b) => a[1].r / a[1].n - b[1].r / b[1].n);
+  }, [attempt, questions]);
+  const [open, setOpen] = useState<string | null>(null);
+  if (!attempt) return null;
+  const answered = questions.filter((q) => q.id in attempt.correct);
+  const right = answered.filter((q) => attempt.correct[q.id]).length;
+  const missed = answered.length - right;
+  const pct = answered.length ? Math.round((right / answered.length) * 100) : 0;
+
+  const shareQuiz = async () => {
+    if (!isPro) {
+      setUpgradeOpen(true);
+      return;
+    }
+    const lec = attempt.lectureIds[0] ? await db.lectures.get(attempt.lectureIds[0]) : undefined;
+    const encoded = encodeSharedQuiz({
+      title: attempt.title,
+      course: lec?.course || "Nursing",
+      authorName: profile.name || "A Nursing Classmate",
+      createdAt: Date.now(),
+      questions: questions.slice(0, 15).map((q) => ({
+        type: q.type,
+        stem: q.stem,
+        options: q.options,
+        topic: q.topic,
+        concept: q.concept,
+        tip: q.tip,
+        source: q.source,
+        client_need: q.client_need,
+        cjmm_step: q.cjmm_step,
+        level: q.level,
+      })),
+    });
+    const url = `${window.location.origin}/share#q=${encoded}`;
+    await db.sharedQuizzes.add({
+      id: uid(),
+      title: attempt.title,
+      course: lec?.course || "Nursing",
+      questionCount: Math.min(15, questions.length),
+      url,
+      createdAt: Date.now(),
+    });
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      // Clipboard may be unavailable; display link below.
+    }
+    setCopiedUrl(url);
+  };
+
+  return (
+    <div className="mx-auto max-w-2xl space-y-5">
+      <div className="card-cute rounded-3xl p-7 text-center">
+        <div className="text-3xl">{pct >= 80 ? "🎉💗" : "🩺✨"}</div>
+        <div className="mt-1 text-sm text-[#7a5467]">{attempt.title}</div>
+        <div className="mt-1 text-5xl font-extrabold text-brand-700">{pct}%</div>
+        <div className="mt-1 text-sm text-[#6b4658]">{right} of {answered.length} correct</div>
+        <div className="mt-5 flex flex-wrap justify-center gap-2">
+          {missed > 0 && (
+            <button onClick={onRetakeMissed} className="btn-pink rounded-2xl px-4 py-2 text-sm font-bold">
+              Review {missed} missed question{missed > 1 ? "s" : ""}
+            </button>
+          )}
+          {attempt.lectureIds.length === 1 && (
+            <Link href={`/lecture/${attempt.lectureIds[0]}?tab=quiz`} className="rounded-2xl border border-brand-300 bg-white px-4 py-2 text-sm font-bold text-brand-700 hover:bg-brand-50">
+              New quiz
+            </Link>
+          )}
+          <button
+            onClick={shareQuiz}
+            className="rounded-2xl border border-lavender-200 bg-lavender-50 px-4 py-2 text-sm font-bold text-lavender-700 hover:bg-lavender-100"
+          >
+            {isPro ? "👯‍♀️ Share with classmates" : "🔒 Share quiz (Pro)"}
+          </button>
+        </div>
+
+        {copiedUrl && (
+          <div className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-left text-xs text-emerald-900">
+            <div className="font-bold">💗 Share link copied! Send it to your nursing study group (your score stays private):</div>
+            <div className="mt-1 flex items-center gap-2">
+              <input readOnly value={copiedUrl} className="flex-1 rounded-lg border border-emerald-200 bg-white px-2 py-1 text-[11px]" />
+              <Link href={copiedUrl.replace(window.location.origin, "")} className="font-bold text-emerald-700 underline">
+                Open ↗
+              </Link>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {byTopic.length > 1 && (
+        <div className="card-cute rounded-3xl p-5">
+          <h3 className="mb-3 font-bold text-brand-900">Mastery by topic</h3>
+          <div className="space-y-2">
+            {byTopic.map(([t, s]) => (
+              <div key={t} className="flex items-center gap-3 text-sm">
+                <span className="w-1/2 truncate font-medium text-brand-900">{t}</span>
+                <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-brand-100">
+                  <div className={`h-full rounded-full ${s.r / s.n >= 0.75 ? "bg-emerald-500" : s.r / s.n >= 0.5 ? "bg-amber-400" : "bg-rose-400"}`} style={{ width: `${(s.r / s.n) * 100}%` }} />
+                </div>
+                <span className="w-12 text-right text-xs font-bold text-[#7a5467]">{s.r}/{s.n}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="space-y-2">
+        {answered.map((q, n) => {
+          const ok = attempt.correct[q.id];
+          const picked = attempt.answers[q.id] || [];
+          return (
+            <div key={q.id} className="card-cute rounded-2xl">
+              <button onClick={() => setOpen(open === q.id ? null : q.id)} className="flex w-full items-start gap-3 p-4 text-left">
+                <span>{ok ? "✅" : "❌"}</span>
+                <span className="flex-1 text-sm text-brand-900"><span className="text-[#9e7a8c]">{n + 1}.</span> {q.stem}</span>
+              </button>
+              {open === q.id && (
+                <div className="space-y-2 border-t border-brand-100 p-4 text-sm">
+                  {q.options.map((o, i) => (
+                    <div key={i} className={`rounded-xl px-3 py-2 ${o.correct ? "bg-emerald-50" : picked.includes(i) ? "bg-rose-50" : "bg-brand-50/50"}`}>
+                      <div className="font-semibold">{o.correct ? "✓ " : picked.includes(i) ? "✗ " : ""}{o.text}</div>
+                      <div className="mt-0.5 text-[#5c394b]"><Cited text={o.rationale} lectureId={q.lectureId} /></div>
+                    </div>
+                  ))}
+                  <p><span className="font-bold">Concept:</span> {q.concept}</p>
+                  <p><span className="font-bold">Tip:</span> {q.tip}</p>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {upgradeOpen && <UpgradeModal feature="share_quiz" onClose={() => setUpgradeOpen(false)} />}
+    </div>
+  );
+}

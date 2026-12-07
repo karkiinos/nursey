@@ -1,0 +1,190 @@
+"use client";
+import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useLiveQuery } from "dexie-react-hooks";
+import { db } from "@/lib/db";
+import { createLecture, isImage } from "@/lib/client";
+import { courseBadgeClass, NURSING_COURSES, useStudentProfile } from "@/lib/plans";
+import UpgradeModal from "@/components/UpgradeModal";
+
+const ACCEPT = ".pdf,.pptx,.ppsx,.docx,.txt,.md,image/*";
+
+export default function Upload() {
+  const router = useRouter();
+  const { limits, isPro } = useStudentProfile();
+  const [files, setFiles] = useState<File[]>([]);
+  const [course, setCourse] = useState("Med-Surg");
+  const [title, setTitle] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [drag, setDrag] = useState(false);
+  const [upgradeOpen, setUpgradeOpen] = useState(false);
+  const pickRef = useRef<HTMLInputElement>(null);
+  const camRef = useRef<HTMLInputElement>(null);
+  const lectureCount = useLiveQuery(() => db.lectures.count(), []) ?? 0;
+  const customCourses = useLiveQuery(async () => [...new Set((await db.lectures.toArray()).map((l) => l.course))], []);
+
+  const atLimit = !isPro && lectureCount >= limits.maxLectures;
+
+  const add = (list: FileList | null) => {
+    if (!list) return;
+    setError("");
+    const big = Array.from(list).find((f) => f.size > 30 * 1024 * 1024);
+    if (big) return setError(`${big.name} is over 30 MB. Split it or export a smaller PDF.`);
+    setFiles((f) => [...f, ...Array.from(list)]);
+  };
+
+  const start = async () => {
+    if (!files.length) return;
+    if (atLimit) {
+      setUpgradeOpen(true);
+      return;
+    }
+    setBusy(true);
+    try {
+      const id = await createLecture(files, course.trim() || "Med-Surg", title.trim() || undefined);
+      router.push(`/lecture/${id}`);
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="mx-auto max-w-2xl space-y-5">
+      <div>
+        <span className="inline-flex items-center gap-1 rounded-full bg-brand-100 px-3 py-0.5 text-xs font-bold text-brand-700">
+          {isPro ? "✨ Future RN Pro · Unlimited lectures" : `🌸 Starter Plan · ${lectureCount}/${limits.maxLectures} free lecture used`}
+        </span>
+        <h1 className="mt-2 text-2xl font-extrabold text-brand-900">Upload a nursing lecture</h1>
+        <p className="text-sm text-[#6b4658]">
+          Drop your professor&apos;s slides (PDF, PowerPoint), Word notes, or snap photos of handouts &amp; whiteboards.
+          Nursey builds an NCLEX-style quiz, nursing study guide, med/lab tables &amp; flashcards from them.
+        </p>
+      </div>
+
+      {atLimit && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand-300 bg-brand-50 p-4 text-sm">
+          <div>
+            <div className="font-bold text-brand-900">You&apos;ve used your 1 free lecture on Starter!</div>
+            <div className="text-xs text-[#6b4658]">Upgrade to Future RN Pro to upload slides &amp; photos for all your nursing classes.</div>
+          </div>
+          <button onClick={() => setUpgradeOpen(true)} className="btn-pink rounded-full px-4 py-2 text-xs font-bold">
+            Unlock Pro ✨
+          </button>
+        </div>
+      )}
+
+      <div
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDrag(true);
+        }}
+        onDragLeave={() => setDrag(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDrag(false);
+          add(e.dataTransfer.files);
+        }}
+        className={`card-cute rounded-3xl border-2 border-dashed p-8 text-center transition ${
+          drag ? "border-brand-500 bg-brand-50" : "border-brand-200"
+        }`}
+      >
+        <div className="text-3xl">🩺📚</div>
+        <div className="mt-3 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
+          <button onClick={() => pickRef.current?.click()} className="btn-pink w-full rounded-2xl px-6 py-3 text-sm font-bold sm:w-auto">
+            Choose lecture files
+          </button>
+          <button
+            onClick={() => camRef.current?.click()}
+            className="w-full rounded-2xl border border-brand-300 bg-white px-5 py-3 text-sm font-bold text-brand-700 hover:bg-brand-50 sm:w-auto"
+          >
+            📷 Snap whiteboard / handout
+          </button>
+        </div>
+        <p className="mt-3 text-xs text-[#8a6578]">or drag &amp; drop here · PDF, PPTX, DOCX, TXT, JPG, PNG, screenshots</p>
+        <input ref={pickRef} type="file" multiple accept={ACCEPT} hidden onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
+        <input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
+      </div>
+
+      {files.length > 0 && (
+        <ul className="card-cute divide-y divide-brand-100 rounded-2xl">
+          {files.map((f, i) => (
+            <li key={i} className="flex items-center gap-3 px-4 py-2.5">
+              {isImage(f) ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={URL.createObjectURL(f)} alt="" className="h-10 w-10 rounded-xl object-cover" />
+              ) : (
+                <span className="grid h-10 w-10 place-items-center rounded-xl bg-brand-100 text-xs font-bold uppercase text-brand-700">
+                  {f.name.split(".").pop()}
+                </span>
+              )}
+              <span className="min-w-0 flex-1 truncate text-sm font-medium text-brand-900">{f.name}</span>
+              <span className="text-xs text-[#9e7a8c]">{(f.size / 1024 / 1024).toFixed(1)} MB</span>
+              <button onClick={() => setFiles(files.filter((_, j) => j !== i))} className="text-[#9e7a8c] hover:text-red-600" aria-label="Remove">
+                ✕
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {/* Nursing Course Pills */}
+      <div className="space-y-2">
+        <div className="text-sm font-semibold text-brand-900">Pick your nursing course</div>
+        <div className="flex flex-wrap gap-1.5">
+          {NURSING_COURSES.map((c) => (
+            <button
+              type="button"
+              key={c}
+              onClick={() => setCourse(c)}
+              className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                course === c ? `${courseBadgeClass(c)} ring-2 ring-brand-400/50` : "border-brand-100 bg-white text-[#7a5467] hover:bg-brand-50"
+              }`}
+            >
+              {c}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block">
+          <span className="text-sm font-medium text-[#5c394b]">Course name</span>
+          <input
+            list="courses"
+            value={course}
+            onChange={(e) => setCourse(e.target.value)}
+            placeholder="e.g. Pharmacology"
+            className="mt-1 w-full rounded-xl border border-brand-200 bg-white px-3 py-2 text-sm"
+          />
+          <datalist id="courses">{customCourses?.map((c) => <option key={c} value={c} />)}</datalist>
+        </label>
+        <label className="block">
+          <span className="text-sm font-medium text-[#5c394b]">Lecture title <span className="text-[#9e7a8c]">(optional)</span></span>
+          <input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="Auto-named from your slides"
+            className="mt-1 w-full rounded-xl border border-brand-200 bg-white px-3 py-2 text-sm"
+          />
+        </label>
+      </div>
+
+      {error && <p className="rounded-xl bg-rose-50 px-4 py-2 text-sm text-rose-700">{error}</p>}
+
+      <button
+        disabled={!files.length || busy}
+        onClick={start}
+        className="btn-pink w-full rounded-2xl py-3.5 text-sm font-bold disabled:opacity-40"
+      >
+        {busy ? "Preparing your nursing studio…" : "Build my study guide, NCLEX quiz & flashcards ✨"}
+      </button>
+      <p className="text-center text-xs text-[#8a6578]">
+        AI not connected yet? No problem — uploads automatically open in Preview Mode so you can test the whole workflow right now!
+      </p>
+
+      {upgradeOpen && <UpgradeModal feature="more_lectures" onClose={() => setUpgradeOpen(false)} />}
+    </div>
+  );
+}

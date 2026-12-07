@@ -1,0 +1,310 @@
+"use client";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useLiveQuery } from "dexie-react-hooks";
+import { db } from "@/lib/db";
+import { PRICING, useStudentProfile, type BillingCycle, type StudentProfile, type ThemeLook } from "@/lib/plans";
+
+const PROGRAMS: StudentProfile["program"][] = ["BSN", "ADN", "ABSN", "LPN/LVN", "MSN"];
+
+const THEME_SWATCHES: { id: ThemeLook; label: string; bg: string; ring: string }[] = [
+  { id: "blush", label: "Blush Rose", bg: "linear-gradient(135deg, #ffe0ec 50%, #db2777 50%)", ring: "ring-pink-400" },
+  { id: "lavender", label: "Lavender Cloud", bg: "linear-gradient(135deg, #f3e8ff 50%, #9333ea 50%)", ring: "ring-purple-400" },
+  { id: "peach", label: "Peach Cream", bg: "linear-gradient(135deg, #ffe4dc 50%, #e11d48 50%)", ring: "ring-rose-400" },
+  { id: "mint", label: "Scrub Mint", bg: "linear-gradient(135deg, #d1fae5 50%, #0f766e 50%)", ring: "ring-teal-500" },
+];
+
+export default function SettingsPage() {
+  const router = useRouter();
+  const { profile, limits, isPro, update } = useStudentProfile();
+  const lectureCount = useLiveQuery(() => db.lectures.count(), []) ?? 0;
+
+  const [selectedCycle, setSelectedCycle] = useState<BillingCycle>(profile.billingCycle || "yearly");
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [name, setName] = useState(profile.name);
+  const [email, setEmail] = useState(profile.email);
+  const [school, setSchool] = useState(profile.school);
+  const [program, setProgram] = useState<StudentProfile["program"]>(profile.program);
+  const [gradYear, setGradYear] = useState(profile.gradYear);
+
+  const initial = (profile.name || profile.email || "N").trim().charAt(0).toUpperCase();
+
+  const saveProfile = (e: React.FormEvent) => {
+    e.preventDefault();
+    update({
+      name: name.trim() || "Future RN",
+      email: email.trim(),
+      school: school.trim(),
+      program,
+      gradYear: gradYear.trim() || "2027",
+    });
+    setEditingProfile(false);
+  };
+
+  const logout = () => {
+    update({ signedIn: false });
+    router.push("/");
+  };
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-5">
+      {/* Top Header Card */}
+      <div className="card-cute rounded-3xl px-6 py-5">
+        <h1 className="font-display text-2xl font-bold text-brand-950 sm:text-3xl">Settings</h1>
+        <p className="mt-0.5 text-sm text-[#7a5467]">Manage your account, subscription, and cute pastel themes</p>
+      </div>
+
+      {/* 2-Column Settings Body */}
+      <div className="grid items-start gap-5 lg:grid-cols-[18.5rem_1fr]">
+        {/* Left Column: Account Card + Appearance Card */}
+        <div className="space-y-5">
+          {/* Account Card */}
+          <section className="card-cute rounded-3xl p-6">
+            <div className="text-center">
+              <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl border border-brand-200 bg-brand-50 font-display text-2xl font-bold text-brand-700">
+                {initial}
+              </div>
+              <div className="mt-3 font-bold text-brand-950">{profile.name}</div>
+              {profile.school && <div className="text-xs text-[#8a6578]">{profile.school} · {profile.program}</div>}
+            </div>
+
+            {editingProfile ? (
+              <form onSubmit={saveProfile} className="mt-5 space-y-2.5 text-xs">
+                <input
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Name"
+                  className="w-full rounded-xl border border-brand-200 bg-white px-3 py-2"
+                />
+                <input
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="Email"
+                  className="w-full rounded-xl border border-brand-200 bg-white px-3 py-2"
+                />
+                <input
+                  value={school}
+                  onChange={(e) => setSchool(e.target.value)}
+                  placeholder="Nursing school"
+                  className="w-full rounded-xl border border-brand-200 bg-white px-3 py-2"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <select value={program} onChange={(e) => setProgram(e.target.value as StudentProfile["program"])} className="rounded-xl border border-brand-200 bg-white px-2.5 py-2">
+                    {PROGRAMS.map((p) => <option key={p} value={p}>{p}</option>)}
+                  </select>
+                  <input value={gradYear} onChange={(e) => setGradYear(e.target.value)} placeholder="2027" className="rounded-xl border border-brand-200 bg-white px-2.5 py-2" />
+                </div>
+                <div className="flex gap-2 pt-1">
+                  <button type="submit" className="btn-pink flex-1 rounded-full py-2 font-bold">Save</button>
+                  <button type="button" onClick={() => setEditingProfile(false)} className="rounded-full border border-brand-200 px-3 py-2 text-[#6b4658]">Cancel</button>
+                </div>
+              </form>
+            ) : (
+              <div className="mt-5 divide-y divide-brand-100 text-xs">
+                <div className="py-3">
+                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#9e7a8c]">Email</div>
+                  <div className="mt-0.5 truncate font-medium text-brand-950">{profile.email || "Not set yet"}</div>
+                </div>
+                <div className="py-3">
+                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#9e7a8c]">Member since</div>
+                  <div className="mt-0.5 font-medium text-brand-950">{profile.memberSince}</div>
+                </div>
+                <div className="py-3">
+                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#9e7a8c]">Password</div>
+                  <div className="mt-0.5 leading-relaxed text-[#7a5467]">
+                    Tester &amp; preview mode active (use <code className="rounded bg-brand-50 px-1 text-brand-700">sigma</code> / <code className="rounded bg-brand-50 px-1 text-brand-700">sigma</code> anytime).
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {!editingProfile && (
+              <div className="mt-4 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={logout}
+                  className="rounded-full border border-brand-200 bg-white px-4 py-2 text-xs font-bold text-brand-900 hover:bg-brand-50"
+                >
+                  Log out
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditingProfile(true)}
+                  className="rounded-full border border-brand-100 bg-brand-50/70 px-3.5 py-2 text-xs font-semibold text-brand-700 hover:bg-brand-100"
+                >
+                  Edit info
+                </button>
+              </div>
+            )}
+          </section>
+
+          {/* Appearance Card ("How Nursey looks") */}
+          <section className="card-cute rounded-3xl p-6">
+            <h2 className="font-display text-lg font-bold text-brand-950">Appearance</h2>
+            <p className="text-xs text-[#7a5467]">How Nursey looks</p>
+
+            <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-brand-100 bg-brand-50/50 p-3.5">
+              <div>
+                <div className="text-xs font-bold text-brand-950">Match my device</div>
+                <div className="text-[11px] text-[#7a5467]">Soft pastel look tailored to your screen.</div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={profile.matchDevice}
+                onClick={() => update({ matchDevice: !profile.matchDevice })}
+                className={`relative h-6 w-11 shrink-0 rounded-full transition ${
+                  profile.matchDevice ? "bg-brand-600" : "bg-brand-200"
+                }`}
+              >
+                <span
+                  className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-xs transition ${
+                    profile.matchDevice ? "left-[22px]" : "left-0.5"
+                  }`}
+                />
+              </button>
+            </div>
+
+            <div className="mt-4">
+              <div className="text-xs font-bold text-[#6b4658]">Light looks</div>
+              <div className="mt-2.5 flex items-center gap-3">
+                {THEME_SWATCHES.map((s) => {
+                  const active = (profile.theme || "blush") === s.id;
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => update({ theme: s.id })}
+                      title={s.label}
+                      aria-label={s.label}
+                      className={`h-9 w-9 rounded-full border-2 border-white shadow-sm transition ${
+                        active ? `ring-2 ${s.ring} scale-110` : "opacity-80 hover:opacity-100"
+                      }`}
+                      style={{ background: s.bg }}
+                    />
+                  );
+                })}
+              </div>
+              <div className="mt-2 text-[11px] font-semibold text-brand-700">
+                Active: {THEME_SWATCHES.find((s) => s.id === (profile.theme || "blush"))?.label}
+              </div>
+            </div>
+          </section>
+        </div>
+
+        {/* Right Column: Subscription Card */}
+        <section className="card-cute rounded-3xl p-6 sm:p-7">
+          <h2 className="font-display text-xl font-bold text-brand-950">Subscription</h2>
+          <p className="text-xs text-[#7a5467]">What your plan includes</p>
+
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-b border-brand-100 pb-5">
+            <div>
+              <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#9e7a8c]">Current plan</div>
+              <div className="font-display mt-0.5 text-3xl font-bold text-brand-950">
+                {isPro ? "Future RN Pro ✨" : "Free"}
+              </div>
+            </div>
+
+            {isPro ? (
+              <button
+                type="button"
+                onClick={() => update({ plan: "free" })}
+                className="rounded-full border border-brand-200 bg-white px-5 py-2.5 text-xs font-bold text-[#6b4658] hover:bg-brand-50"
+              >
+                Switch to Free (Test paywalls)
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => update({ plan: "pro", billingCycle: selectedCycle })}
+                className="btn-pink rounded-full px-5 py-2.5 text-xs font-bold"
+              >
+                {selectedCycle === "yearly"
+                  ? `Upgrade to Pro · $${PRICING.pro.priceYearlyMonthly}/mo`
+                  : `Upgrade to Pro · $${PRICING.pro.priceMonthly} a month`}
+              </button>
+            )}
+          </div>
+
+          <div className="mt-5 space-y-5 text-xs">
+            <div>
+              <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#9e7a8c]">Includes</div>
+              <ul className="mt-2 space-y-1.5 text-[#5c394b]">
+                <li>✓ 1 lecture upload ({lectureCount}/{limits.maxLectures} used)</li>
+                <li>✓ 1 NCLEX practice quiz (up to 20 questions with every-option rationales)</li>
+                <li>✓ Ask My Notes ({profile.tutorMessagesUsed}/{limits.maxTutorMessages} chats), study guides &amp; flashcards</li>
+                <li>✓ Learn (Beta): 2 clinical topics per lecture</li>
+              </ul>
+            </div>
+
+            <div>
+              <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#9e7a8c]">Pro unlocks</div>
+              <ul className="mt-2 space-y-1.5 text-[#4a2b3b]">
+                <li>✓ <strong>Every lecture</strong> — up to 35 uploads/month fair use</li>
+                <li>✓ <strong>Unlimited quizzes</strong>, every choice explained from your own slides</li>
+                <li>✓ <strong>My gaps</strong> — quizzes targeting just the topics you&apos;re shaky on</li>
+                <li>✓ <strong>Every topic in Learn</strong> — your lectures taught one topic at a time</li>
+                <li>✓ <strong>Exam Review</strong> — one cumulative quiz across up to 10 lectures</li>
+                <li>✓ <strong>Listen</strong> — your study guides read aloud on your commute to clinicals</li>
+                <li>✓ Study guides, flashcards, cohort share links &amp; Ask My Notes on every lecture</li>
+              </ul>
+            </div>
+
+            <div>
+              <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#9e7a8c]">Select plan</div>
+              <div className="mt-2.5 grid gap-3 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedCycle("monthly");
+                    if (isPro) update({ billingCycle: "monthly" });
+                  }}
+                  className={`rounded-2xl border-2 p-4 text-center transition ${
+                    selectedCycle === "monthly"
+                      ? "border-brand-600 bg-brand-50/60"
+                      : "border-brand-100 bg-white hover:border-brand-300"
+                  }`}
+                >
+                  <div className="text-xs font-bold text-brand-900">Monthly</div>
+                  <div className="font-display mt-1 text-3xl font-bold text-brand-950">
+                    ${PRICING.pro.priceMonthly}
+                    <span className="font-sans text-xs font-normal text-[#7a5467]">/mo</span>
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-[#7a5467]">billed monthly</div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedCycle("yearly");
+                    if (isPro) update({ billingCycle: "yearly" });
+                  }}
+                  className={`rounded-2xl border-2 p-4 text-center transition ${
+                    selectedCycle === "yearly"
+                      ? "border-brand-600 bg-brand-50/60"
+                      : "border-brand-100 bg-white hover:border-brand-300"
+                  }`}
+                >
+                  <div className="flex items-center justify-center gap-1.5 text-xs font-bold text-brand-900">
+                    <span>Annual</span>
+                    <span className="rounded-full bg-brand-100 px-2 py-0.5 text-[10px] font-extrabold text-brand-700">
+                      Save {PRICING.pro.savingsPercent}%
+                    </span>
+                  </div>
+                  <div className="font-display mt-1 text-3xl font-bold text-brand-950">
+                    ${PRICING.pro.priceYearlyMonthly}
+                    <span className="font-sans text-xs font-normal text-[#7a5467]">/mo</span>
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-[#7a5467]">${PRICING.pro.priceYearlyTotal} charged today</div>
+                </button>
+              </div>
+              <p className="mt-2.5 text-center text-[11px] text-[#9e7a8c]">
+                Secured by Stripe at launch · cancel anytime · Preview mode toggles Pro locally right now.
+              </p>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
