@@ -3,7 +3,7 @@
 Read this first, then README.md and RESEARCH.md.
 
 ## What this is
-Nursey: a personal study app for a nursing student. She uploads lecture slides/notes/photos and gets NCLEX-style quizzes (multiple choice + select-all-that-apply) with a rationale for every option, a nursing study guide, flashcards, a tutor chat, a topic map and exam review. It recreates the functionality of sturse.com (not its code or branding) and adds a camera/photo flow.
+**Nursly** (official spelling: **N-U-R-S-L-Y**; repo slug is currently `karkiinos/nursey`): a personal study app for nursing students. Upload lecture slides/notes/photos and get NCLEX-style quizzes (multiple choice + select-all-that-apply) with a slide-cited rationale for every option, a clinical cram-sheet study guide, flashcards, a grounded tutor chat, a topic map, Learn Mode, calendar, and exam review.
 
 ## Status
 - All features are built. `npx tsc --noEmit`, `npx eslint src`, and `npm run build` pass.
