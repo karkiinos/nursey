@@ -100,25 +100,36 @@ export default function Flashcards({ lectureId }: { lectureId?: string }) {
         </div>
       ) : (
         <>
-          <button
+          {/* A div, not a <button>: the slide citation inside is itself a button. */}
+          <div
+            role="button"
+            tabIndex={0}
+            aria-pressed={flipped}
             onClick={() => setFlipped(!flipped)}
-            className="card-cute flex min-h-64 w-full flex-col items-center justify-center rounded-3xl bg-white p-7 text-center transition hover:border-brand-300"
+            onKeyDown={(e) => {
+              if (e.target !== e.currentTarget) return;
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                setFlipped(!flipped);
+              }
+            }}
+            className={`card-cute flex min-h-64 w-full cursor-pointer flex-col items-center justify-center rounded-[2rem] p-8 text-center ${flipped ? "pastel-mint" : "pastel-lav"}`}
           >
-            <div className="mb-2 rounded-full bg-lavender-100 px-3 py-0.5 text-[11px] font-bold uppercase tracking-wide text-lavender-700">
+            <div className="mb-3 rounded-full border-2 border-ink bg-white px-3 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-ink">
               {card.topic}
             </div>
-            <div className="text-lg font-extrabold text-brand-900">{card.front}</div>
+            <div className="font-display text-xl font-semibold leading-snug text-ink">{card.front}</div>
             {flipped ? (
-              <div className="mt-4 border-t border-brand-100 pt-4 text-sm leading-relaxed text-ink">
+              <div className="mt-5 w-full rounded-[1.2rem] bg-white px-5 py-4 text-[15px] leading-relaxed text-ink">
                 {card.back}
-                <div className="mt-2 text-xs text-ink-mute">
+                <div className="mt-2 text-xs text-ink-mute" onClick={(e) => e.stopPropagation()}>
                   <Cited text={card.source} lectureId={card.lectureId} />
                 </div>
               </div>
             ) : (
               <div className="mt-6 text-xs font-semibold text-brand-500">Tap card to flip ✨</div>
             )}
-          </button>
+          </div>
           {flipped && iv && (
             <div className="grid grid-cols-4 gap-2">
               {(["again", "hard", "good", "easy"] as Grade[]).map((g) => (

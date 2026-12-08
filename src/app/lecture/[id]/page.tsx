@@ -108,13 +108,13 @@ function Lecture({ id }: { id: string }) {
 
   return (
     <SourceProvider>
-      <div className="mb-4">
+      <div className="page-band mb-6">
         <div className="flex flex-wrap items-center gap-2">
-          <span className={`rounded-full border px-2.5 py-0.5 text-xs font-bold ${courseBadgeClass(lecture.course)}`}>
+          <span className={`rounded-full border-2 border-ink px-3 py-0.5 text-xs font-extrabold ${courseBadgeClass(lecture.course)}`}>
             {lecture.course}
           </span>
           {lecture.previewMode && (
-            <span className="rounded-full bg-lavender-100 px-2.5 py-0.5 text-xs font-semibold text-lavender-700">
+            <span className="rounded-full border-2 border-ink bg-white px-3 py-0.5 text-xs font-extrabold text-ink">
               ✨ Sample Lecture
             </span>
           )}
@@ -132,12 +132,12 @@ function Lecture({ id }: { id: string }) {
             className="mt-1 w-full rounded-xl border border-brand-300 bg-white px-3 py-1 text-2xl font-extrabold text-brand-900"
           />
         ) : (
-          <h1 className="mt-1.5 text-3xl font-extrabold leading-tight text-ink" onDoubleClick={() => setEditing(true)}>
+          <h1 className="mt-2 text-3xl leading-tight text-ink sm:text-4xl" onDoubleClick={() => setEditing(true)}>
             {lecture.title}
           </h1>
         )}
 
-        <div className="mt-1.5 flex gap-3 text-xs text-ink-mute">
+        <div className="mt-2 flex gap-3 text-xs font-bold text-ink/70">
           <button onClick={() => setEditing(true)} className="hover:text-brand-700">Rename</button>
           <button
             onClick={async () => {
@@ -163,15 +163,15 @@ function Lecture({ id }: { id: string }) {
       </div>
 
       <div className="mb-5">
-        <div className="card-cute flex flex-wrap gap-1.5 rounded-[1.4rem] bg-white p-1.5">
+        <div className="card-cute flex flex-wrap gap-1.5 rounded-[1.6rem] p-2">
           {TABS.map(([k, label]) => (
             <button
               key={k}
               onClick={() => setTab(k)}
-              className={`whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-extrabold transition sm:px-4 sm:text-sm ${
+              className={`whitespace-nowrap rounded-full border-[2.5px] px-3.5 py-1.5 font-display text-sm font-semibold transition sm:px-4 sm:text-[15px] ${
                 tab === k
-                  ? "bg-brand-200 text-ink shadow-[inset_0_0_0_2px_var(--color-ink)]"
-                  : "text-ink-soft hover:bg-blush hover:text-ink"
+                  ? "border-ink bg-brand-300 text-ink shadow-[0_3px_0_0_var(--color-ink)]"
+                  : "border-transparent text-ink-soft hover:bg-brand-50 hover:text-ink"
               }`}
             >
               {label}

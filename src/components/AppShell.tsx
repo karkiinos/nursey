@@ -39,10 +39,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     };
 
     const navItems = [
-      { href: "/calendar", label: "Today", icon: "📅" },
-      { href: "/library", label: "Library", icon: "📄" },
-      { href: "/review", label: "Exam Review", icon: "🩺", proBadge: true },
-      { href: "/cards", label: "Flashcards", icon: "🎀" },
+      { href: "/calendar", label: "Today", icon: "📅", bubble: "pastel-butter" },
+      { href: "/library", label: "Library", icon: "📚", bubble: "pastel-lav" },
+      { href: "/review", label: "Exam Review", icon: "🩺", bubble: "pastel-mint", proBadge: true },
+      { href: "/cards", label: "Flashcards", icon: "🎀", bubble: "pastel-peach" },
     ];
 
     const SidebarContent = ({ isMobile = false }: { isMobile?: boolean }) => (
@@ -74,12 +74,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           {(!collapsed || isMobile) && (
-            <div className="mb-2 px-2.5 text-[11px] font-black uppercase tracking-[0.16em] text-ink-mute">
+            <div className="mb-2 px-2.5 text-[11px] font-black uppercase tracking-[0.16em] text-ink/70">
               Learning Hub
             </div>
           )}
 
-          <nav className="space-y-1.5">
+          <nav className="space-y-2">
             {navItems.map((item) => {
               const active =
                 path === item.href ||
@@ -89,18 +89,18 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                   key={item.href}
                   href={item.href}
                   onClick={() => setMobileOpen(false)}
-                  className={`flex items-center gap-2.5 rounded-2xl px-3 py-2.5 text-[15px] font-bold transition ${
+                  className={`flex items-center gap-2.5 rounded-full px-2 py-1.5 font-display text-[15px] font-semibold transition ${
                     active
-                      ? "border-2 border-ink bg-brand-200 text-ink shadow-[0_3px_0_0_rgba(59,34,64,0.3)]"
-                      : "border-2 border-transparent text-ink-soft hover:bg-brand-100 hover:text-ink"
+                      ? "border-[3px] border-ink bg-white text-ink shadow-[0_4px_0_0_var(--color-ink)]"
+                      : "border-[3px] border-transparent text-ink hover:bg-white/60"
                   }`}
                 >
-                  <span className="text-base">{item.icon}</span>
+                  <span className={`icon-bubble text-sm ${item.bubble}`}>{item.icon}</span>
                   {(!collapsed || isMobile) && (
                     <>
                       <span className="flex-1 truncate">{item.label}</span>
                       {item.proBadge && (
-                        <span className="rounded-full bg-lilac px-2 py-0.5 text-[9px] font-black uppercase tracking-wide text-ink">
+                        <span className="rounded-full border-2 border-ink bg-butter px-2 py-0.5 font-sans text-[9px] font-black uppercase tracking-wide text-ink">
                           PRO
                         </span>
                       )}
@@ -113,14 +113,14 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         </div>
 
         {/* Bottom utility links + user row */}
-        <div className="space-y-1 border-t-2 border-dashed border-brand-200 pt-3 text-sm text-ink-soft">
+        <div className="space-y-1 border-t-[3px] border-dashed border-ink/25 pt-3 text-sm text-ink">
           <button
             type="button"
             onClick={() => {
               setMobileOpen(false);
               setWhatsNewOpen(true);
             }}
-            className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium hover:bg-white/70 hover:text-brand-900"
+            className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium hover:bg-white/60 hover:text-ink"
           >
             <span>✨</span>
             {(!collapsed || isMobile) && <span>What&apos;s new</span>}
@@ -133,7 +133,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               setFeedbackSent(false);
               setFeedbackOpen(true);
             }}
-            className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium hover:bg-white/70 hover:text-brand-900"
+            className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium hover:bg-white/60 hover:text-ink"
           >
             <span>💬</span>
             {(!collapsed || isMobile) && <span>Send feedback</span>}
@@ -145,7 +145,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             className={`flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-medium transition ${
               path === "/account"
                 ? "bg-white font-bold text-brand-900 shadow-xs"
-                : "hover:bg-white/70 hover:text-brand-900"
+                : "hover:bg-white/60 hover:text-ink"
             }`}
           >
             <span>⚙️</span>
@@ -190,7 +190,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         {/* Desktop left sidebar */}
         <aside
           style={{ backgroundColor: "var(--sidebar-bg)" }}
-          className={`sticky top-0 hidden h-screen shrink-0 border-r-2 border-ink transition-all md:block ${
+          className={`sticky top-0 hidden h-screen shrink-0 border-r-[3px] border-ink transition-all md:block ${
             collapsed ? "w-[74px]" : "w-[236px]"
           }`}
         >
@@ -199,7 +199,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Mobile header + slide-over drawer */}
         <div className="flex min-w-0 flex-1 flex-col">
-          <div className="sticky top-0 z-30 flex items-center justify-between border-b-2 border-ink bg-cream/95 px-4 py-2.5 backdrop-blur md:hidden">
+          <div style={{ backgroundColor: "var(--sidebar-bg)" }} className="sticky top-0 z-30 flex items-center justify-between border-b-[3px] border-ink px-4 py-2.5 md:hidden">
             <button
               onClick={() => setMobileOpen(true)}
               className="btn-soft rounded-xl px-2.5 py-1 text-sm font-black"
@@ -220,7 +220,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             <div className="fixed inset-0 z-50 flex md:hidden" onClick={() => setMobileOpen(false)}>
               <div
                 style={{ backgroundColor: "var(--sidebar-bg)" }}
-                className="h-full w-64 border-r-2 border-ink shadow-2xl"
+                className="h-full w-64 border-r-[3px] border-ink shadow-2xl"
                 onClick={(e) => e.stopPropagation()}
               >
                 <SidebarContent isMobile />
@@ -229,7 +229,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           )}
 
-          <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-10 sm:py-10">{children}</main>
+          <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-7 sm:px-10 sm:py-12">{children}</main>
         </div>
 
         {/* What's new modal */}
@@ -309,7 +309,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-screen flex-col">
       <Navbar />
       <main className={isLanding ? "flex-1" : "mx-auto w-full max-w-5xl flex-1 px-4 py-10"}>{children}</main>
-      <footer className="mt-14 border-t-2 border-ink bg-cream text-sm text-ink-soft">
+      <footer style={{ backgroundColor: "var(--band)" }} className="mt-14 border-t-[3px] border-ink text-sm text-ink">
         <div className="mx-auto max-w-6xl px-4 py-10">
           <div className="grid gap-8 sm:grid-cols-4">
             <div className="space-y-2.5 sm:col-span-2">

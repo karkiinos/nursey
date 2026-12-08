@@ -1,10 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Nunito, Poppins } from "next/font/google";
+import { Fredoka, Nunito } from "next/font/google";
 import AppShell from "@/components/AppShell";
 import "./globals.css";
 
 const body = Nunito({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800", "900"], variable: "--font-body", display: "swap" });
-const heading = Poppins({ subsets: ["latin"], weight: ["600", "700", "800"], variable: "--font-heading-face", display: "swap" });
+const heading = Fredoka({ subsets: ["latin"], weight: ["500", "600", "700"], variable: "--font-heading-face", display: "swap" });
 
 export const metadata: Metadata = {
   title: "Nursey — study what your professor actually taught",
@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: "Nursey", statusBarStyle: "default" },
 };
 
-export const viewport: Viewport = { themeColor: "#f8bccd", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#f7b6c8", width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

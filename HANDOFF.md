@@ -13,7 +13,16 @@ Read this first, then README.md and RESEARCH.md.
   - Upgraded `src/lib/prompts.ts` with the **7 Real Nursing Exam Trap Archetypes** (Two-Right-Answers priority, Call-the-Provider trap, Assess-vs-Implement, Expected-vs-Unexpected, Further Teaching Required negative stems, Evolving Clinical Trends, and Delegation / Same-Class Drug Swaps) + strict anti-giveaway distractor rules.
   - Upgraded `src/lib/quality.ts` with near-duplicate stem deduplication, tighter length-bias & absolute-word giveaway checks, pure-recall penalties, rationale citation scoring, and automatic option shuffling to remove LLM answer-position bias.
   - Refreshed the built-in sample lecture (`src/lib/demo.ts` + auto-upgrade in `src/lib/db.ts`) with 10 realistic nursing-exam questions and clean clinical unicode (`K⁺`, `≥`, `≤`, `SpO₂`).
-- **NOT yet tested with real AI calls**: no API key was available. First job: add a key, upload a real lecture, and check the quality of the questions, study guide and flashcards. Tune `src/lib/prompts.ts` based on what comes out.
+- **"Generic output" fix (Dec 2026, Claude)**. Students reported generic questions, overviews and study guides. Causes and fixes:
+  - `client.ts` used to treat ANY error containing "500"/"credit"/"authentication" as "AI not connected" and silently load the canned cardiac-pharm demo pack (`demo.ts`), so many students got the same furosemide questions whatever they uploaded. Now only a missing/invalid API key triggers preview mode; every other failure shows an error with Retry (out-of-credit has its own message in `ai.ts`).
+  - Questions are generated with `QuestionDraftSchema` (`schemas.ts`): the model writes `lecture_fact` (one specific fact + slide) and `trap` BEFORE the stem, so each item hinges on something only this lecture teaches. The fact is shown to the student after checking ("From your lecture").
+  - `prompts.ts` has a SPECIFICITY section (generic vs. specific examples, banned filler like "monitor the client closely"), and `courseFocus(course)` tailors questions/guide/cards to Pharm, OB, Peds, Psych, Fundamentals, Critical Care, Community, Leadership, Med-Surg.
+  - New quiz batches get a coverage plan (`buildCoverage` in `client.ts`): least-tested topics, slides no question has cited, and facts already tested.
+  - `quality.ts` drops items whose lecture_fact isn't in the notes and penalizes stems without lecture vocabulary, boilerplate options, and invented numbers in correct answers.
+  - Guide runs at effort "high"; flashcards moved from the fast model to the smart model.
+  - Tested with a real anticoagulant lecture: all questions were tied to exact slide facts.
+- **UI v2 (matches the "Nursely App Brief" artifact)**: Fredoka headings + Nunito body, cream page with pastel corner blobs, sidebar as a solid pastel band, page header band in a complementary pastel, 3px plum outlines with solid offset shadows (`card-cute`, `btn-pink`, `btn-soft`), colour-blocked guide sections (`pastel-*` classes), bubbly quiz options and flashcards.
+- Next: test with real lectures from several courses (OB, Peds, Psych) and tune `src/lib/prompts.ts` from what comes out.
 
 ## Stack
 - Next.js 15 (App Router) + React 19 + Tailwind 4, TypeScript.

@@ -361,10 +361,10 @@ export default function GuideView({ lecture }: { lecture: Lecture }) {
   return (
     <div className="space-y-5">
       <Listen sections={sections} />
-      {sections.map((s) => (
-        <section key={s.title} className="card-cute rounded-[1.75rem] p-5 sm:p-6">
-          <h2 className="mb-3 flex items-center gap-2 text-lg font-extrabold text-ink">
-            <span>{SECTION_ICONS[s.title] || "💗"}</span>
+      {sections.map((s, i) => (
+        <section key={s.title} className={`card-cute rounded-[1.75rem] p-5 sm:p-7 ${SECTION_FIELDS[i % SECTION_FIELDS.length]}`}>
+          <h2 className="mb-4 flex items-center gap-2.5 text-xl text-ink">
+            <span className="icon-bubble text-base">{SECTION_ICONS[s.title] || "💗"}</span>
             <span>{s.title}</span>
           </h2>
           <ul className={`space-y-2.5 ${s.unbulleted ? "" : "list-disc pl-5 marker:text-brand-500"}`}>
@@ -385,6 +385,9 @@ export default function GuideView({ lecture }: { lecture: Lecture }) {
     </div>
   );
 }
+
+// Colour-blocked section fields, cycling like the bands in the Nursely brief.
+const SECTION_FIELDS = ["bg-white", "pastel-lav", "pastel-peach", "pastel-mint", "pastel-rose", "pastel-sky"];
 
 function Src({ s, L }: { s: string; L: string }) {
   if (!s) return null;
