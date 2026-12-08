@@ -35,7 +35,7 @@ export default function SharedQuizPage() {
       <div className="card-cute mx-auto max-w-lg rounded-3xl p-8 text-center">
         <div className="text-3xl">🩺</div>
         <h1 className="mt-2 text-xl font-extrabold text-brand-900">Shared quiz link not found</h1>
-        <p className="mt-1 text-sm text-[#6b4658]">
+        <p className="mt-1 text-sm text-ink-soft">
           Ask your classmate to copy a fresh Nursey share link from their quiz results page.
         </p>
         <Link href="/" className="btn-pink mt-5 inline-block rounded-full px-5 py-2.5 text-sm font-bold">
@@ -56,13 +56,13 @@ export default function SharedQuizPage() {
           {quiz.course}
         </span>
         <h1 className="mt-3 text-2xl font-extrabold text-brand-900">{quiz.title}</h1>
-        <p className="mt-1 text-sm text-[#6b4658]">
+        <p className="mt-1 text-sm text-ink-soft">
           Shared by <strong>{quiz.authorName}</strong> · {quiz.questions.length} NCLEX-style questions · Your score stays private!
         </p>
         {limitHit ? (
           <div className="mt-6 rounded-2xl bg-brand-50 p-4 text-sm text-brand-900">
             <p className="font-bold">You&apos;ve completed all 3 free shared classmate quizzes!</p>
-            <p className="mt-1 text-xs text-[#6b4658]">Upgrade to Future RN Pro for unlimited shared quizzes &amp; your own unlimited lectures.</p>
+            <p className="mt-1 text-xs text-ink-soft">Upgrade to Future RN Pro for unlimited shared quizzes &amp; your own unlimited lectures.</p>
             <Link href="/pricing" className="btn-pink mt-3 inline-block rounded-full px-5 py-2 text-sm font-bold">
               See Pro plans ✨
             </Link>
@@ -87,9 +87,9 @@ export default function SharedQuizPage() {
     return (
       <div className="card-cute mx-auto max-w-xl rounded-3xl p-8 text-center">
         <div className="text-4xl">{pct >= 80 ? "🎉" : "💗"}</div>
-        <div className="mt-2 text-sm text-[#7a5467]">{quiz.title}</div>
+        <div className="mt-2 text-sm text-ink-soft">{quiz.title}</div>
         <div className="mt-1 text-5xl font-extrabold text-brand-700">{pct}%</div>
-        <p className="mt-1 text-sm text-[#6b4658]">
+        <p className="mt-1 text-sm text-ink-soft">
           {score} of {quiz.questions.length} correct · Only visible to you
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
@@ -101,7 +101,7 @@ export default function SharedQuizPage() {
               setScore(0);
               setDone(false);
             }}
-            className="rounded-full border border-brand-300 bg-white px-5 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-50"
+            className="rounded-full btn-soft px-5 py-2 text-sm font-bold text-ink"
           >
             Retake quiz
           </button>
@@ -137,12 +137,12 @@ export default function SharedQuizPage() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <div className="mb-3 flex items-center justify-between text-xs font-semibold text-[#7a5467]">
+      <div className="mb-3 flex items-center justify-between text-xs font-semibold text-ink-soft">
         <span>Shared cohort quiz · {quiz.title}</span>
         <span>{idx + 1} / {quiz.questions.length}</span>
       </div>
       <div className="mb-4 h-2 overflow-hidden rounded-full bg-brand-100">
-        <div className="h-full bg-gradient-to-r from-brand-400 to-brand-600 transition-all" style={{ width: `${((idx + (checked ? 1 : 0)) / quiz.questions.length) * 100}%` }} />
+        <div className="h-full bg-brand-400 transition-all" style={{ width: `${((idx + (checked ? 1 : 0)) / quiz.questions.length) * 100}%` }} />
       </div>
 
       <div className="card-cute rounded-3xl p-5 sm:p-6">
@@ -152,7 +152,7 @@ export default function SharedQuizPage() {
           </span>
           <span className="rounded-full bg-lavender-100 px-2.5 py-0.5 font-medium text-lavender-700">{q.topic}</span>
         </div>
-        <p className="text-[1.05rem] leading-relaxed text-[#2d1b24]">{q.stem}</p>
+        <p className="text-[1.05rem] leading-relaxed text-ink">{q.stem}</p>
 
         <div className="mt-4 space-y-2">
           {q.options.map((o, i) => {
@@ -166,14 +166,14 @@ export default function SharedQuizPage() {
             return (
               <div key={i}>
                 <button onClick={() => toggle(i)} className={`flex w-full items-start gap-3 rounded-2xl border px-3.5 py-3 text-left transition ${style}`}>
-                  <span className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center border text-xs font-bold ${q.type === "sata" ? "rounded-md" : "rounded-full"} ${picked ? "border-brand-600 bg-brand-600 text-white" : "border-brand-300 text-brand-700"}`}>
+                  <span className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center border text-xs font-bold ${q.type === "sata" ? "rounded-md" : "rounded-full"} ${picked ? "border-ink bg-ink text-white" : "border-brand-300 text-brand-700"}`}>
                     {q.type === "sata" ? (picked ? "✓" : "") : LETTERS[i]}
                   </span>
                   <span className="flex-1 text-sm sm:text-base">{o.text}</span>
                   {checked && <span>{o.correct ? "✅" : picked ? "❌" : ""}</span>}
                 </button>
                 {checked && (
-                  <p className={`mx-1 mt-1 mb-2 rounded-xl px-3 py-2 text-sm leading-relaxed ${o.correct ? "bg-emerald-50/70 text-emerald-950" : "bg-brand-50/60 text-[#5c394b]"}`}>
+                  <p className={`mx-1 mt-1 mb-2 rounded-xl px-3 py-2 text-sm leading-relaxed ${o.correct ? "bg-emerald-50/70 text-emerald-950" : "bg-brand-50/60 text-ink-soft"}`}>
                     {o.rationale}
                   </p>
                 )}
@@ -187,7 +187,7 @@ export default function SharedQuizPage() {
             <div className={`font-bold ${isRight ? "text-emerald-700" : "text-rose-600"}`}>{isRight ? "Correct! Great clinical judgment 💗" : "Not quite — read the rationales above!"}</div>
             <p><span className="font-semibold">Nursing concept:</span> {q.concept}</p>
             <p><span className="font-semibold">Test-taking tip:</span> {q.tip}</p>
-            <div className="flex flex-wrap gap-1.5 pt-1 text-xs text-[#7a5467]">
+            <div className="flex flex-wrap gap-1.5 pt-1 text-xs text-ink-soft">
               <span className="rounded-full bg-white px-2 py-0.5">{q.client_need}</span>
               <span className="rounded-full bg-lavender-100 px-2 py-0.5 text-lavender-700">{CJMM_LABEL[q.cjmm_step]}</span>
             </div>

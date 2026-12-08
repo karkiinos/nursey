@@ -46,13 +46,25 @@ Every question is tagged with the step it tests: **recognize cues → analyze cu
 
 Standard stems used: "requires follow-up", "first/priority action", "which client first", "indicates understanding / need for further teaching", "can be delegated to AP / assigned to LPN", "anticipate which prescription", "indicates treatment is effective", "most therapeutic response", SATA on findings, interventions, and discharge teaching.
 
-## 5. Prioritization rules the rationales use
+## 5. Prioritization & real exam trap archetypes (HESI / ATI / UWorld / Mark Klimek)
 
-- ABCs first, then Maslow (physiological before safety before psychosocial).
-- Acute/unstable/unexpected over chronic/stable/expected; actual over potential problems.
-- Assess before acting, unless the client is in danger.
-- Delegation: RN keeps assessment, teaching, evaluation, care planning and unstable clients. LPN/LVN takes stable, predictable clients. Assistive personnel take routine tasks on stable clients (vitals, ADLs, ambulation, I&O). Five rights of delegation.
-- Therapeutic communication: open-ended, reflective, feelings-focused; no "why" questions, false reassurance or advice.
+What makes real nursing school exams hard isn't obscure trivia — it's **clinical traps** where multiple options look reasonable:
+
+- **"Two Right Answers" Priority:** ABCs first, then Maslow (physiological > safety > psychosocial), acute/unstable/unexpected over chronic/stable/expected, actual over potential.
+- **The "Call the Provider" Trap:** Never pick "Notify the HCP" if there is an independent bedside nursing action (High Fowler's, O₂, assess, hold the med) you can do first. Conversely, call the HCP *after* gathering critical data or hitting a hold parameter (e.g., K⁺ < 3.5, SBP < 90, UOP < 30 mL/hr).
+- **Assess vs. Implement (ADPIE):** Assess first when data is incomplete and the client is stable; act immediately when ABCs are acutely threatened.
+- **Expected vs. Unexpected:** Distractors are built from *expected* findings or the very reason the drug was ordered (e.g., 2+ pitting edema in HF) vs. true red flags.
+- **"Further Teaching Required" (Negative Stems):** 3 accurate, safe client statements paired with 1 subtle dangerous habit (e.g., salt substitutes on spironolactone).
+- **Evolving Clinical Trends:** Two timepoints (e.g., 0800 vs. 1000 vitals/UOP) forcing the student to spot deterioration rather than a single static number.
+- **Delegation & Same-Class Drug Swaps:** RN keeps **EAT** (Evaluation, Assessment, Teaching) + unstable clients + IV push; LPN takes stable clients, PO/IM/SubQ meds, reinforces teaching; AP takes routine weights, I&O, ADLs, stable vitals. On pharm items, distractors swap side effects between drugs from the same lecture.
+
+## 6. Why clinical overviews beat generic summaries
+
+Nursing students consistently reject generic "This lecture covers X, Y, and Z" textbook summaries because they don't transfer to exam scenarios. Nursey's Study Guide Overview leads with:
+1. **Clinical Big Picture** (no meta-summary fluff) + **3-tile Bedside Snapshot** (*The "Why"*, *What kills first*, *#1 Bedside rule*).
+2. **Expected vs. Report Immediately** side-by-side cards.
+3. **Compare & Contrast Matrix** whenever a lecture spans 2+ drugs, diseases, or precautions.
+4. **Psychometric post-filter (`src/lib/quality.ts`)** that deduplicates near-identical stems, penalizes length-giveaway / absolute-word / pure-recall items, rewards slide-cited rationales, and shuffles option order to eliminate LLM answer-position bias.
 
 ## Sources
 

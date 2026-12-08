@@ -73,10 +73,10 @@ export default function FaqPage() {
     <div className="mx-auto max-w-3xl space-y-8 py-4">
       <div className="text-center">
         <div className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-brand-600">FAQ</div>
-        <h1 className="font-display mt-2 text-3xl font-bold text-brand-950 sm:text-4xl">
+        <h1 className="font-display mt-2 text-3xl font-extrabold text-ink sm:text-4xl">
           Fair questions, honest answers.
         </h1>
-        <p className="mt-2 text-sm text-[#6b4658]">
+        <p className="mt-2 text-sm text-ink-soft">
           Everything nursing students ask before uploading their first lecture.
         </p>
 
@@ -87,8 +87,8 @@ export default function FaqPage() {
               onClick={() => setCat(c)}
               className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
                 cat === c
-                  ? "bg-brand-600 text-white"
-                  : "border border-brand-200 bg-white text-[#6b4658] hover:bg-brand-50"
+                  ? "bg-ink text-white"
+                  : "border border-brand-200 bg-white text-ink-soft hover:bg-brand-50"
               }`}
             >
               {c}
@@ -103,15 +103,15 @@ export default function FaqPage() {
             <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-brand-700">
               {item.cat}
             </span>
-            <h2 className="mt-2 font-bold text-brand-950">{item.q}</h2>
-            <p className="mt-1.5 text-sm leading-relaxed text-[#6b4658]">{item.a}</p>
+            <h2 className="mt-2 font-extrabold text-ink">{item.q}</h2>
+            <p className="mt-1.5 text-sm leading-relaxed text-ink-soft">{item.a}</p>
           </div>
         ))}
       </div>
 
-      <div className="card-cute rounded-3xl bg-gradient-to-r from-brand-50 via-white to-lavender-50 p-6 text-center">
-        <h2 className="font-display text-2xl font-bold text-brand-950">Ready to try it on your own slides?</h2>
-        <p className="mt-1 text-sm text-[#6b4658]">Your first lecture is free — no credit card required.</p>
+      <div className="card-cute rounded-3xl bg-lilac p-6 text-center">
+        <h2 className="font-display text-2xl font-extrabold text-ink">Ready to try it on your own slides?</h2>
+        <p className="mt-1 text-sm text-ink-soft">Your first lecture is free — no credit card required.</p>
         <Link href="/signup" className="btn-pink mt-4 inline-block rounded-full px-6 py-2.5 text-sm font-bold">
           Start free ✨
         </Link>

@@ -50,8 +50,8 @@ export default function SettingsPage() {
     <div className="mx-auto max-w-4xl space-y-5">
       {/* Top Header Card */}
       <div className="card-cute rounded-3xl px-6 py-5">
-        <h1 className="font-display text-2xl font-bold text-brand-950 sm:text-3xl">Settings</h1>
-        <p className="mt-0.5 text-sm text-[#7a5467]">Manage your account, subscription, and cute pastel themes</p>
+        <h1 className="font-display text-2xl font-extrabold text-ink sm:text-3xl">Settings</h1>
+        <p className="mt-0.5 text-sm text-ink-soft">Manage your account, subscription, and cute pastel themes</p>
       </div>
 
       {/* 2-Column Settings Body */}
@@ -64,8 +64,8 @@ export default function SettingsPage() {
               <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl border border-brand-200 bg-brand-50 font-display text-2xl font-bold text-brand-700">
                 {initial}
               </div>
-              <div className="mt-3 font-bold text-brand-950">{profile.name}</div>
-              {profile.school && <div className="text-xs text-[#8a6578]">{profile.school} · {profile.program}</div>}
+              <div className="mt-3 font-extrabold text-ink">{profile.name}</div>
+              {profile.school && <div className="text-xs text-ink-mute">{profile.school} · {profile.program}</div>}
             </div>
 
             {editingProfile ? (
@@ -96,22 +96,22 @@ export default function SettingsPage() {
                 </div>
                 <div className="flex gap-2 pt-1">
                   <button type="submit" className="btn-pink flex-1 rounded-full py-2 font-bold">Save</button>
-                  <button type="button" onClick={() => setEditingProfile(false)} className="rounded-full border border-brand-200 px-3 py-2 text-[#6b4658]">Cancel</button>
+                  <button type="button" onClick={() => setEditingProfile(false)} className="rounded-full border border-brand-200 px-3 py-2 text-ink-soft">Cancel</button>
                 </div>
               </form>
             ) : (
               <div className="mt-5 divide-y divide-brand-100 text-xs">
                 <div className="py-3">
-                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#9e7a8c]">Email</div>
+                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-ink-mute">Email</div>
                   <div className="mt-0.5 truncate font-medium text-brand-950">{profile.email || "Not set yet"}</div>
                 </div>
                 <div className="py-3">
-                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#9e7a8c]">Member since</div>
+                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-ink-mute">Member since</div>
                   <div className="mt-0.5 font-medium text-brand-950">{profile.memberSince}</div>
                 </div>
                 <div className="py-3">
-                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#9e7a8c]">Account status</div>
-                  <div className="mt-0.5 leading-relaxed text-[#7a5467]">
+                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-ink-mute">Account status</div>
+                  <div className="mt-0.5 leading-relaxed text-ink-soft">
                     Signed in · Your lectures and progress are saved on this device.
                   </div>
                 </div>
@@ -123,7 +123,7 @@ export default function SettingsPage() {
                 <button
                   type="button"
                   onClick={logout}
-                  className="rounded-full border border-brand-200 bg-white px-4 py-2 text-xs font-bold text-brand-900 hover:bg-brand-50"
+                  className="rounded-full btn-soft px-4 py-2 text-xs font-bold text-ink"
                 >
                   Log out
                 </button>
@@ -140,13 +140,13 @@ export default function SettingsPage() {
 
           {/* Appearance Card ("How Nursey looks") */}
           <section className="card-cute rounded-3xl p-6">
-            <h2 className="font-display text-lg font-bold text-brand-950">Appearance</h2>
-            <p className="text-xs text-[#7a5467]">How Nursey looks</p>
+            <h2 className="font-display text-lg font-extrabold text-ink">Appearance</h2>
+            <p className="text-xs text-ink-soft">How Nursey looks</p>
 
             <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-brand-100 bg-brand-50/50 p-3.5">
               <div>
-                <div className="text-xs font-bold text-brand-950">Match my device</div>
-                <div className="text-[11px] text-[#7a5467]">Soft pastel look tailored to your screen.</div>
+                <div className="text-xs font-extrabold text-ink">Match my device</div>
+                <div className="text-[11px] text-ink-soft">Soft pastel look tailored to your screen.</div>
               </div>
               <button
                 type="button"
@@ -166,7 +166,7 @@ export default function SettingsPage() {
             </div>
 
             <div className="mt-4">
-              <div className="text-xs font-bold text-[#6b4658]">Light looks</div>
+              <div className="text-xs font-bold text-ink-soft">Light looks</div>
               <div className="mt-2.5 flex items-center gap-3">
                 {THEME_SWATCHES.map((s) => {
                   const active = (profile.theme || "blush") === s.id;
@@ -194,13 +194,13 @@ export default function SettingsPage() {
 
         {/* Right Column: Subscription Card */}
         <section className="card-cute rounded-3xl p-6 sm:p-7">
-          <h2 className="font-display text-xl font-bold text-brand-950">Subscription</h2>
-          <p className="text-xs text-[#7a5467]">What your plan includes</p>
+          <h2 className="font-display text-xl font-extrabold text-ink">Subscription</h2>
+          <p className="text-xs text-ink-soft">What your plan includes</p>
 
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-b border-brand-100 pb-5">
             <div>
-              <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#9e7a8c]">Current plan</div>
-              <div className="font-display mt-0.5 text-3xl font-bold text-brand-950">
+              <div className="text-[10px] font-extrabold uppercase tracking-wider text-ink-mute">Current plan</div>
+              <div className="font-display mt-0.5 text-3xl font-extrabold text-ink">
                 {isPro ? "Future RN Pro ✨" : "Free"}
               </div>
             </div>
@@ -209,7 +209,7 @@ export default function SettingsPage() {
               <button
                 type="button"
                 onClick={() => update({ plan: "free" })}
-                className="rounded-full border border-brand-200 bg-white px-5 py-2.5 text-xs font-bold text-[#6b4658] hover:bg-brand-50"
+                className="rounded-full btn-soft px-5 py-2.5 text-xs font-bold text-ink"
               >
                 Switch to Starter
               </button>
@@ -229,8 +229,8 @@ export default function SettingsPage() {
           <div className="mt-5 space-y-5 text-xs">
             {isPro ? (
               <div>
-                <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#9e7a8c]">Your Pro plan includes</div>
-                <ul className="mt-2 space-y-1.5 text-[#4a2b3b]">
+                <div className="text-[10px] font-extrabold uppercase tracking-wider text-ink-mute">Your Pro plan includes</div>
+                <ul className="mt-2 space-y-1.5 text-ink">
                   <li>✓ <strong>Unlimited lectures</strong> ({lectureCount}/{limits.maxLectures} uploaded this month)</li>
                   <li>✓ <strong>Up to 100 fresh NCLEX MC &amp; SATA questions</strong> per lecture with every-option rationales</li>
                   <li>✓ <strong>Ask My Notes tutor</strong> ({profile.tutorMessagesUsed}/{limits.maxTutorMessages} chats used this month)</li>
@@ -241,8 +241,8 @@ export default function SettingsPage() {
             ) : (
               <>
                 <div>
-                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#9e7a8c]">Includes</div>
-                  <ul className="mt-2 space-y-1.5 text-[#5c394b]">
+                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-ink-mute">Includes</div>
+                  <ul className="mt-2 space-y-1.5 text-ink-soft">
                     <li>✓ 1 lecture upload ({lectureCount}/{limits.maxLectures} used)</li>
                     <li>✓ 1 NCLEX practice quiz (up to 20 questions with every-option rationales)</li>
                     <li>✓ Ask My Notes ({profile.tutorMessagesUsed}/{limits.maxTutorMessages} chats), study guides &amp; flashcards</li>
@@ -251,8 +251,8 @@ export default function SettingsPage() {
                 </div>
 
                 <div>
-                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#9e7a8c]">Pro unlocks</div>
-                  <ul className="mt-2 space-y-1.5 text-[#4a2b3b]">
+                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-ink-mute">Pro unlocks</div>
+                  <ul className="mt-2 space-y-1.5 text-ink">
                     <li>✓ <strong>Every lecture</strong> — up to 35 uploads/month fair use</li>
                     <li>✓ <strong>Unlimited quizzes</strong>, every choice explained from your own slides</li>
                     <li>✓ <strong>My gaps</strong> — quizzes targeting just the topics you&apos;re shaky on</li>
@@ -266,7 +266,7 @@ export default function SettingsPage() {
             )}
 
             <div>
-              <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#9e7a8c]">Select plan</div>
+              <div className="text-[10px] font-extrabold uppercase tracking-wider text-ink-mute">Select plan</div>
               <div className="mt-2.5 grid gap-3 sm:grid-cols-2">
                 <button
                   type="button"
@@ -281,11 +281,11 @@ export default function SettingsPage() {
                   }`}
                 >
                   <div className="text-xs font-bold text-brand-900">Monthly</div>
-                  <div className="font-display mt-1 text-3xl font-bold text-brand-950">
+                  <div className="font-display mt-1 text-3xl font-extrabold text-ink">
                     ${PRICING.pro.priceMonthly}
-                    <span className="font-sans text-xs font-normal text-[#7a5467]">/mo</span>
+                    <span className="font-sans text-xs font-normal text-ink-soft">/mo</span>
                   </div>
-                  <div className="mt-0.5 text-[11px] text-[#7a5467]">billed monthly</div>
+                  <div className="mt-0.5 text-[11px] text-ink-soft">billed monthly</div>
                 </button>
 
                 <button
@@ -306,14 +306,14 @@ export default function SettingsPage() {
                       Save {PRICING.pro.savingsPercent}%
                     </span>
                   </div>
-                  <div className="font-display mt-1 text-3xl font-bold text-brand-950">
+                  <div className="font-display mt-1 text-3xl font-extrabold text-ink">
                     ${PRICING.pro.priceYearlyMonthly}
-                    <span className="font-sans text-xs font-normal text-[#7a5467]">/mo</span>
+                    <span className="font-sans text-xs font-normal text-ink-soft">/mo</span>
                   </div>
-                  <div className="mt-0.5 text-[11px] text-[#7a5467]">${PRICING.pro.priceYearlyTotal} charged today</div>
+                  <div className="mt-0.5 text-[11px] text-ink-soft">${PRICING.pro.priceYearlyTotal} charged today</div>
                 </button>
               </div>
-              <p className="mt-2.5 text-center text-[11px] text-[#9e7a8c]">
+              <p className="mt-2.5 text-center text-[11px] text-ink-mute">
                 Cancel anytime · Your lectures, notes, and flashcards always stay put.
               </p>
             </div>

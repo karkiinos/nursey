@@ -63,7 +63,7 @@ export default function PricingPage() {
             Every lecture.
           </span>
         </h1>
-        <p className="mx-auto mt-2 max-w-xl text-[#6b4658]">
+        <p className="mx-auto mt-2 max-w-xl text-ink-soft">
           Start free on your first real lecture — no credit card required. Upgrade anytime during exam season and cancel over break.
         </p>
 
@@ -71,7 +71,7 @@ export default function PricingPage() {
           <button
             onClick={() => setCycle("monthly")}
             className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${
-              cycle === "monthly" ? "bg-brand-600 text-white" : "text-[#6b4658] hover:text-brand-700"
+              cycle === "monthly" ? "bg-ink text-white" : "text-ink-soft hover:text-brand-700"
             }`}
           >
             Monthly
@@ -79,7 +79,7 @@ export default function PricingPage() {
           <button
             onClick={() => setCycle("yearly")}
             className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${
-              cycle === "yearly" ? "bg-brand-600 text-white" : "text-[#6b4658] hover:text-brand-700"
+              cycle === "yearly" ? "bg-ink text-white" : "text-ink-soft hover:text-brand-700"
             }`}
           >
             Yearly
@@ -101,14 +101,14 @@ export default function PricingPage() {
               </span>
             )}
           </div>
-          <p className="mt-1 text-sm text-[#7a5467]">{PRICING.free.tagline}</p>
+          <p className="mt-1 text-sm text-ink-soft">{PRICING.free.tagline}</p>
           <div className="mt-5 flex items-baseline gap-1">
             <span className="text-4xl font-extrabold text-brand-900">$0</span>
-            <span className="text-sm text-[#7a5467]">/ forever</span>
+            <span className="text-sm text-ink-soft">/ forever</span>
           </div>
-          <p className="mt-1 text-xs text-[#8a6578]">No credit card required</p>
+          <p className="mt-1 text-xs text-ink-mute">No credit card required</p>
 
-          <ul className="mt-6 flex-1 space-y-2.5 text-sm text-[#4a2b3b]">
+          <ul className="mt-6 flex-1 space-y-2.5 text-sm text-ink">
             <li>✓ <strong>1 full lecture upload</strong> (PDF, PPTX, Word, or photos)</li>
             <li>✓ Full nursing study guide (Meds, Labs, Priorities, NCLEX focus)</li>
             <li>✓ Up to <strong>20 NCLEX-style questions</strong> (MC &amp; SATA) with every-option rationales</li>
@@ -116,8 +116,8 @@ export default function PricingPage() {
             <li>✓ <strong>Learn Mode</strong> for any 2 topics in your lecture</li>
             <li>✓ <strong>5 Ask-My-Notes tutor</strong> messages</li>
             <li>✓ Take up to <strong>3 shared classmate quizzes</strong></li>
-            <li className="text-[#a68596]">✕ Multi-lecture Exam Review &amp; Quiz My Gaps</li>
-            <li className="text-[#a68596]">✕ Full Learn Mode, Listen Audio &amp; Exam Calendar</li>
+            <li className="text-ink-mute">✕ Multi-lecture Exam Review &amp; Quiz My Gaps</li>
+            <li className="text-ink-mute">✕ Full Learn Mode, Listen Audio &amp; Exam Calendar</li>
           </ul>
 
           <div className="mt-7">
@@ -131,7 +131,7 @@ export default function PricingPage() {
             ) : (
               <button
                 onClick={chooseFree}
-                className="w-full rounded-2xl border border-brand-200 bg-white py-3 text-sm font-semibold text-[#6b4658] hover:bg-brand-50"
+                className="w-full rounded-2xl btn-soft py-3 text-sm font-bold text-ink"
               >
                 Switch back to Starter
               </button>
@@ -140,8 +140,8 @@ export default function PricingPage() {
         </div>
 
         {/* Pro Card */}
-        <div className="relative flex flex-col rounded-3xl border-2 border-brand-400 bg-gradient-to-b from-white via-white to-brand-50/60 p-7 shadow-xl shadow-brand-200/50">
-          <span className="absolute -top-3.5 right-6 rounded-full bg-gradient-to-r from-brand-500 to-fuchsia-500 px-3.5 py-1 text-xs font-bold text-white shadow-sm">
+        <div className="relative flex flex-col card-cute rounded-3xl bg-white p-7">
+          <span className="absolute -top-3.5 right-6 rounded-full border-2 border-ink bg-butter px-3.5 py-1 text-xs font-black text-ink">
             💗 Most popular with nursing cohorts
           </span>
           <div className="flex items-center justify-between">
@@ -152,13 +152,13 @@ export default function PricingPage() {
               </span>
             )}
           </div>
-          <p className="mt-1 text-sm text-[#7a5467]">{PRICING.pro.tagline}</p>
+          <p className="mt-1 text-sm text-ink-soft">{PRICING.pro.tagline}</p>
 
           <div className="mt-5 flex items-baseline gap-1.5">
             <span className="text-4xl font-extrabold text-brand-700">
               ${cycle === "yearly" ? PRICING.pro.priceYearlyMonthly : PRICING.pro.priceMonthly}
             </span>
-            <span className="text-sm text-[#7a5467]">/ month</span>
+            <span className="text-sm text-ink-soft">/ month</span>
           </div>
           <p className="mt-1 text-xs text-brand-700">
             {cycle === "yearly"
@@ -166,7 +166,7 @@ export default function PricingPage() {
               : "Billed monthly · cancel anytime in 1 click"}
           </p>
 
-          <ul className="mt-6 flex-1 space-y-2.5 text-sm text-[#4a2b3b]">
+          <ul className="mt-6 flex-1 space-y-2.5 text-sm text-ink">
             <li>💗 <strong>Unlimited lectures</strong> (up to 35/month fair use)</li>
             <li>🩺 Up to <strong>100 fresh NCLEX MC &amp; SATA questions</strong> per lecture</li>
             <li>📚 <strong>Exam Review</strong> — combine up to 10 lectures into one cumulative test</li>
@@ -188,7 +188,7 @@ export default function PricingPage() {
                   ? `Start Future RN Pro — $${PRICING.pro.priceYearlyTotal}/yr`
                   : `Start Future RN Pro — $${PRICING.pro.priceMonthly}/mo`}
             </button>
-            <p className="text-center text-[11px] text-[#8a6578]">
+            <p className="text-center text-[11px] text-ink-mute">
               Cancel anytime in 1 click · Your saved lectures &amp; flashcards always stay put.
             </p>
           </div>
@@ -199,14 +199,14 @@ export default function PricingPage() {
       <section className="card-cute overflow-hidden rounded-3xl p-6 sm:p-8">
         <div className="mb-5 text-center">
           <h2 className="text-2xl font-extrabold text-brand-900">Why Nursey beats NotebookLM &amp; generic AI</h2>
-          <p className="mt-1 text-sm text-[#6b4658]">
+          <p className="mt-1 text-sm text-ink-soft">
             Generic AI writes trivia. Nursing school tests clinical judgment, safety red flags, and prioritization.
           </p>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead>
-              <tr className="border-b border-brand-100 text-xs uppercase tracking-wide text-[#8a6578]">
+              <tr className="border-b border-brand-100 text-xs uppercase tracking-wide text-ink-mute">
                 <th className="py-2.5 pr-4">What matters in nursing school</th>
                 <th className="py-2.5 pr-4">NotebookLM / Generic AI</th>
                 <th className="py-2.5 text-brand-700">Nursey 💗</th>
@@ -216,7 +216,7 @@ export default function PricingPage() {
               {COMPARISON_ROWS.map(([feat, gen, nursey]) => (
                 <tr key={feat}>
                   <td className="py-3 pr-4 font-semibold text-brand-900">{feat}</td>
-                  <td className="py-3 pr-4 text-[#8a6578]">{gen}</td>
+                  <td className="py-3 pr-4 text-ink-mute">{gen}</td>
                   <td className="py-3 font-medium text-brand-700">{nursey}</td>
                 </tr>
               ))}
@@ -232,7 +232,7 @@ export default function PricingPage() {
           {FAQS.map((item) => (
             <div key={item.q} className="card-cute rounded-2xl p-5">
               <h3 className="font-bold text-brand-900">{item.q}</h3>
-              <p className="mt-1.5 text-sm leading-relaxed text-[#6b4658]">{item.a}</p>
+              <p className="mt-1.5 text-sm leading-relaxed text-ink-soft">{item.a}</p>
             </div>
           ))}
         </div>

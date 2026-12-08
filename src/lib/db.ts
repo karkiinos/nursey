@@ -149,7 +149,22 @@ export async function seedSampleLecture(): Promise<string> {
   const existing = (await db.lectures.toArray()).find(
     (l) => l.title === "Cardiac Pharmacology: Diuretics & Heart Failure Safety",
   );
-  if (existing) return existing.id;
+  if (existing) {
+    // Auto-upgrade legacy sample lectures in IndexedDB to the new clinical guide & 10-question bank.
+    if (!existing.guide?.at_a_glance) {
+      const now = Date.now();
+      await db.lectures.update(existing.id, { notes: SAMPLE_LECTURE_NOTES, guide: SAMPLE_GUIDE });
+      await db.questions.where({ lectureId: existing.id }).delete();
+      await db.questions.bulkAdd(
+        SAMPLE_QUESTIONS.map((q) => ({ ...q, id: uid(), lectureId: existing.id, createdAt: now })),
+      );
+      await db.cards.where({ lectureId: existing.id }).delete();
+      await db.cards.bulkAdd(
+        SAMPLE_CARDS.map((c) => ({ ...c, id: uid(), lectureId: existing.id, ease: 2.5, interval: 0, reps: 0, lapses: 0, due: now, createdAt: now })),
+      );
+    }
+    return existing.id;
+  }
 
   const id = uid();
   const now = Date.now();

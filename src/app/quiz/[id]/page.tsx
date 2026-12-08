@@ -48,7 +48,7 @@ function Quiz({ id }: { id: string }) {
   if (done || showReview) return <Results attemptId={id} questions={questions} onRetakeMissed={async () => router.push(`/quiz/${await startMissed(attempt.lectureIds, id)}`)} />;
 
   const q = questions[idx];
-  if (!q) return <p className="text-center text-[#6b4658]">This quiz has no questions.</p>;
+  if (!q) return <p className="text-center text-ink-soft">This quiz has no questions.</p>;
 
   const toggle = (i: number) => {
     if (checked) return;
@@ -82,46 +82,47 @@ function Quiz({ id }: { id: string }) {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <div className="mb-3 flex items-center gap-3 text-sm text-[#7a5467]">
-        <Link href={`/lecture/${q.lectureId}`} className="font-semibold hover:text-brand-700">← {attempt.title}</Link>
-        <span className="ml-auto font-bold text-brand-700">
-          {idx + 1} / {questions.length}
+      <div className="mb-3 flex items-center gap-3 text-sm text-ink-soft">
+        <Link href={`/lecture/${q.lectureId}`} className="font-bold hover:text-ink">← {attempt.title}</Link>
+        <span className="ml-auto shrink-0 whitespace-nowrap rounded-full border-2 border-ink bg-white px-3 py-0.5 font-extrabold text-ink">
+          Q {idx + 1} / {questions.length}
         </span>
       </div>
-      <div className="mb-4 h-2 overflow-hidden rounded-full bg-brand-100">
-        <div className="h-full bg-gradient-to-r from-brand-400 to-brand-600 transition-all" style={{ width: `${((idx + (checked ? 1 : 0)) / questions.length) * 100}%` }} />
+      <div className="mb-5 h-3 overflow-hidden rounded-full border-2 border-ink bg-white">
+        <div className="h-full rounded-full bg-brand-400 transition-all" style={{ width: `${((idx + (checked ? 1 : 0)) / questions.length) * 100}%` }} />
       </div>
 
-      <div className="card-cute rounded-3xl p-5 sm:p-6">
-        <div className="mb-3 flex flex-wrap gap-1.5 text-xs">
-          <span className="rounded-full bg-brand-100 px-2.5 py-0.5 font-bold text-brand-700">
+      <div className="card-cute rounded-[2rem] p-5 sm:p-7">
+        <div className="mb-4 flex flex-wrap gap-2 text-xs">
+          <span className="rounded-full bg-brand-200 px-3 py-1 font-black tracking-wide text-ink">
             {q.type === "sata" ? "SELECT ALL THAT APPLY" : "MULTIPLE CHOICE"}
           </span>
-          <span className="rounded-full bg-lavender-100 px-2.5 py-0.5 font-semibold text-lavender-700">{q.topic}</span>
+          <span className="rounded-full bg-lilac px-3 py-1 font-extrabold text-ink">{q.topic}</span>
         </div>
-        <p className="text-[1.05rem] leading-relaxed text-[#2d1b24]">{q.stem}</p>
-        {q.type === "sata" && !/select all/i.test(q.stem) && <p className="mt-1 text-sm font-semibold text-brand-600">Select all that apply.</p>}
+        <p className="rounded-2xl border-2 border-brand-300 bg-white px-4 py-3.5 text-[1.08rem] font-extrabold leading-relaxed text-ink">{q.stem}</p>
+        {q.type === "sata" && !/select all/i.test(q.stem) && <p className="mt-2 text-sm font-extrabold text-brand-700">Select all that apply.</p>}
 
-        <div className="mt-4 space-y-2">
+        <div className="mt-4 space-y-2.5">
           {q.options.map((o, i) => {
             const picked = sel.includes(i);
-            let style = picked ? "border-brand-500 bg-brand-50" : "border-brand-100 hover:border-brand-300";
+            let style = picked ? "bg-brand-200" : "bg-blush hover:bg-brand-100";
             if (checked) {
-              if (o.correct) style = "border-emerald-500 bg-emerald-50";
-              else if (picked) style = "border-rose-400 bg-rose-50";
-              else style = "border-brand-100 opacity-80";
+              if (o.correct) style = "bg-mint";
+              else if (picked) style = "bg-peach";
+              else style = "bg-blush opacity-75";
             }
             return (
               <div key={i}>
-                <button onClick={() => toggle(i)} className={`flex w-full items-start gap-3 rounded-2xl border px-3.5 py-3 text-left transition ${style}`}>
-                  <span className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center border text-xs font-bold ${q.type === "sata" ? "rounded-md" : "rounded-full"} ${picked ? "border-brand-600 bg-brand-600 text-white" : "border-brand-300 text-brand-700"}`}>
-                    {q.type === "sata" ? (picked ? "✓" : "") : LETTERS[i]}
+                <button onClick={() => toggle(i)} className={`flex w-full items-start gap-3 rounded-2xl px-4 py-3.5 text-left font-semibold text-ink transition ${style}`}>
+                  <span className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center border-2 border-ink text-xs font-black ${q.type === "sata" ? "rounded-md" : "rounded-full"} ${checked && o.correct ? "bg-mint-deep text-white" : picked ? "bg-ink text-white" : "bg-white text-ink"}`}>
+                    {q.type === "sata" ? (picked || (checked && o.correct) ? "✓" : "") : LETTERS[i]}
                   </span>
-                  <span className="flex-1">{o.text}</span>
+                  <span className="flex-1 leading-snug">{o.text}</span>
                   {checked && <span className="text-sm">{o.correct ? "✅" : picked ? "❌" : ""}</span>}
                 </button>
                 {checked && (
-                  <p className={`mx-1 mt-1 mb-2 rounded-xl px-3.5 py-2 text-sm leading-relaxed ${o.correct ? "bg-emerald-50/70 text-emerald-950" : "bg-brand-50/60 text-[#5c394b]"}`}>
+                  <p className={`mx-2 mt-1.5 mb-2 rounded-2xl px-4 py-2.5 text-sm leading-relaxed text-ink ${o.correct ? "bg-mint/60" : "bg-lilac/70"}`}>
+                    <strong className="font-black">Why: </strong>
                     <Cited text={o.rationale} lectureId={q.lectureId} />
                   </p>
                 )}
@@ -131,30 +132,30 @@ function Quiz({ id }: { id: string }) {
         </div>
 
         {checked && (
-          <div className="mt-4 space-y-2 rounded-2xl border border-brand-100 bg-brand-50/70 p-4 text-sm">
-            <div className={`text-base font-extrabold ${right ? "text-emerald-700" : "text-rose-600"}`}>
-              {right ? "Correct! Great clinical judgment 💗" : "Not quite — review each rationale above!"}
+          <div className="mt-5 space-y-2 rounded-2xl bg-lilac p-4 text-sm text-ink">
+            <div className={`font-display text-lg font-extrabold ${right ? "text-mint-deep" : "text-brand-700"}`}>
+              {right ? "Correct! Great clinical judgment 💗" : "Not quite — read each “why” above!"}
             </div>
-            <p><span className="font-bold text-brand-900">Nursing concept:</span> {q.concept}</p>
-            <p><span className="font-bold text-brand-900">Test-taking tip:</span> {q.tip}</p>
-            <p className="flex flex-wrap gap-1.5 pt-1 text-xs text-[#6b4658]">
+            <p><span className="font-black">Nursing concept:</span> {q.concept}</p>
+            <p><span className="font-black">Test-taking tip:</span> {q.tip}</p>
+            <p className="flex flex-wrap gap-1.5 pt-1 text-xs font-bold text-ink-soft">
               <span className="rounded-full bg-white px-2.5 py-0.5">From: <Cited text={q.source} lectureId={q.lectureId} /></span>
               <span className="rounded-full bg-white px-2.5 py-0.5">{q.client_need}</span>
-              <span className="rounded-full bg-lavender-100 px-2.5 py-0.5 font-semibold text-lavender-700">CJMM: {CJMM_LABEL[q.cjmm_step]}</span>
+              <span className="rounded-full bg-butter px-2.5 py-0.5 text-ink">CJMM: {CJMM_LABEL[q.cjmm_step]}</span>
               <span className="rounded-full bg-white px-2.5 py-0.5 capitalize">{q.level}</span>
             </p>
           </div>
         )}
 
-        <div className="mt-5 flex items-center gap-3">
-          <button onClick={flag} className="text-xs text-[#9e7a8c] hover:text-rose-600">⚑ Bad question</button>
+        <div className="mt-6 flex items-center gap-3">
+          <button onClick={flag} className="text-xs font-bold text-ink-mute hover:text-brand-700">⚑ Bad question</button>
           <div className="ml-auto">
             {!checked ? (
-              <button disabled={!sel.length} onClick={check} className="btn-pink rounded-xl px-5 py-2.5 text-sm font-bold disabled:opacity-40">
+              <button disabled={!sel.length} onClick={check} className="btn-pink rounded-full px-6 py-3 text-sm font-extrabold disabled:opacity-40">
                 Check answer
               </button>
             ) : (
-              <button onClick={next} className="btn-pink rounded-xl px-5 py-2.5 text-sm font-bold">
+              <button onClick={next} className="btn-pink rounded-full px-6 py-3 text-sm font-extrabold">
                 {idx + 1 >= questions.length ? "See results 🎉" : "Next question →"}
               </button>
             )}
@@ -234,9 +235,9 @@ function Results({ attemptId, questions, onRetakeMissed }: { attemptId: string; 
     <div className="mx-auto max-w-2xl space-y-5">
       <div className="card-cute rounded-3xl p-7 text-center">
         <div className="text-3xl">{pct >= 80 ? "🎉💗" : "🩺✨"}</div>
-        <div className="mt-1 text-sm text-[#7a5467]">{attempt.title}</div>
+        <div className="mt-1 text-sm text-ink-soft">{attempt.title}</div>
         <div className="mt-1 text-5xl font-extrabold text-brand-700">{pct}%</div>
-        <div className="mt-1 text-sm text-[#6b4658]">{right} of {answered.length} correct</div>
+        <div className="mt-1 text-sm text-ink-soft">{right} of {answered.length} correct</div>
         <div className="mt-5 flex flex-wrap justify-center gap-2">
           {missed > 0 && (
             <button onClick={onRetakeMissed} className="btn-pink rounded-2xl px-4 py-2 text-sm font-bold">
@@ -244,7 +245,7 @@ function Results({ attemptId, questions, onRetakeMissed }: { attemptId: string; 
             </button>
           )}
           {attempt.lectureIds.length === 1 && (
-            <Link href={`/lecture/${attempt.lectureIds[0]}?tab=quiz`} className="rounded-2xl border border-brand-300 bg-white px-4 py-2 text-sm font-bold text-brand-700 hover:bg-brand-50">
+            <Link href={`/lecture/${attempt.lectureIds[0]}?tab=quiz`} className="rounded-2xl btn-soft px-4 py-2 text-sm font-bold text-ink">
               New quiz
             </Link>
           )}
@@ -279,7 +280,7 @@ function Results({ attemptId, questions, onRetakeMissed }: { attemptId: string; 
                 <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-brand-100">
                   <div className={`h-full rounded-full ${s.r / s.n >= 0.75 ? "bg-emerald-500" : s.r / s.n >= 0.5 ? "bg-amber-400" : "bg-rose-400"}`} style={{ width: `${(s.r / s.n) * 100}%` }} />
                 </div>
-                <span className="w-12 text-right text-xs font-bold text-[#7a5467]">{s.r}/{s.n}</span>
+                <span className="w-12 text-right text-xs font-bold text-ink-soft">{s.r}/{s.n}</span>
               </div>
             ))}
           </div>
@@ -294,14 +295,14 @@ function Results({ attemptId, questions, onRetakeMissed }: { attemptId: string; 
             <div key={q.id} className="card-cute rounded-2xl">
               <button onClick={() => setOpen(open === q.id ? null : q.id)} className="flex w-full items-start gap-3 p-4 text-left">
                 <span>{ok ? "✅" : "❌"}</span>
-                <span className="flex-1 text-sm text-brand-900"><span className="text-[#9e7a8c]">{n + 1}.</span> {q.stem}</span>
+                <span className="flex-1 text-sm text-brand-900"><span className="text-ink-mute">{n + 1}.</span> {q.stem}</span>
               </button>
               {open === q.id && (
                 <div className="space-y-2 border-t border-brand-100 p-4 text-sm">
                   {q.options.map((o, i) => (
                     <div key={i} className={`rounded-xl px-3 py-2 ${o.correct ? "bg-emerald-50" : picked.includes(i) ? "bg-rose-50" : "bg-brand-50/50"}`}>
                       <div className="font-semibold">{o.correct ? "✓ " : picked.includes(i) ? "✗ " : ""}{o.text}</div>
-                      <div className="mt-0.5 text-[#5c394b]"><Cited text={o.rationale} lectureId={q.lectureId} /></div>
+                      <div className="mt-0.5 text-ink-soft"><Cited text={o.rationale} lectureId={q.lectureId} /></div>
                     </div>
                   ))}
                   <p><span className="font-bold">Concept:</span> {q.concept}</p>

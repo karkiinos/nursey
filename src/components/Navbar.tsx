@@ -7,7 +7,7 @@ export function NurseyLogo({ size = 32 }: { size?: number }) {
   return (
     <span
       style={{ width: size, height: size }}
-      className="grid shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-brand-400 via-brand-500 to-brand-700 text-white shadow-sm shadow-brand-200"
+      className="grid shrink-0 place-items-center rounded-[38%] border-2 border-ink bg-brand-300 text-ink shadow-[0_2px_0_0_rgba(59,34,64,0.35)]"
       aria-hidden
     >
       <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -42,11 +42,14 @@ export default function Navbar() {
   const showPublicNav = isPublicPage && (!hydrated || !profile.signedIn);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-brand-200/60 bg-[#fff8fa]/90 backdrop-blur-md">
-      <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-3 sm:gap-4">
+    <header
+      className="sticky top-0 z-30 px-3 pt-3 pb-2 sm:px-5"
+      style={{ background: "linear-gradient(to bottom, var(--bg-canvas) 70%, transparent)" }}
+    >
+      <div className="card-cute mx-auto flex max-w-6xl items-center gap-2 rounded-full bg-cream/95 py-2 pr-2 pl-4 backdrop-blur-md sm:gap-4">
         <Link
           href={hydrated && profile.signedIn ? "/library" : "/"}
-          className="flex items-center gap-2 text-xl font-bold tracking-tight text-brand-900"
+          className="flex items-center gap-2 text-xl font-extrabold tracking-tight text-ink"
         >
           <NurseyLogo />
           <span className="font-display">
@@ -56,7 +59,7 @@ export default function Navbar() {
 
         {showPublicNav ? (
           <>
-            <nav className="mx-auto hidden items-center gap-6 text-sm font-medium text-[#6b4658] md:flex">
+            <nav className="mx-auto hidden items-center gap-6 text-sm font-bold text-ink-soft md:flex">
               {path === "/" ? (
                 <>
                   <a href="#how" className="hover:text-brand-700">How it works</a>
@@ -75,15 +78,27 @@ export default function Navbar() {
             </nav>
 
             <div className="ml-auto flex items-center gap-2 sm:gap-3">
+              <details className="relative md:hidden">
+                <summary className="btn-soft grid h-9 w-9 cursor-pointer list-none place-items-center rounded-full text-sm font-black [&::-webkit-details-marker]:hidden" aria-label="Menu">
+                  ☰
+                </summary>
+                <div className="card-cute absolute right-0 mt-3 flex w-48 flex-col gap-1 rounded-2xl bg-white p-2 text-sm font-bold">
+                  <Link href="/#how" className="rounded-xl px-3 py-2 hover:bg-blush">How it works</Link>
+                  <Link href="/faq" className="rounded-xl px-3 py-2 hover:bg-blush">FAQ</Link>
+                  <Link href="/pricing" className="rounded-xl px-3 py-2 hover:bg-blush">Pricing</Link>
+                  <Link href="/dosage" className="rounded-xl px-3 py-2 hover:bg-blush">Dosage calc</Link>
+                  <Link href="/login" className="rounded-xl px-3 py-2 hover:bg-blush">Log in</Link>
+                </div>
+              </details>
               <Link
                 href="/login"
-                className="rounded-full px-3 py-1.5 text-sm font-semibold text-brand-900 hover:bg-brand-50 hover:text-brand-700"
+                className="hidden rounded-full px-3 py-1.5 text-sm font-extrabold text-ink hover:bg-brand-100 sm:inline-block"
               >
                 Log in
               </Link>
               <Link
                 href="/signup"
-                className="btn-pink rounded-full px-4 py-2 text-sm font-semibold"
+                className="btn-pink rounded-full px-5 py-2 text-sm font-extrabold"
               >
                 Start free
               </Link>
@@ -100,8 +115,8 @@ export default function Navbar() {
                     href={item.href}
                     className={`rounded-full px-3 py-1.5 font-medium transition ${
                       active
-                        ? "bg-brand-100 text-brand-700"
-                        : "text-[#634353] hover:bg-brand-50 hover:text-brand-700"
+                        ? "bg-brand-200 font-extrabold text-ink"
+                        : "font-bold text-ink-soft hover:bg-brand-100 hover:text-ink"
                     }`}
                   >
                     {item.label}
@@ -112,7 +127,7 @@ export default function Navbar() {
 
             <Link
               href="/calendar"
-              className="rounded-full border border-brand-200 bg-white px-3 py-1.5 text-xs font-bold text-brand-700 hover:bg-brand-50 md:hidden"
+              className="rounded-full btn-soft px-3 py-1.5 text-xs font-bold text-ink md:hidden"
             >
               Open app
             </Link>
@@ -131,7 +146,7 @@ export default function Navbar() {
 
             <Link
               href="/upload"
-              className="btn-pink rounded-full px-3.5 py-1.5 text-xs font-semibold sm:text-sm"
+              className="btn-pink rounded-full px-4 py-1.5 text-xs font-extrabold sm:text-sm"
             >
               + Upload
             </Link>

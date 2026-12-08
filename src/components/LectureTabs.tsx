@@ -50,7 +50,7 @@ export function QuizSetup({ lecture }: { lecture: Lecture }) {
   return (
     <div className="grid gap-4 md:grid-cols-[1fr_18rem]">
       <div className="card-cute space-y-5 rounded-3xl p-5">
-        <div className="flex items-center justify-between text-xs font-semibold text-[#7a5467]">
+        <div className="flex items-center justify-between text-xs font-semibold text-ink-soft">
           <span>🩺 NCLEX-Style Quiz Builder</span>
           <span>{qTotal} / {limits.maxQuestionsPerLecture} bank Qs</span>
         </div>
@@ -73,9 +73,9 @@ export function QuizSetup({ lecture }: { lecture: Lecture }) {
                   }}
                   className={`flex-1 rounded-2xl border py-2 text-sm font-bold transition ${
                     count === n
-                      ? "border-brand-600 bg-brand-600 text-white"
+                      ? "border-ink bg-ink text-white"
                       : locked
-                        ? "border-brand-100 bg-brand-50/40 text-[#9e7a8c]"
+                        ? "border-brand-100 bg-brand-50/40 text-ink-mute"
                         : "border-brand-200 bg-white text-brand-900 hover:bg-brand-50"
                   }`}
                 >
@@ -91,13 +91,13 @@ export function QuizSetup({ lecture }: { lecture: Lecture }) {
             <span>Select-all-that-apply (SATA)</span>
             <span className="rounded-full bg-brand-100 px-2.5 py-0.5 text-xs font-bold text-brand-700">{sata} SATA</span>
           </div>
-          <input type="range" min={0} max={count} value={sata} onChange={(e) => setSata(Number(e.target.value))} className="w-full accent-[#db2777]" />
+          <input type="range" min={0} max={count} value={sata} onChange={(e) => setSata(Number(e.target.value))} className="w-full accent-[#3b2240]" />
         </div>
 
         {allTopics.length > 1 && (
           <div>
             <div className="mb-2 text-sm font-semibold text-brand-900">
-              Topics <span className="font-normal text-[#9e7a8c]">(none selected = whole lecture)</span>
+              Topics <span className="font-normal text-ink-mute">(none selected = whole lecture)</span>
             </div>
             <div className="flex flex-wrap gap-2">
               {allTopics.map((t) => (
@@ -105,7 +105,7 @@ export function QuizSetup({ lecture }: { lecture: Lecture }) {
                   key={t}
                   onClick={() => setTopics(topics.includes(t) ? topics.filter((x) => x !== t) : [...topics, t])}
                   className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
-                    topics.includes(t) ? "border-brand-500 bg-brand-100 text-brand-700" : "border-brand-200 bg-white text-[#6b4658] hover:bg-brand-50"
+                    topics.includes(t) ? "border-brand-500 bg-brand-100 text-brand-700" : "border-brand-200 bg-white text-ink-soft hover:bg-brand-50"
                   }`}
                 >
                   {t}
@@ -117,7 +117,7 @@ export function QuizSetup({ lecture }: { lecture: Lecture }) {
 
         <label className="block">
           <span className="text-sm font-semibold text-brand-900">
-            Focus on something specific <span className="font-normal text-[#9e7a8c]">(optional)</span>
+            Focus on something specific <span className="font-normal text-ink-mute">(optional)</span>
           </span>
           <input
             value={focus}
@@ -144,7 +144,7 @@ export function QuizSetup({ lecture }: { lecture: Lecture }) {
           className="card-cute w-full rounded-3xl p-4 text-left transition hover:border-brand-300 disabled:opacity-50"
         >
           <div className="font-bold text-brand-900">💗 Review missed questions</div>
-          <div className="text-xs text-[#7a5467]">{missedCount || 0} you missed last time</div>
+          <div className="text-xs text-ink-soft">{missedCount || 0} you missed last time</div>
         </button>
 
         <button
@@ -166,7 +166,7 @@ export function QuizSetup({ lecture }: { lecture: Lecture }) {
             <span>{busy === "gaps" ? "Building…" : "🎯 Quiz my gaps"}</span>
             {!isPro && <span className="rounded-full bg-lavender-100 px-2 py-0.5 text-[10px] font-bold text-lavender-700">🔒 Pro</span>}
           </div>
-          <div className="text-xs text-[#7a5467]">10 questions targeting topics under 75% mastery</div>
+          <div className="text-xs text-ink-soft">10 questions targeting topics under 75% mastery</div>
         </button>
 
         {!!attempts?.length && (
@@ -177,7 +177,7 @@ export function QuizSetup({ lecture }: { lecture: Lecture }) {
                 const r = Object.values(a.correct).filter(Boolean).length;
                 return (
                   <li key={a.id}>
-                    <Link href={`/quiz/${a.id}`} className="flex justify-between text-[#5c394b] hover:text-brand-700">
+                    <Link href={`/quiz/${a.id}`} className="flex justify-between text-ink-soft hover:text-brand-700">
                       <span className="truncate">
                         {new Date(a.startedAt).toLocaleDateString()} · {a.kind === "missed" ? "Missed" : a.kind === "gaps" ? "Gaps" : "Quiz"}
                       </span>
@@ -213,7 +213,7 @@ export function Topics({ lecture }: { lecture: Lecture }) {
         const status = pct === null ? "Not quizzed yet" : pct >= 0.75 ? "Solid 💗" : pct >= 0.5 ? "Getting there" : "Needs work";
         const color =
           pct === null
-            ? "bg-brand-50 text-[#7a5467]"
+            ? "bg-brand-50 text-ink-soft"
             : pct >= 0.75
               ? "bg-emerald-50 text-emerald-700"
               : pct >= 0.5
@@ -223,7 +223,7 @@ export function Topics({ lecture }: { lecture: Lecture }) {
           <div key={name} className="card-cute flex flex-col gap-2 rounded-3xl p-4 sm:flex-row sm:items-center">
             <div className="flex-1">
               <div className="font-bold text-brand-900">{name}</div>
-              {t && <div className="text-sm text-[#6b4658]">{t.summary} <span className="text-[#9e7a8c]">({t.sources})</span></div>}
+              {t && <div className="text-sm text-ink-soft">{t.summary} <span className="text-ink-mute">({t.sources})</span></div>}
             </div>
             <span className={`rounded-full px-3 py-0.5 text-xs font-bold ${color}`}>
               {status}{s?.answered ? ` · ${s.right}/${s.answered}` : ""}
@@ -239,7 +239,7 @@ export function Topics({ lecture }: { lecture: Lecture }) {
                   setBusy("");
                 }
               }}
-              className="rounded-xl border border-brand-300 bg-white px-3.5 py-1.5 text-xs font-bold text-brand-700 hover:bg-brand-50 disabled:opacity-50"
+              className="rounded-xl btn-soft px-3.5 py-1.5 text-xs font-bold text-ink disabled:opacity-50"
             >
               {busy === name ? "Building…" : "Quiz this"}
             </button>
@@ -315,7 +315,7 @@ export function Tutor({ lecture }: { lecture: Lecture }) {
   return (
     <>
       <div className="card-cute flex h-[70vh] flex-col rounded-3xl">
-        <div className="flex items-center justify-between border-b border-brand-100 px-4 py-2.5 text-xs text-[#7a5467]">
+        <div className="flex items-center justify-between border-b border-brand-100 px-4 py-2.5 text-xs text-ink-soft">
           <span className="font-bold text-brand-700">🩺 Clinical Instructor · Ask My Notes</span>
           <span>
             {profile.tutorMessagesUsed}/{limits.maxTutorMessages} chats used
@@ -326,7 +326,7 @@ export function Tutor({ lecture }: { lecture: Lecture }) {
             <div className="py-6 text-center">
               <div className="text-3xl">💗🩺</div>
               <p className="mt-2 font-bold text-brand-900">Ask anything about this lecture</p>
-              <p className="text-sm text-[#6b4658]">Grounded strictly in your professor&apos;s slides, with slide citations.</p>
+              <p className="text-sm text-ink-soft">Grounded strictly in your professor&apos;s slides, with slide citations.</p>
               <div className="mt-4 flex flex-wrap justify-center gap-2">
                 {starters.map((s) => (
                   <button
@@ -356,7 +356,7 @@ export function Tutor({ lecture }: { lecture: Lecture }) {
           </button>
         </form>
         {!!msgs?.length && (
-          <button onClick={() => db.chats.where({ lectureId: lecture.id }).delete()} className="pb-2 text-xs text-[#9e7a8c] hover:text-brand-700">
+          <button onClick={() => db.chats.where({ lectureId: lecture.id }).delete()} className="pb-2 text-xs text-ink-mute hover:text-brand-700">
             Clear chat
           </button>
         )}
@@ -390,7 +390,7 @@ export function MyNotes({ lecture }: { lecture: Lecture }) {
     <div className="card-cute rounded-3xl p-5">
       <div className="mb-2 flex justify-between text-sm">
         <span className="font-bold text-brand-900">📝 Your nursing notes for this lecture</span>
-        <span className="text-xs text-[#9e7a8c]">{saved ? "Saved 💗" : "Saving…"}</span>
+        <span className="text-xs text-ink-mute">{saved ? "Saved 💗" : "Saving…"}</span>
       </div>
       <textarea
         value={text}
@@ -461,7 +461,7 @@ export function Sources({ lecture }: { lecture: Lecture }) {
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-[#7a5467]">No uploaded documents yet.</p>
+          <p className="text-sm text-ink-soft">No uploaded documents yet.</p>
         )}
       </div>
 
@@ -469,7 +469,7 @@ export function Sources({ lecture }: { lecture: Lecture }) {
         <div className="mb-1 flex flex-wrap items-center gap-2">
           <span className="font-bold text-brand-900">📸 Whiteboard photos &amp; screenshots</span>
           <div className="ml-auto flex gap-2">
-            <button disabled={busy} onClick={() => cam.current?.click()} className="rounded-xl border border-brand-300 bg-white px-3 py-1.5 text-xs font-bold text-brand-700 disabled:opacity-50">
+            <button disabled={busy} onClick={() => cam.current?.click()} className="rounded-xl btn-soft px-3 py-1.5 text-xs font-bold text-ink disabled:opacity-50">
               📷 Take photo
             </button>
             <button disabled={busy} onClick={() => pick.current?.click()} className="btn-pink rounded-xl px-3 py-1.5 text-xs font-bold disabled:opacity-50">
@@ -477,7 +477,7 @@ export function Sources({ lecture }: { lecture: Lecture }) {
             </button>
           </div>
         </div>
-        <p className="mb-3 text-xs text-[#7a5467]">
+        <p className="mb-3 text-xs text-ink-soft">
           Snap the whiteboard, a clinical handout, or a med chart. Nursey folds it straight into your study guide &amp; quizzes.
         </p>
         <input ref={pick} type="file" accept="image/*" multiple hidden onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
@@ -499,7 +499,7 @@ export function Sources({ lecture }: { lecture: Lecture }) {
         <button onClick={() => setShowNotes(!showNotes)} className="font-bold text-brand-900">
           {showNotes ? "▾" : "▸"} What Nursey read from your slides
         </button>
-        <p className="text-xs text-[#7a5467]">Every NCLEX question and rationale is strictly grounded in this text.</p>
+        <p className="text-xs text-ink-soft">Every NCLEX question and rationale is strictly grounded in this text.</p>
         {showNotes && <div className="mt-3 border-t border-brand-100 pt-3"><Md>{lecture.notes}</Md></div>}
       </div>
 

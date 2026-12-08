@@ -68,7 +68,7 @@ function Lecture({ id }: { id: string }) {
   const [editing, setEditing] = useState(false);
 
   if (lecture === undefined) return null;
-  if (!lecture) return <p className="text-center text-[#6b4658]">Lecture not found.</p>;
+  if (!lecture) return <p className="text-center text-ink-soft">Lecture not found.</p>;
 
   if (lecture.status !== "ready") {
     return (
@@ -78,8 +78,8 @@ function Lecture({ id }: { id: string }) {
           <>
             <div className="mx-auto mt-6 h-10 w-10 animate-spin rounded-full border-4 border-brand-100 border-t-brand-600" />
             <p className="mt-4 font-medium text-brand-900">{lecture.statusText}</p>
-            <p className="mt-1 text-sm text-[#7a5467]">Keep this tab open while Nursey preps your study guide &amp; NCLEX questions.</p>
-            <button onClick={() => retryLecture(id)} className="mt-6 text-xs text-[#9e7a8c] underline hover:text-brand-700">
+            <p className="mt-1 text-sm text-ink-soft">Keep this tab open while Nursey preps your study guide &amp; NCLEX questions.</p>
+            <button onClick={() => retryLecture(id)} className="mt-6 text-xs text-ink-mute underline hover:text-brand-700">
               Stuck? Restart processing
             </button>
           </>
@@ -132,12 +132,12 @@ function Lecture({ id }: { id: string }) {
             className="mt-1 w-full rounded-xl border border-brand-300 bg-white px-3 py-1 text-2xl font-extrabold text-brand-900"
           />
         ) : (
-          <h1 className="mt-1.5 text-2xl font-extrabold leading-tight text-brand-900" onDoubleClick={() => setEditing(true)}>
+          <h1 className="mt-1.5 text-3xl font-extrabold leading-tight text-ink" onDoubleClick={() => setEditing(true)}>
             {lecture.title}
           </h1>
         )}
 
-        <div className="mt-1.5 flex gap-3 text-xs text-[#9e7a8c]">
+        <div className="mt-1.5 flex gap-3 text-xs text-ink-mute">
           <button onClick={() => setEditing(true)} className="hover:text-brand-700">Rename</button>
           <button
             onClick={async () => {
@@ -163,15 +163,15 @@ function Lecture({ id }: { id: string }) {
       </div>
 
       <div className="mb-5">
-        <div className="flex flex-wrap gap-1 rounded-2xl border border-brand-200/70 bg-white/85 p-1.5 shadow-xs">
+        <div className="card-cute flex flex-wrap gap-1.5 rounded-[1.4rem] bg-white p-1.5">
           {TABS.map(([k, label]) => (
             <button
               key={k}
               onClick={() => setTab(k)}
-              className={`whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-semibold transition sm:px-3.5 sm:text-sm ${
+              className={`whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-extrabold transition sm:px-4 sm:text-sm ${
                 tab === k
-                  ? "bg-brand-600 text-white shadow-xs"
-                  : "text-[#6b4658] hover:bg-brand-50 hover:text-brand-700"
+                  ? "bg-brand-200 text-ink shadow-[inset_0_0_0_2px_var(--color-ink)]"
+                  : "text-ink-soft hover:bg-blush hover:text-ink"
               }`}
             >
               {label}

@@ -20,17 +20,17 @@ export default function UpgradeModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-[#331022]/40 p-4 backdrop-blur-xs" onClick={onClose}>
+    <div className="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4 backdrop-blur-xs" onClick={onClose}>
       <div
-        className="w-full max-w-md overflow-hidden rounded-3xl border border-brand-200 bg-white shadow-2xl shadow-brand-900/15"
+        className="w-full max-w-md card-cute overflow-hidden rounded-3xl bg-white"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="bg-gradient-to-br from-brand-100 via-brand-50 to-lavender-100 p-6 text-center">
+        <div className="bg-lilac border-b-2 border-ink p-6 text-center">
           <div className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1 text-xs font-bold uppercase tracking-wide text-brand-700 shadow-xs">
             ✨ {copy.badge}
           </div>
           <h2 className="mt-3 text-xl font-extrabold text-brand-900">{copy.title}</h2>
-          <p className="mt-1.5 text-sm text-[#6b4658]">{copy.subtitle}</p>
+          <p className="mt-1.5 text-sm text-ink-soft">{copy.subtitle}</p>
         </div>
 
         <div className="space-y-4 p-6">
@@ -38,7 +38,7 @@ export default function UpgradeModal({
             <button
               onClick={() => setCycle("yearly")}
               className={`rounded-xl py-2 text-xs font-bold transition ${
-                cycle === "yearly" ? "bg-white text-brand-700 shadow-xs" : "text-[#7a5467]"
+                cycle === "yearly" ? "bg-white text-brand-700 shadow-xs" : "text-ink-soft"
               }`}
             >
               Yearly · ${PRICING.pro.priceYearlyMonthly}/mo
@@ -49,14 +49,14 @@ export default function UpgradeModal({
             <button
               onClick={() => setCycle("monthly")}
               className={`rounded-xl py-2 text-xs font-bold transition ${
-                cycle === "monthly" ? "bg-white text-brand-700 shadow-xs" : "text-[#7a5467]"
+                cycle === "monthly" ? "bg-white text-brand-700 shadow-xs" : "text-ink-soft"
               }`}
             >
               Monthly · ${PRICING.pro.priceMonthly}/mo
             </button>
           </div>
 
-          <ul className="space-y-1.5 text-sm text-[#4a2b3b]">
+          <ul className="space-y-1.5 text-sm text-ink">
             <li>💗 Unlimited nursing lectures (up to 35/mo fair use)</li>
             <li>🩺 Up to 100 fresh NCLEX MC &amp; SATA questions per lecture</li>
             <li>📚 Multi-lecture Exam Review, Quiz My Gaps &amp; Learn Mode</li>
@@ -72,14 +72,14 @@ export default function UpgradeModal({
                 ? `Unlock Future RN Pro — $${PRICING.pro.priceYearlyTotal}/yr`
                 : `Unlock Future RN Pro — $${PRICING.pro.priceMonthly}/mo`}
             </button>
-            <p className="text-center text-[11px] text-[#8a6578]">
+            <p className="text-center text-[11px] text-ink-mute">
               Cancel anytime · Your lectures and flashcards stay saved if you ever downgrade.
             </p>
             <div className="flex items-center justify-between pt-1 text-xs">
               <Link href="/pricing" onClick={onClose} className="font-semibold text-brand-600 hover:underline">
                 Compare Free vs. Pro →
               </Link>
-              <button onClick={onClose} className="text-[#8a6578] hover:text-brand-900">
+              <button onClick={onClose} className="text-ink-mute hover:text-brand-900">
                 Maybe later
               </button>
             </div>

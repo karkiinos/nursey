@@ -6,8 +6,13 @@ Read this first, then README.md and RESEARCH.md.
 Nursey: a personal study app for a nursing student. She uploads lecture slides/notes/photos and gets NCLEX-style quizzes (multiple choice + select-all-that-apply) with a rationale for every option, a nursing study guide, flashcards, a tutor chat, a topic map and exam review. It recreates the functionality of sturse.com (not its code or branding) and adds a camera/photo flow.
 
 ## Status
-- All features are built. `npx tsc --noEmit` and `npx eslint src` pass; `npm run build` succeeded.
-- UI was tested in a browser with hand-made sample data (library, study guide, citation pop-up, quiz player, results, review missed, topic map, flashcards, upload page, phone layout).
+- All features are built. `npx tsc --noEmit`, `npx eslint src`, and `npm run build` pass.
+- **UI Redesign ("Canva with love" pastel theme)**: Rebuilt `globals.css`, `layout.tsx` (Poppins + Nunito), landing page (`page.tsx` + interactive `HeroDemoCard.tsx`), floating pill `Navbar`, `AppShell` sidebar, `GuideView`, and quiz player with bubblegum-pink polka-dot canvas, plum-ink (`#3b2240`) borders, offset raised shadows, yellow highlighter accents, and soft pastel color-blocking (mint/lilac/butter/peach/sky).
+- **Clinical Study Guide Overview & Exam-Grade Question Engine**:
+  - Replaced the generic "This lecture covers..." overview with a structured **Clinical Big Picture** + 3-tile **Bedside Snapshot** (*The "Why"*, *What kills first*, *#1 Bedside rule*), **Expected vs. Report Immediately** side-by-side cards, and a **Compare & Contrast** exam matrix (`schemas.ts`, `prompts.ts`, `GuideView.tsx`).
+  - Upgraded `src/lib/prompts.ts` with the **7 Real Nursing Exam Trap Archetypes** (Two-Right-Answers priority, Call-the-Provider trap, Assess-vs-Implement, Expected-vs-Unexpected, Further Teaching Required negative stems, Evolving Clinical Trends, and Delegation / Same-Class Drug Swaps) + strict anti-giveaway distractor rules.
+  - Upgraded `src/lib/quality.ts` with near-duplicate stem deduplication, tighter length-bias & absolute-word giveaway checks, pure-recall penalties, rationale citation scoring, and automatic option shuffling to remove LLM answer-position bias.
+  - Refreshed the built-in sample lecture (`src/lib/demo.ts` + auto-upgrade in `src/lib/db.ts`) with 10 realistic nursing-exam questions and clean clinical unicode (`K⁺`, `≥`, `≤`, `SpO₂`).
 - **NOT yet tested with real AI calls**: no API key was available. First job: add a key, upload a real lecture, and check the quality of the questions, study guide and flashcards. Tune `src/lib/prompts.ts` based on what comes out.
 
 ## Stack

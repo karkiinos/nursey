@@ -52,6 +52,24 @@ export type GenQuestion = z.infer<typeof QuestionSchema>;
 
 export const GuideSchema = z.object({
   overview: z.string(),
+  at_a_glance: z.object({
+    core_mechanism: z.string(),
+    biggest_killer: z.string(),
+    top_nursing_rule: z.string(),
+  }),
+  expected_vs_unexpected: z.array(
+    z.object({
+      finding: z.string(),
+      status: z.enum(["expected", "unexpected"]),
+      why_or_action: z.string(),
+      source: z.string(),
+    }),
+  ),
+  compare_table: z.object({
+    title: z.string(),
+    columns: z.array(z.string()),
+    rows: z.array(z.array(z.string())),
+  }),
   key_points: z.array(z.object({ point: z.string(), source: z.string() })),
   nursing_concepts: z.array(z.object({ concept: z.string(), explanation: z.string(), source: z.string() })),
   core_definitions: z.array(z.object({ term: z.string(), definition: z.string(), source: z.string() })),

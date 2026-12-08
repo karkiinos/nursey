@@ -7,7 +7,7 @@ export default function AllCards() {
     <SourceProvider>
       <div className="mb-5">
         <h1 className="text-2xl font-extrabold text-brand-900">🎀 Nursing Flashcards</h1>
-        <p className="text-sm text-[#6b4658]">
+        <p className="text-sm text-ink-soft">
           Meds, lab ranges, and clinical red flags from every lecture — scheduled with spaced repetition so nothing slips before exam day.
         </p>
       </div>

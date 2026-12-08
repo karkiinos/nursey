@@ -92,8 +92,8 @@ export default function LibraryPage() {
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl font-bold text-brand-950 sm:text-4xl">Library</h1>
-          <p className="mt-0.5 text-sm text-[#7a5467]">
+          <h1 className="font-display text-4xl font-extrabold text-ink sm:text-4xl">Library</h1>
+          <p className="mt-0.5 text-sm text-ink-soft">
             Upload a lecture and get a nursing study guide, NCLEX quiz and flashcards from it.
           </p>
         </div>
@@ -103,7 +103,7 @@ export default function LibraryPage() {
             <button
               type="button"
               onClick={() => setPasteOpen(true)}
-              className="rounded-full border border-brand-200 bg-white px-3.5 py-2 text-xs font-semibold text-[#6b4658] hover:bg-brand-50"
+              className="rounded-full btn-soft px-3.5 py-2 text-xs font-bold text-ink"
             >
               Paste text
             </button>
@@ -135,8 +135,8 @@ export default function LibraryPage() {
             <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-brand-50 text-2xl text-brand-600">
               ☁️
             </div>
-            <h2 className="font-display mt-4 text-2xl font-bold text-brand-950">Upload your first lecture</h2>
-            <p className="mt-1.5 text-xs text-[#7a5467]">
+            <h2 className="font-display mt-4 text-2xl font-extrabold text-ink">Upload your first lecture</h2>
+            <p className="mt-1.5 text-xs text-ink-soft">
               PDF, PowerPoint, Word, Keynote, Pages, photos or text · up to 50 MB
             </p>
             <button
@@ -180,7 +180,7 @@ export default function LibraryPage() {
                   {f.icon}
                 </span>
                 <div>
-                  <div className="flex items-center gap-2 text-sm font-bold text-brand-950">
+                  <div className="flex items-center gap-2 text-sm font-extrabold text-ink">
                     <span>{f.title}</span>
                     {f.badge && (
                       <span className="rounded-md bg-brand-100 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-brand-700">
@@ -188,7 +188,7 @@ export default function LibraryPage() {
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-[#7a5467]">{f.desc}</p>
+                  <p className="text-xs text-ink-soft">{f.desc}</p>
                 </div>
               </li>
             ))}
@@ -203,7 +203,7 @@ export default function LibraryPage() {
                 <span className={`rounded-full border px-3 py-0.5 text-xs font-bold ${courseBadgeClass(course)}`}>
                   {course}
                 </span>
-                <span className="text-xs text-[#9e7a8c]">{list.length} lecture{list.length === 1 ? "" : "s"}</span>
+                <span className="text-xs text-ink-mute">{list.length} lecture{list.length === 1 ? "" : "s"}</span>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 {list.map((l) => (
@@ -220,7 +220,7 @@ export default function LibraryPage() {
                         </span>
                       )}
                     </div>
-                    <div className="mt-2 text-xs text-[#7a5467]">
+                    <div className="mt-2 text-xs text-ink-soft">
                       {l.status === "processing" ? (
                         <span className="font-semibold text-amber-700">⏳ {l.statusText || "Processing…"}</span>
                       ) : l.status === "error" ? (
@@ -252,7 +252,7 @@ export default function LibraryPage() {
               drag ? "border-brand-500 bg-brand-50" : "border-brand-200/80 bg-white/60"
             }`}
           >
-            <div className="text-xs text-[#6b4658]">
+            <div className="text-xs text-ink-soft">
               <strong className="text-brand-950">Drop another lecture here</strong> · PDF, PPTX, DOCX, photos or{" "}
               <button type="button" onClick={() => setPasteOpen(true)} className="font-bold text-brand-700 underline">
                 paste text
@@ -261,7 +261,7 @@ export default function LibraryPage() {
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="rounded-full border border-brand-300 bg-white px-4 py-1.5 text-xs font-bold text-brand-700 hover:bg-brand-50"
+              className="rounded-full btn-soft px-4 py-1.5 text-xs font-bold text-ink"
             >
               Choose a file
             </button>
@@ -282,15 +282,15 @@ export default function LibraryPage() {
 
       {/* Paste Text Modal */}
       {pasteOpen && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-[#331022]/40 p-4 backdrop-blur-xs" onClick={() => setPasteOpen(false)}>
+        <div className="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4 backdrop-blur-xs" onClick={() => setPasteOpen(false)}>
           <form
             onSubmit={submitPaste}
             onClick={(e) => e.stopPropagation()}
             className="card-cute w-full max-w-lg space-y-4 rounded-3xl p-6"
           >
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-xl font-bold text-brand-950">Paste lecture notes</h2>
-              <button type="button" onClick={() => setPasteOpen(false)} className="text-[#8a6578] hover:text-brand-900">✕</button>
+              <h2 className="font-display text-xl font-extrabold text-ink">Paste lecture notes</h2>
+              <button type="button" onClick={() => setPasteOpen(false)} className="text-ink-mute hover:text-brand-900">✕</button>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <input
@@ -315,7 +315,7 @@ export default function LibraryPage() {
               className="h-44 w-full rounded-2xl border border-brand-200 bg-white p-3.5 text-sm"
             />
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setPasteOpen(false)} className="rounded-full border border-brand-200 px-4 py-2 text-xs font-semibold text-[#6b4658]">
+              <button type="button" onClick={() => setPasteOpen(false)} className="rounded-full border border-brand-200 px-4 py-2 text-xs font-semibold text-ink-soft">
                 Cancel
               </button>
               <button type="submit" disabled={busy} className="btn-pink rounded-full px-5 py-2 text-xs font-bold">

@@ -45,12 +45,12 @@ export default function ExamReview() {
     <div className="mx-auto max-w-2xl space-y-6">
       <div>
         <div className="flex items-center gap-2.5">
-          <h1 className="font-display text-3xl font-bold text-brand-950 sm:text-4xl">Exam Review</h1>
+          <h1 className="font-display text-4xl font-extrabold text-ink sm:text-4xl">Exam Review</h1>
           <span className="rounded-md bg-brand-700 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white">
             PRO
           </span>
         </div>
-        <p className="mt-1 text-sm text-[#6b4658]">
+        <p className="mt-1 text-sm text-ink-soft">
           One quiz across every lecture on your exam, with the questions you&apos;ve missed first.
         </p>
       </div>
@@ -59,11 +59,11 @@ export default function ExamReview() {
         /* Signature Visual Preview Card for Free Users */
         <div className="space-y-4">
           <div className="card-cute rounded-3xl p-6 sm:p-7">
-            <div className="text-xs font-bold text-[#7a5467]">Example: Med-Surg II, Exam 2</div>
-            <h2 className="font-display mt-1 text-2xl font-bold text-brand-950">
+            <div className="text-xs font-bold text-ink-soft">Example: Med-Surg II, Exam 2</div>
+            <h2 className="font-display mt-1 text-2xl font-extrabold text-ink">
               55 questions from 3 lectures
             </h2>
-            <p className="mt-1 text-xs text-[#7a5467]">
+            <p className="mt-1 text-xs text-ink-soft">
               Built from your own lecture quizzes, so it&apos;s ready in seconds.
             </p>
 
@@ -71,8 +71,8 @@ export default function ExamReview() {
               {EXAMPLE_BARS.map((bar) => (
                 <div key={bar.name}>
                   <div className="mb-1.5 flex items-center justify-between text-xs">
-                    <span className="font-bold text-brand-950">{bar.name}</span>
-                    <span className="text-[#7a5467]">{bar.right} of {bar.total} right</span>
+                    <span className="font-extrabold text-ink">{bar.name}</span>
+                    <span className="text-ink-soft">{bar.right} of {bar.total} right</span>
                   </div>
                   <div className="h-1.5 overflow-hidden rounded-full bg-brand-100">
                     <div
@@ -84,7 +84,7 @@ export default function ExamReview() {
               ))}
             </div>
 
-            <p className="mt-4 text-xs text-[#6b4658]">
+            <p className="mt-4 text-xs text-ink-soft">
               At the end you see which lecture needs more work. Here, <strong className="text-brand-900">Shock</strong>.
             </p>
 
@@ -94,14 +94,14 @@ export default function ExamReview() {
               </button>
               <Link
                 href="/calendar"
-                className="rounded-full border border-brand-200 bg-white px-4 py-2 text-xs font-bold text-brand-900 hover:bg-brand-50"
+                className="rounded-full btn-soft px-4 py-2 text-xs font-bold text-ink"
               >
                 Back to Today
               </Link>
             </div>
           </div>
 
-          <p className="text-xs text-[#8a6578]">Quizzing one lecture at a time stays free, as usual.</p>
+          <p className="text-xs text-ink-mute">Quizzing one lecture at a time stays free, as usual.</p>
         </div>
       ) : (
         /* Full Interactive Multi-Lecture Exam Review Builder (Pro) */
@@ -125,7 +125,7 @@ export default function ExamReview() {
                 <label key={l.id} className="flex cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 hover:bg-brand-50/70">
                   <input
                     type="checkbox"
-                    className="h-4 w-4 accent-[#db2777]"
+                    className="h-4 w-4 accent-[#3b2240]"
                     checked={picked.includes(l.id)}
                     onChange={() => setPicked(picked.includes(l.id) ? picked.filter((p) => p !== l.id) : [...picked, l.id])}
                   />
@@ -135,7 +135,7 @@ export default function ExamReview() {
             </div>
           ))}
           {!lectures.length && (
-            <div className="card-cute rounded-3xl p-6 text-center text-sm text-[#6b4658]">
+            <div className="card-cute rounded-3xl p-6 text-center text-sm text-ink-soft">
               Upload or try a sample lecture in <Link href="/library" className="font-bold text-brand-700 underline">Library</Link> first.
             </div>
           )}
@@ -149,7 +149,7 @@ export default function ExamReview() {
                     key={n}
                     onClick={() => setCount(n)}
                     className={`flex-1 rounded-2xl border py-2 text-sm font-bold transition ${
-                      count === n ? "border-brand-600 bg-brand-600 text-white" : "border-brand-200 bg-white text-brand-900 hover:bg-brand-50"
+                      count === n ? "border-ink bg-ink text-white" : "border-brand-200 bg-white text-brand-900 hover:bg-brand-50"
                     }`}
                   >
                     {n}
@@ -174,7 +174,7 @@ export default function ExamReview() {
             <button
               disabled={!picked.length || !!busy}
               onClick={() => go("missed", () => startMissed(picked))}
-              className="w-full rounded-full border border-brand-300 bg-white py-2.5 text-sm font-bold text-brand-700 hover:bg-brand-50 disabled:opacity-40"
+              className="w-full rounded-full btn-soft py-2.5 text-sm font-bold text-ink disabled:opacity-40"
             >
               Only questions I&apos;ve missed in these lectures
             </button>

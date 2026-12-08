@@ -2,9 +2,9 @@ import Link from "next/link";
 
 export default function TermsPage() {
   return (
-    <div className="card-cute mx-auto max-w-3xl space-y-4 rounded-3xl p-7 text-sm leading-relaxed text-[#5c394b]">
-      <h1 className="font-display text-3xl font-bold text-brand-950">Terms of Service</h1>
-      <p className="text-xs text-[#8a6578]">Effective Date: Launch Draft · Nursey</p>
+    <div className="card-cute mx-auto max-w-3xl space-y-4 rounded-3xl p-7 text-sm leading-relaxed text-ink-soft">
+      <h1 className="font-display text-4xl font-extrabold text-ink">Terms of Service</h1>
+      <p className="text-xs text-ink-mute">Effective Date: Launch Draft · Nursey</p>
       <p>
         Nursey is an educational study companion designed to help nursing students review their own lecture materials through practice quizzes, study guides, and flashcards.
       </p>

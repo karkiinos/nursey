@@ -58,17 +58,17 @@ export default function LearnMode({ lecture }: { lecture: Lecture }) {
   if (!activeTopic) {
     return (
       <div className="space-y-4">
-        <div className="card-cute flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-gradient-to-r from-brand-50 via-white to-lavender-50 p-5">
+        <div className="card-cute flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-lilac p-5">
           <div>
             <div className="text-xs font-bold uppercase tracking-wide text-brand-600">🌸 Guided clinical mastery</div>
             <h2 className="mt-0.5 text-lg font-extrabold text-brand-900">Learn one nursing topic at a time</h2>
-            <p className="text-sm text-[#6b4658]">
+            <p className="text-sm text-ink-soft">
               Each mini-lesson walks through clinical pearls → rapid recall cards → an NCLEX judgment check.
             </p>
           </div>
           <div className="rounded-2xl bg-white px-4 py-2 text-center shadow-xs">
             <div className="text-xl font-extrabold text-brand-700">{masteredCount}/{topics.length}</div>
-            <div className="text-[11px] font-semibold text-[#8a6578]">Topics mastered</div>
+            <div className="text-[11px] font-semibold text-ink-mute">Topics mastered</div>
           </div>
         </div>
 
@@ -97,8 +97,8 @@ export default function LearnMode({ lecture }: { lecture: Lecture }) {
                       </span>
                     )}
                   </div>
-                  <p className="mt-0.5 text-sm text-[#6b4658]">{t.summary}</p>
-                  <div className="mt-1 text-xs text-[#9e7a8c]">
+                  <p className="mt-0.5 text-sm text-ink-soft">{t.summary}</p>
+                  <div className="mt-1 text-xs text-ink-mute">
                     {t.sources} · {topicCards} {topicCards === 1 ? "card" : "cards"} · {topicQs} NCLEX {topicQs === 1 ? "check" : "checks"}
                   </div>
                 </div>
@@ -184,7 +184,7 @@ export default function LearnMode({ lecture }: { lecture: Lecture }) {
               key={n}
               onClick={() => setStep(n as 1 | 2 | 3)}
               className={`rounded-full px-2.5 py-1 ${
-                step === n ? "bg-brand-600 text-white" : "bg-brand-100 text-brand-700"
+                step === n ? "bg-ink text-white" : "bg-brand-100 text-brand-700"
               }`}
             >
               {label}
@@ -198,16 +198,16 @@ export default function LearnMode({ lecture }: { lecture: Lecture }) {
           <div>
             <span className="rounded-full bg-brand-100 px-2.5 py-0.5 text-xs font-bold text-brand-700">Step 1 of 3 · Clinical Snapshot</span>
             <h2 className="mt-2 text-xl font-extrabold text-brand-900">{topicObj.name}</h2>
-            <p className="mt-1 text-sm text-[#6b4658]">{topicObj.summary} ({topicObj.sources})</p>
+            <p className="mt-1 text-sm text-ink-soft">{topicObj.summary} ({topicObj.sources})</p>
           </div>
 
           <div className="space-y-2">
             <h3 className="text-sm font-bold text-brand-700">High-yield points to lock in</h3>
-            <ul className="space-y-2 text-sm text-[#3d2030]">
+            <ul className="space-y-2 text-sm text-ink">
               {displayPts.map((p, i) => (
                 <li key={i} className="rounded-2xl bg-brand-50/70 p-3 leading-relaxed">
                   💗 <Cited text={p.point} lectureId={lecture.id} />{" "}
-                  <span className="text-xs text-[#9e7a8c]">(<Cited text={p.source} lectureId={lecture.id} />)</span>
+                  <span className="text-xs text-ink-mute">(<Cited text={p.source} lectureId={lecture.id} />)</span>
                 </li>
               ))}
             </ul>
@@ -233,7 +233,7 @@ export default function LearnMode({ lecture }: { lecture: Lecture }) {
 
       {step === 2 && (
         <div className="card-cute space-y-4 rounded-3xl p-6 text-center">
-          <div className="flex items-center justify-between text-xs font-semibold text-[#7a5467]">
+          <div className="flex items-center justify-between text-xs font-semibold text-ink-soft">
             <span>Step 2 of 3 · Quick Recall</span>
             <span>{Math.min(cardIdx + 1, topicCards.length)} / {topicCards.length}</span>
           </div>
@@ -241,13 +241,13 @@ export default function LearnMode({ lecture }: { lecture: Lecture }) {
             <>
               <button
                 onClick={() => setFlipped(!flipped)}
-                className="flex min-h-52 w-full flex-col items-center justify-center rounded-2xl border border-brand-200 bg-gradient-to-b from-white to-brand-50/50 p-6 transition hover:border-brand-400"
+                className="flex min-h-52 w-full flex-col items-center justify-center rounded-2xl border border-brand-200 bg-white p-6 transition hover:border-brand-400"
               >
                 <div className="text-lg font-bold text-brand-900">{topicCards[cardIdx].front}</div>
                 {flipped ? (
-                  <div className="mt-4 border-t border-brand-100 pt-4 text-sm leading-relaxed text-[#4a2b3b]">
+                  <div className="mt-4 border-t border-brand-100 pt-4 text-sm leading-relaxed text-ink">
                     {topicCards[cardIdx].back}
-                    <div className="mt-2 text-xs text-[#9e7a8c]">
+                    <div className="mt-2 text-xs text-ink-mute">
                       <Cited text={topicCards[cardIdx].source} lectureId={lecture.id} />
                     </div>
                   </div>
@@ -281,7 +281,7 @@ export default function LearnMode({ lecture }: { lecture: Lecture }) {
           <div className="card-cute rounded-3xl p-8 text-center">
             <div className="text-4xl">🎉</div>
             <h3 className="mt-2 text-xl font-extrabold text-brand-900">Topic Complete, Future RN!</h3>
-            <p className="mt-1 text-sm text-[#6b4658]">
+            <p className="mt-1 text-sm text-ink-soft">
               You scored <strong>{rightCount}/{fallbackQs.length}</strong> on <strong>{activeTopic}</strong>.
             </p>
             <button onClick={() => setActiveTopic(null)} className="btn-pink mt-5 rounded-full px-6 py-2.5 text-sm font-bold">
@@ -290,7 +290,7 @@ export default function LearnMode({ lecture }: { lecture: Lecture }) {
           </div>
         ) : activeQ ? (
           <div className="card-cute rounded-3xl p-6">
-            <div className="mb-3 flex items-center justify-between text-xs font-semibold text-[#7a5467]">
+            <div className="mb-3 flex items-center justify-between text-xs font-semibold text-ink-soft">
               <span>Step 3 of 3 · NCLEX Clinical Check</span>
               <span>Question {qIdx + 1} / {fallbackQs.length}</span>
             </div>
@@ -302,7 +302,7 @@ export default function LearnMode({ lecture }: { lecture: Lecture }) {
                 {CJMM_LABEL[activeQ.cjmm_step]}
               </span>
             </div>
-            <p className="leading-relaxed text-[#2d1b24]">{activeQ.stem}</p>
+            <p className="leading-relaxed text-ink">{activeQ.stem}</p>
             <div className="mt-4 space-y-2">
               {activeQ.options.map((o, i) => {
                 const picked = sel.includes(i);
@@ -315,14 +315,14 @@ export default function LearnMode({ lecture }: { lecture: Lecture }) {
                 return (
                   <div key={i}>
                     <button onClick={() => toggleOpt(i)} className={`flex w-full items-start gap-3 rounded-2xl border px-3 py-2.5 text-left text-sm transition ${style}`}>
-                      <span className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center border text-xs font-bold ${activeQ.type === "sata" ? "rounded-md" : "rounded-full"} ${picked ? "border-brand-600 bg-brand-600 text-white" : "border-brand-300 text-brand-700"}`}>
+                      <span className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center border text-xs font-bold ${activeQ.type === "sata" ? "rounded-md" : "rounded-full"} ${picked ? "border-ink bg-ink text-white" : "border-brand-300 text-brand-700"}`}>
                         {activeQ.type === "sata" ? (picked ? "✓" : "") : LETTERS[i]}
                       </span>
                       <span className="flex-1">{o.text}</span>
                       {checked && <span>{o.correct ? "✅" : picked ? "❌" : ""}</span>}
                     </button>
                     {checked && (
-                      <p className={`mx-1 mt-1 mb-2 rounded-xl px-3 py-2 text-xs leading-relaxed ${o.correct ? "bg-emerald-50/70 text-emerald-950" : "bg-brand-50/60 text-[#5c394b]"}`}>
+                      <p className={`mx-1 mt-1 mb-2 rounded-xl px-3 py-2 text-xs leading-relaxed ${o.correct ? "bg-emerald-50/70 text-emerald-950" : "bg-brand-50/60 text-ink-soft"}`}>
                         <Cited text={o.rationale} lectureId={lecture.id} />
                       </p>
                     )}

@@ -50,19 +50,19 @@ export default function Flashcards({ lectureId }: { lectureId?: string }) {
     <div className="mx-auto max-w-2xl space-y-4">
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="rounded-full bg-brand-100 px-3 py-0.5 text-xs font-bold text-brand-700">{due.length} due</span>
-        <span className="text-xs text-[#8a6578]">· {cards.length} total cards</span>
+        <span className="text-xs text-ink-mute">· {cards.length} total cards</span>
         <div className="ml-auto flex gap-2">
           <button
             onClick={() => { setCram(!cram); setFlipped(false); }}
             className={`rounded-full px-3.5 py-1 text-xs font-bold transition ${
-              cram ? "bg-brand-600 text-white" : "border border-brand-200 bg-white text-brand-700 hover:bg-brand-50"
+              cram ? "bg-ink text-white" : "border border-brand-200 bg-white text-brand-700 hover:bg-brand-50"
             }`}
           >
             {cram ? "Cram mode on ✨" : "Cram all"}
           </button>
           <button
             onClick={() => setBrowse(!browse)}
-            className="rounded-full border border-brand-200 bg-white px-3.5 py-1 text-xs font-semibold text-[#6b4658] hover:bg-brand-50"
+            className="rounded-full btn-soft px-3.5 py-1 text-xs font-bold text-ink"
           >
             {browse ? "Study" : "Browse"}
           </button>
@@ -70,7 +70,7 @@ export default function Flashcards({ lectureId }: { lectureId?: string }) {
             <button
               onClick={more}
               disabled={busy}
-              className="rounded-full border border-brand-200 bg-white px-3.5 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-50 disabled:opacity-50"
+              className="rounded-full btn-soft px-3.5 py-1 text-xs font-bold text-ink disabled:opacity-50"
             >
               {busy ? "Making…" : "+20 cards"}
             </button>
@@ -84,8 +84,8 @@ export default function Flashcards({ lectureId }: { lectureId?: string }) {
           {cards.map((c) => (
             <div key={c.id} className="grid gap-1 p-4 text-sm sm:grid-cols-2 sm:gap-4">
               <div className="font-bold text-brand-900">{c.front}</div>
-              <div className="text-[#4a2b3b]">
-                {c.back} <span className="text-xs text-[#9e7a8c]">(<Cited text={c.source} lectureId={c.lectureId} />)</span>
+              <div className="text-ink">
+                {c.back} <span className="text-xs text-ink-mute">(<Cited text={c.source} lectureId={c.lectureId} />)</span>
               </div>
             </div>
           ))}
@@ -94,7 +94,7 @@ export default function Flashcards({ lectureId }: { lectureId?: string }) {
         <div className="card-cute rounded-3xl p-8 text-center">
           <div className="text-4xl">🎉💗</div>
           <p className="mt-2 font-extrabold text-brand-900">All caught up, Future RN!</p>
-          <p className="text-sm text-[#6b4658]">
+          <p className="text-sm text-ink-soft">
             {cards.length ? "Come back later for due cards, or tap Cram all to review everything before exam day." : "No flashcards yet."}
           </p>
         </div>
@@ -102,16 +102,16 @@ export default function Flashcards({ lectureId }: { lectureId?: string }) {
         <>
           <button
             onClick={() => setFlipped(!flipped)}
-            className="card-cute flex min-h-64 w-full flex-col items-center justify-center rounded-3xl bg-gradient-to-b from-white to-brand-50/40 p-7 text-center transition hover:border-brand-300"
+            className="card-cute flex min-h-64 w-full flex-col items-center justify-center rounded-3xl bg-white p-7 text-center transition hover:border-brand-300"
           >
             <div className="mb-2 rounded-full bg-lavender-100 px-3 py-0.5 text-[11px] font-bold uppercase tracking-wide text-lavender-700">
               {card.topic}
             </div>
             <div className="text-lg font-extrabold text-brand-900">{card.front}</div>
             {flipped ? (
-              <div className="mt-4 border-t border-brand-100 pt-4 text-sm leading-relaxed text-[#4a2b3b]">
+              <div className="mt-4 border-t border-brand-100 pt-4 text-sm leading-relaxed text-ink">
                 {card.back}
-                <div className="mt-2 text-xs text-[#9e7a8c]">
+                <div className="mt-2 text-xs text-ink-mute">
                   <Cited text={card.source} lectureId={card.lectureId} />
                 </div>
               </div>

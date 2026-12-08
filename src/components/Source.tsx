@@ -44,7 +44,7 @@ export function Cited({ text, lectureId, className }: { text: string; lectureId:
           e.stopPropagation();
           open({ lectureId, kind, n: Number(m[2]) });
         }}
-        className="rounded-md bg-brand-100/80 px-1.5 py-0.5 font-semibold text-brand-700 underline decoration-brand-300 underline-offset-2 hover:bg-brand-200/70"
+        className="inline-flex items-center rounded-full bg-brand-200 px-1.5 py-px text-[0.85em] font-extrabold text-ink transition hover:bg-brand-300"
       >
         {m[0]}
       </button>,
@@ -83,19 +83,19 @@ function SourceModal({ r, onClose }: { r: Ref; onClose: () => void }) {
   const pdf = files.find((f) => f.mime === "application/pdf");
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-[#331022]/40 p-3 backdrop-blur-xs" onClick={onClose}>
-      <div className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-brand-200 bg-white p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-3 backdrop-blur-xs" onClick={onClose}>
+      <div className="max-h-[85vh] w-full max-w-2xl overflow-y-auto card-cute rounded-3xl bg-white p-6" onClick={(e) => e.stopPropagation()}>
         <div className="mb-3 flex items-center justify-between">
           <h3 className="font-extrabold text-brand-900">
-            📌 {r.kind} {r.n} <span className="font-normal text-[#8a6578]">· {lec?.title}</span>
+            📌 {r.kind} {r.n} <span className="font-normal text-ink-mute">· {lec?.title}</span>
           </h3>
-          <button onClick={onClose} className="rounded-full px-2 py-0.5 text-[#8a6578] hover:bg-brand-50 hover:text-brand-900" aria-label="Close">✕</button>
+          <button onClick={onClose} className="rounded-full px-2 py-0.5 text-ink-mute hover:bg-brand-50 hover:text-brand-900" aria-label="Close">✕</button>
         </div>
         {photo && urls[photo.id] && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={urls[photo.id]} alt={`Photo ${r.n}`} className="mb-3 w-full rounded-2xl border border-brand-100" />
         )}
-        {text ? <Md>{text}</Md> : <p className="text-sm text-[#7a5467]">Couldn&apos;t find that exact section in the notes.</p>}
+        {text ? <Md>{text}</Md> : <p className="text-sm text-ink-soft">Couldn&apos;t find that exact section in the notes.</p>}
         {pdf && urls[pdf.id] && r.kind !== "Photo" && (
           <a href={`${urls[pdf.id]}#page=${r.n}`} target="_blank" rel="noreferrer" className="mt-4 inline-block rounded-xl border border-brand-300 bg-brand-50 px-3.5 py-1.5 text-sm font-semibold text-brand-700 hover:bg-brand-100">
             Open page {r.n} of the original PDF ↗

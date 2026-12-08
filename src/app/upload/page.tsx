@@ -64,7 +64,7 @@ export default function Upload() {
           {isPro ? "✨ Future RN Pro · Unlimited lectures" : `🌸 Starter Plan · ${lectureCount}/${limits.maxLectures} free lecture used`}
         </span>
         <h1 className="mt-2 text-2xl font-extrabold text-brand-900">Upload a nursing lecture</h1>
-        <p className="text-sm text-[#6b4658]">
+        <p className="text-sm text-ink-soft">
           Drop your professor&apos;s slides (PDF, PowerPoint), Word notes, or snap photos of handouts &amp; whiteboards.
           Nursey builds an NCLEX-style quiz, nursing study guide, med/lab tables &amp; flashcards from them.
         </p>
@@ -74,7 +74,7 @@ export default function Upload() {
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand-300 bg-brand-50 p-4 text-sm">
           <div>
             <div className="font-bold text-brand-900">You&apos;ve used your 1 free lecture on Starter!</div>
-            <div className="text-xs text-[#6b4658]">Upgrade to Future RN Pro to upload slides &amp; photos for all your nursing classes.</div>
+            <div className="text-xs text-ink-soft">Upgrade to Future RN Pro to upload slides &amp; photos for all your nursing classes.</div>
           </div>
           <button onClick={() => setUpgradeOpen(true)} className="btn-pink rounded-full px-4 py-2 text-xs font-bold">
             Unlock Pro ✨
@@ -104,12 +104,12 @@ export default function Upload() {
           </button>
           <button
             onClick={() => camRef.current?.click()}
-            className="w-full rounded-2xl border border-brand-300 bg-white px-5 py-3 text-sm font-bold text-brand-700 hover:bg-brand-50 sm:w-auto"
+            className="w-full rounded-2xl btn-soft px-5 py-3 text-sm font-bold text-ink sm:w-auto"
           >
             📷 Snap whiteboard / handout
           </button>
         </div>
-        <p className="mt-3 text-xs text-[#8a6578]">or drag &amp; drop here · PDF, PPTX, DOCX, TXT, JPG, PNG, screenshots</p>
+        <p className="mt-3 text-xs text-ink-mute">or drag &amp; drop here · PDF, PPTX, DOCX, TXT, JPG, PNG, screenshots</p>
         <input ref={pickRef} type="file" multiple accept={ACCEPT} hidden onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
         <input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
       </div>
@@ -127,8 +127,8 @@ export default function Upload() {
                 </span>
               )}
               <span className="min-w-0 flex-1 truncate text-sm font-medium text-brand-900">{f.name}</span>
-              <span className="text-xs text-[#9e7a8c]">{(f.size / 1024 / 1024).toFixed(1)} MB</span>
-              <button onClick={() => setFiles(files.filter((_, j) => j !== i))} className="text-[#9e7a8c] hover:text-red-600" aria-label="Remove">
+              <span className="text-xs text-ink-mute">{(f.size / 1024 / 1024).toFixed(1)} MB</span>
+              <button onClick={() => setFiles(files.filter((_, j) => j !== i))} className="text-ink-mute hover:text-red-600" aria-label="Remove">
                 ✕
               </button>
             </li>
@@ -146,7 +146,7 @@ export default function Upload() {
               key={c}
               onClick={() => setCourse(c)}
               className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
-                course === c ? `${courseBadgeClass(c)} ring-2 ring-brand-400/50` : "border-brand-100 bg-white text-[#7a5467] hover:bg-brand-50"
+                course === c ? `${courseBadgeClass(c)} ring-2 ring-brand-400/50` : "border-brand-100 bg-white text-ink-soft hover:bg-brand-50"
               }`}
             >
               {c}
@@ -157,7 +157,7 @@ export default function Upload() {
 
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block">
-          <span className="text-sm font-medium text-[#5c394b]">Course name</span>
+          <span className="text-sm font-medium text-ink-soft">Course name</span>
           <input
             list="courses"
             value={course}
@@ -168,7 +168,7 @@ export default function Upload() {
           <datalist id="courses">{customCourses?.map((c) => <option key={c} value={c} />)}</datalist>
         </label>
         <label className="block">
-          <span className="text-sm font-medium text-[#5c394b]">Lecture title <span className="text-[#9e7a8c]">(optional)</span></span>
+          <span className="text-sm font-medium text-ink-soft">Lecture title <span className="text-ink-mute">(optional)</span></span>
           <input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
@@ -187,7 +187,7 @@ export default function Upload() {
       >
         {busy ? "Preparing your nursing studio…" : "Build my study guide, NCLEX quiz & flashcards ✨"}
       </button>
-      <p className="text-center text-xs text-[#8a6578]">
+      <p className="text-center text-xs text-ink-mute">
         Reading your lecture, meds, and diagrams takes about 1–2 minutes. Keep this tab open while Nursey builds your study studio.
       </p>
 

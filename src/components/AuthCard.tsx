@@ -73,7 +73,7 @@ export default function AuthCard({ initialMode }: { initialMode: "login" | "sign
   const isSignup = mode === "signup";
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-br from-[#fff5f9] via-[#fffafc] to-[#f8f1ff] px-4 py-10">
+    <div className="flex min-h-screen flex-col items-center justify-center px-4 py-10">
       <div className="card-cute w-full max-w-[440px] rounded-3xl p-7 sm:p-9">
         <div className="text-center">
           <Link href="/" className="inline-flex items-center justify-center gap-2 text-2xl font-bold text-brand-900">
@@ -85,7 +85,7 @@ export default function AuthCard({ initialMode }: { initialMode: "login" | "sign
           <h1 className="font-display mt-5 text-2xl font-bold text-brand-900">
             {isSignup ? "Create your account" : "Welcome back"}
           </h1>
-          <p className="mt-1.5 text-sm text-[#7a5467]">
+          <p className="mt-1.5 text-sm text-ink-soft">
             {isSignup
               ? "Your first lecture is free — NCLEX quiz and study guide included. No card needed."
               : "Log in to access your nursing study materials"}
@@ -94,7 +94,7 @@ export default function AuthCard({ initialMode }: { initialMode: "login" | "sign
 
         <form onSubmit={onSubmit} className="mt-6 space-y-4">
           <label className="block">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#7a5467]">Email</span>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-ink-soft">Email</span>
             <input
               type="text"
               inputMode="email"
@@ -103,12 +103,12 @@ export default function AuthCard({ initialMode }: { initialMode: "login" | "sign
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@email.com"
-              className="mt-1.5 w-full rounded-xl border border-brand-200 bg-white px-3.5 py-2.5 text-sm text-brand-950 placeholder:text-[#b490a2] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+              className="mt-1.5 w-full rounded-xl border border-brand-200 bg-white px-3.5 py-2.5 text-sm text-brand-950 placeholder:text-ink-mute focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
             />
           </label>
 
           <label className="block">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#7a5467]">Password</span>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-ink-soft">Password</span>
             <div className="relative mt-1.5">
               <input
                 type={showPw ? "text" : "password"}
@@ -117,12 +117,12 @@ export default function AuthCard({ initialMode }: { initialMode: "login" | "sign
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder={isSignup ? "At least 6 characters" : "Your password"}
-                className="w-full rounded-xl border border-brand-200 bg-brand-50/40 px-3.5 py-2.5 pr-11 text-sm text-brand-950 placeholder:text-[#b490a2] focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200"
+                className="w-full rounded-xl border border-brand-200 bg-brand-50/40 px-3.5 py-2.5 pr-11 text-sm text-brand-950 placeholder:text-ink-mute focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200"
               />
               <button
                 type="button"
                 onClick={() => setShowPw(!showPw)}
-                className="absolute inset-y-0 right-2.5 my-auto px-1.5 text-xs font-semibold text-[#8a6578] hover:text-brand-700"
+                className="absolute inset-y-0 right-2.5 my-auto px-1.5 text-xs font-semibold text-ink-mute hover:text-brand-700"
                 aria-label={showPw ? "Hide password" : "Show password"}
               >
                 {showPw ? "Hide" : "Show"}
@@ -159,7 +159,7 @@ export default function AuthCard({ initialMode }: { initialMode: "login" | "sign
           </button>
 
           {isSignup && (
-            <p className="text-center text-[11px] leading-relaxed text-[#8a6578]">
+            <p className="text-center text-[11px] leading-relaxed text-ink-mute">
               By creating an account, you agree to our{" "}
               <Link href="/terms" className="underline hover:text-brand-700">Terms of Service</Link> and{" "}
               <Link href="/privacy" className="underline hover:text-brand-700">Privacy Policy</Link>.
@@ -167,7 +167,7 @@ export default function AuthCard({ initialMode }: { initialMode: "login" | "sign
           )}
         </form>
 
-        <div className="my-5 flex items-center gap-3 text-[11px] font-bold uppercase tracking-wider text-[#b08ea0]">
+        <div className="my-5 flex items-center gap-3 text-[11px] font-bold uppercase tracking-wider text-ink-mute">
           <div className="h-px flex-1 bg-brand-100" />
           <span>or</span>
           <div className="h-px flex-1 bg-brand-100" />
@@ -177,7 +177,7 @@ export default function AuthCard({ initialMode }: { initialMode: "login" | "sign
           type="button"
           disabled={busy}
           onClick={onGoogle}
-          className="flex w-full items-center justify-center gap-2.5 rounded-full border border-brand-200 bg-white py-2.5 text-sm font-semibold text-brand-900 shadow-xs transition hover:bg-brand-50 disabled:opacity-50"
+          className="flex w-full items-center justify-center gap-2.5 rounded-full btn-soft py-2.5 text-sm font-bold text-ink transition disabled:opacity-50"
         >
           <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden>
             <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.44a5.5 5.5 0 0 1-2.39 3.61v3h3.87c2.26-2.08 3.57-5.15 3.57-8.64Z" />
@@ -189,14 +189,14 @@ export default function AuthCard({ initialMode }: { initialMode: "login" | "sign
         </button>
 
         {!isSignup && (
-          <p className="mt-3 text-center text-[11px] leading-relaxed text-[#8a6578]">
+          <p className="mt-3 text-center text-[11px] leading-relaxed text-ink-mute">
             New to Nursey? Continuing with Google creates an account, and you agree to the{" "}
             <Link href="/terms" className="underline hover:text-brand-700">Terms of Service</Link> and{" "}
             <Link href="/privacy" className="underline hover:text-brand-700">Privacy Policy</Link>.
           </p>
         )}
 
-        <div className="mt-6 border-t border-brand-100 pt-5 text-center text-sm text-[#6b4658]">
+        <div className="mt-6 border-t border-brand-100 pt-5 text-center text-sm text-ink-soft">
           {isSignup ? (
             <>
               Already have an account?{" "}
@@ -215,7 +215,7 @@ export default function AuthCard({ initialMode }: { initialMode: "login" | "sign
         </div>
       </div>
 
-      <div className="mt-6 flex items-center gap-4 text-xs text-[#8a6578]">
+      <div className="mt-6 flex items-center gap-4 text-xs text-ink-mute">
         <Link href="/pricing" className="hover:text-brand-700">Pricing</Link>
         <span>·</span>
         <Link href="/terms" className="hover:text-brand-700">Terms</Link>

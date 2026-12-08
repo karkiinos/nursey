@@ -109,10 +109,10 @@ export default function DosageCalcPage() {
         <span className="inline-block rounded-full bg-brand-100 px-3 py-1 text-xs font-bold text-brand-700">
           🧮 Free Nursing Tool · No login required
         </span>
-        <h1 className="font-display mt-3 text-3xl font-bold text-brand-950">
+        <h1 className="font-display mt-3 text-3xl font-extrabold text-ink">
           Nursing Dosage Calculation Practice
         </h1>
-        <p className="mt-1.5 text-sm text-[#6b4658]">
+        <p className="mt-1.5 text-sm text-ink-soft">
           Drill oral meds, IV pumps, gtt/min drip rates, and pediatric mg/kg dosing with step-by-step dimensional analysis.
         </p>
       </div>
@@ -120,10 +120,10 @@ export default function DosageCalcPage() {
       {done ? (
         <div className="card-cute rounded-3xl p-8 text-center">
           <div className="text-4xl">{score === PROBLEMS.length ? "🎉💗" : "🩺✨"}</div>
-          <h2 className="font-display mt-2 text-2xl font-bold text-brand-950">
+          <h2 className="font-display mt-2 text-2xl font-extrabold text-ink">
             You got {score} / {PROBLEMS.length} ({Math.round((score / PROBLEMS.length) * 100)}%)
           </h2>
-          <p className="mt-1 text-sm text-[#6b4658]">
+          <p className="mt-1 text-sm text-ink-soft">
             Most nursing programs require 90–100% on med math exams. Keep drilling until every conversion feels automatic!
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
@@ -133,7 +133,7 @@ export default function DosageCalcPage() {
                 setScore(0);
                 setDone(false);
               }}
-              className="rounded-full border border-brand-300 bg-white px-5 py-2.5 text-sm font-bold text-brand-700 hover:bg-brand-50"
+              className="rounded-full btn-soft px-5 py-2.5 text-sm font-bold text-ink"
             >
               Practice again
             </button>
@@ -146,7 +146,7 @@ export default function DosageCalcPage() {
         <div className="card-cute rounded-3xl p-6">
           <div className="mb-3 flex items-center justify-between text-xs font-bold">
             <span className="rounded-full bg-lavender-100 px-3 py-0.5 text-lavender-700">{p.category}</span>
-            <span className="text-[#7a5467]">Problem {idx + 1} of {PROBLEMS.length}</span>
+            <span className="text-ink-soft">Problem {idx + 1} of {PROBLEMS.length}</span>
           </div>
 
           <p className="text-base leading-relaxed text-brand-950">{p.stem}</p>
@@ -163,9 +163,9 @@ export default function DosageCalcPage() {
               disabled={checked}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Enter number"
-              className="w-40 rounded-2xl border border-brand-200 bg-white px-4 py-2.5 text-base font-bold text-brand-950 focus:border-brand-500 focus:outline-none"
+              className="w-40 rounded-2xl border border-brand-200 bg-white px-4 py-2.5 text-base font-extrabold text-ink focus:border-brand-500 focus:outline-none"
             />
-            <span className="text-sm font-semibold text-[#7a5467]">{p.unit}</span>
+            <span className="text-sm font-semibold text-ink-soft">{p.unit}</span>
             {!checked ? (
               <button type="submit" disabled={!input.trim()} className="btn-pink ml-auto rounded-full px-6 py-2.5 text-sm font-bold disabled:opacity-40">
                 Check math
