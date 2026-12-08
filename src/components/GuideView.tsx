@@ -1,9 +1,10 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Lecture } from "@/lib/db";
-import { buildGuide } from "@/lib/client";
+import { buildGuide, isWritingFullGuide, writeFullGuide } from "@/lib/client";
 import { useStudentProfile } from "@/lib/plans";
-import { Cited } from "./Source";
+import { Cited, Md } from "./Source";
+import { EstimatedProgress } from "./Progress";
 import UpgradeModal from "./UpgradeModal";
 
 type Para = { id: string; heading?: string; text: string; node: React.ReactNode };
@@ -23,6 +24,102 @@ const SECTION_ICONS: Record<string, string> = {
 };
 
 export default function GuideView({ lecture }: { lecture: Lecture }) {
+  const [mode, setMode] = useState<"quick" | "full">("quick");
+  return (
+    <div className="space-y-5">
+      <div className="card-cute flex gap-1.5 rounded-full p-1.5" role="tablist" aria-label="Study guide length">
+        {(
+          [
+            ["quick", "⚡ Quick review", "high-yield cram sheet"],
+            ["full", "📚 Full guide", "every slide, explained"],
+          ] as const
+        ).map(([k, label, sub]) => (
+          <button
+            key={k}
+            role="tab"
+            aria-selected={mode === k}
+            onClick={() => setMode(k)}
+            className={`flex-1 rounded-full border-[2.5px] px-3 py-2 text-center transition ${
+              mode === k ? "border-ink bg-brand-300 shadow-[0_3px_0_0_var(--color-ink)]" : "border-transparent hover:bg-brand-50"
+            }`}
+          >
+            <span className="block font-display text-[15px] font-semibold text-ink">{label}</span>
+            <span className="block text-[11px] font-bold text-ink-soft">{sub}</span>
+          </button>
+        ))}
+      </div>
+      {mode === "quick" ? <QuickGuide lecture={lecture} /> : <FullGuide lecture={lecture} />}
+    </div>
+  );
+}
+
+/** The long-form guide: every slide explained, written on demand and streamed in. */
+function FullGuide({ lecture }: { lecture: Lecture }) {
+  const status = lecture.fullGuideStatus;
+  const text = lecture.fullGuide || "";
+  const writing = status === "writing";
+  // Resume if the page was refreshed mid-write (the job lives in this tab only).
+  useEffect(() => {
+    if (writing && !isWritingFullGuide(lecture.id)) void writeFullGuide(lecture.id);
+  }, [writing, lecture.id]);
+
+  if (!text && !writing) {
+    return (
+      <div className="card-cute pastel-lav rounded-[1.75rem] p-6 text-center sm:p-8">
+        <div className="text-4xl">📚</div>
+        <h2 className="mt-2 text-2xl text-ink">Your full study guide</h2>
+        <p className="mx-auto mt-2 max-w-md text-sm text-ink-soft">
+          Every slide in order, explained in plain language, with nursing focus, exam tips, tables and a self-check at the end. Takes about 2–3 minutes; it writes
+          itself on screen as you watch.
+        </p>
+        {status === "error" && <p className="mx-auto mt-3 max-w-md rounded-2xl bg-peach px-4 py-2 text-sm text-ink">{lecture.fullGuideError}</p>}
+        <button onClick={() => void writeFullGuide(lecture.id)} className="btn-pink mt-5 rounded-full px-6 py-3 text-sm">
+          {status === "error" ? "Try again" : "Write my full study guide ✨"}
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      {writing && (
+        <div className="card-cute pastel-butter rounded-[1.5rem] p-4 sm:p-5">
+          <EstimatedProgress
+            compact
+            startedAt={lecture.fullGuideStartedAt || Date.now()}
+            estimateMs={150000}
+            messages={["Writing your full study guide…", "Going slide by slide…", "Explaining each point…", "Adding nursing focus and exam tips…", "Building tables…"]}
+          />
+        </div>
+      )}
+      {status === "error" && (
+        <div className="card-cute pastel-peach flex flex-wrap items-center gap-3 rounded-[1.5rem] p-4 text-sm text-ink">
+          <span className="flex-1">The guide stopped partway: {lecture.fullGuideError}</span>
+          <button onClick={() => void writeFullGuide(lecture.id)} className="btn-pink rounded-full px-4 py-2 text-xs">
+            Try again
+          </button>
+        </div>
+      )}
+      <article className={`card-cute rounded-[1.75rem] p-5 sm:p-8 ${writing ? "writing-caret" : ""}`}>
+        <Md lectureId={lecture.id}>{text}</Md>
+      </article>
+      {status === "done" && (
+        <div className="text-center">
+          <button
+            onClick={() => {
+              if (confirm("Rewrite the full study guide from scratch?")) void writeFullGuide(lecture.id);
+            }}
+            className="text-xs font-bold text-ink-mute underline hover:text-ink"
+          >
+            Rewrite full guide
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function QuickGuide({ lecture }: { lecture: Lecture }) {
   const g = lecture.guide;
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -350,9 +447,15 @@ export default function GuideView({ lecture }: { lecture: Lecture }) {
     return (
       <div className="card-cute rounded-3xl p-6 text-center">
         <p className="text-ink-soft">No study guide yet.</p>
-        <button onClick={regen} disabled={busy} className="btn-pink mt-3 rounded-full px-5 py-2.5 text-sm font-extrabold disabled:opacity-50">
-          {busy ? "Writing…" : "Write nursing study guide ✨"}
-        </button>
+        {busy ? (
+          <div className="mx-auto mt-4 max-w-md">
+            <GuideProgress />
+          </div>
+        ) : (
+          <button onClick={regen} className="btn-pink mt-3 rounded-full px-5 py-2.5 text-sm font-extrabold">
+            Write nursing study guide ✨
+          </button>
+        )}
         {err && <p className="mt-2 text-sm text-rose-600">{err}</p>}
       </div>
     );
@@ -377,9 +480,15 @@ export default function GuideView({ lecture }: { lecture: Lecture }) {
         </section>
       ))}
       <div className="text-center">
-        <button onClick={regen} disabled={busy} className="text-xs font-bold text-ink-mute underline hover:text-ink disabled:opacity-50">
-          {busy ? "Rewriting the guide…" : "Rewrite study guide"}
-        </button>
+        {busy ? (
+          <div className="card-cute pastel-butter mx-auto max-w-md rounded-[1.5rem] p-4">
+            <GuideProgress />
+          </div>
+        ) : (
+          <button onClick={regen} className="text-xs font-bold text-ink-mute underline hover:text-ink">
+            Rewrite study guide
+          </button>
+        )}
         {err && <p className="mt-2 text-sm text-rose-600">{err}</p>}
       </div>
     </div>
@@ -388,6 +497,18 @@ export default function GuideView({ lecture }: { lecture: Lecture }) {
 
 // Colour-blocked section fields, cycling like the bands in the Nursely brief.
 const SECTION_FIELDS = ["bg-white", "pastel-lav", "pastel-peach", "pastel-mint", "pastel-rose", "pastel-sky"];
+
+function GuideProgress() {
+  const [startedAt] = useState(() => Date.now());
+  return (
+    <EstimatedProgress
+      compact
+      startedAt={startedAt}
+      estimateMs={70000}
+      messages={["Pulling out the high-yield facts…", "Building expected vs. red-flag findings…", "Writing memory hooks…", "Checking every point against your slides…"]}
+    />
+  );
+}
 
 function Src({ s, L }: { s: string; L: string }) {
   if (!s) return null;

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, uid, topicStats, type Lecture } from "@/lib/db";
+import { db, uid, topicStats, type Attempt, type Lecture } from "@/lib/db";
 import { addPhotos } from "@/lib/client";
 import { startQuiz, startMissed, weakTopics } from "@/lib/study";
 import { buildPreviewTutorReply } from "@/lib/demo";
@@ -24,6 +24,10 @@ export function QuizSetup({ lecture }: { lecture: Lecture }) {
   const [upgradeFeature, setUpgradeFeature] = useState<GateFeature | null>(null);
   const attempts = useLiveQuery(
     async () => (await db.attempts.where("lectureIds").equals(lecture.id).toArray()).filter((a) => a.finishedAt).sort((a, b) => b.startedAt - a.startedAt),
+    [lecture.id],
+  );
+  const inProgress = useLiveQuery(
+    async () => (await db.attempts.where("lectureIds").equals(lecture.id).toArray()).filter((a) => !a.finishedAt).sort((a, b) => b.startedAt - a.startedAt),
     [lecture.id],
   );
   const qTotal = useLiveQuery(() => db.questions.where({ lectureId: lecture.id }).count(), [lecture.id]) ?? 0;
@@ -48,6 +52,8 @@ export function QuizSetup({ lecture }: { lecture: Lecture }) {
   };
 
   return (
+    <div className="space-y-4">
+      {!!inProgress?.length && <InProgressQuizzes attempts={inProgress} />}
     <div className="grid gap-4 md:grid-cols-[1fr_18rem]">
       <div className="card-cute space-y-5 rounded-3xl p-5">
         <div className="flex items-center justify-between text-xs font-semibold text-ink-soft">
@@ -192,6 +198,57 @@ export function QuizSetup({ lecture }: { lecture: Lecture }) {
       </div>
 
       {upgradeFeature && <UpgradeModal feature={upgradeFeature} onClose={() => setUpgradeFeature(null)} />}
+    </div>
+    </div>
+  );
+}
+
+/** Unfinished quizzes (including ones still being written), so leaving a quiz never loses it. */
+export function InProgressQuizzes({ attempts }: { attempts: Attempt[] }) {
+  return (
+    <div className="card-cute pastel-butter rounded-3xl p-4 sm:p-5">
+      <div className="mb-3 flex items-center gap-2 font-display text-lg font-semibold text-ink">
+        <span className="icon-bubble text-sm">📝</span> In progress
+      </div>
+      <ul className="space-y-2">
+        {attempts.slice(0, 5).map((a) => {
+          const answered = Object.keys(a.answers).length;
+          const total = a.build ? a.build.count : a.questionIds.length;
+          const status = a.build ? (a.build.error ? "Couldn't finish building" : "Still writing questions…") : `${answered} of ${total} answered`;
+          return (
+            <li key={a.id} className="flex items-center gap-3 rounded-2xl border-[2.5px] border-ink bg-white px-3 py-2.5">
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-extrabold text-ink">{a.title}</div>
+                <div className="flex items-center gap-2 text-xs font-semibold text-ink-soft">
+                  {a.build && !a.build.error && <span className="bounce-dot inline-block text-brand-500">●</span>}
+                  {status} · {new Date(a.startedAt).toLocaleDateString()}
+                </div>
+                {!a.build && total > 0 && (
+                  <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-brand-50">
+                    <div className="h-full rounded-full bg-brand-300" style={{ width: `${(answered / total) * 100}%` }} />
+                  </div>
+                )}
+              </div>
+              <Link href={`/quiz/${a.id}`} className="btn-pink shrink-0 rounded-full px-4 py-1.5 text-xs">
+                {a.build ? "View" : "Continue"}
+              </Link>
+              <button
+                onClick={() => {
+                  if (!confirm(answered ? "End this quiz now? It moves to Past quizzes with the answers you checked." : "Discard this quiz?")) return;
+                  // Keep checked answers (they feed the topic map and missed-question review); drop empty quizzes.
+                  if (answered) void db.attempts.update(a.id, { finishedAt: Date.now(), questionIds: a.questionIds.filter((q) => q in a.answers) });
+                  else void db.attempts.delete(a.id);
+                }}
+                className="shrink-0 rounded-full px-2 py-1 text-xs font-bold text-ink-mute hover:bg-brand-50 hover:text-ink"
+                aria-label="Discard quiz"
+                title="Discard"
+              >
+                ✕
+              </button>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

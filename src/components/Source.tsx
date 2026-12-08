@@ -1,13 +1,30 @@
 "use client";
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { Children, createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { db, type Lecture, type StoredFile } from "@/lib/db";
 
-export function Md({ children }: { children: string }) {
+/** Markdown; pass lectureId to make "Slide 12" style citations clickable. */
+export function Md({ children, lectureId }: { children: string; lectureId?: string }) {
+  const cite = (kids: ReactNode) =>
+    lectureId ? Children.map(kids, (c) => (typeof c === "string" ? <Cited text={c} lectureId={lectureId} /> : c)) : kids;
   return (
     <div className="prose-n">
-      <ReactMarkdown remarkPlugins={[remarkGfm]}>{children}</ReactMarkdown>
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        components={
+          lectureId
+            ? {
+                p: ({ children }) => <p>{cite(children)}</p>,
+                li: ({ children }) => <li>{cite(children)}</li>,
+                td: ({ children }) => <td>{cite(children)}</td>,
+                strong: ({ children }) => <strong>{cite(children)}</strong>,
+              }
+            : undefined
+        }
+      >
+        {children}
+      </ReactMarkdown>
     </div>
   );
 }

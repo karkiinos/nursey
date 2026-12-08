@@ -108,6 +108,16 @@ export async function generateJSON<S extends z.ZodType>(
   return schema.parse(JSON.parse(textOf(msg)));
 }
 
+/** Streams long-form text written from the lecture (the full study guide). */
+export function streamFromLecture(notes: string, instructions: string, effort: Effort, maxTokens = 32000) {
+  return client.beta.messages.stream({
+    ...baseFor("smart"),
+    max_tokens: maxTokens,
+    output_config: { effort },
+    messages: [{ role: "user", content: [lectureBlock(notes), { type: "text", text: instructions }] }],
+  });
+}
+
 export function errorResponse(err: unknown) {
   console.error(err);
   let message = "Something went wrong. Please try again.";

@@ -3,13 +3,14 @@ import { use, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, uid, type Question } from "@/lib/db";
-import { isCorrect, startMissed } from "@/lib/study";
+import { db, uid, type Attempt, type Question } from "@/lib/db";
+import { buildQuiz, isBuildingQuiz, isCorrect, startMissed } from "@/lib/study";
 import { CJMM_LABEL } from "@/lib/schemas";
 import { recordStudyActivity, useStudentProfile } from "@/lib/plans";
 import { encodeSharedQuiz } from "@/lib/share";
 import { Cited, SourceProvider } from "@/components/Source";
 import UpgradeModal from "@/components/UpgradeModal";
+import { EstimatedProgress, QUIZ_MESSAGES } from "@/components/Progress";
 
 const LETTERS = "ABCDEFGH";
 
@@ -44,6 +45,7 @@ function Quiz({ id }: { id: string }) {
   }, [attempt?.id, questions?.length]);
 
   if (!attempt || !questions) return null;
+  if (attempt.build) return <BuildingQuiz attempt={attempt} />;
   const done = !!attempt.finishedAt;
   if (done || showReview) return <Results attemptId={id} questions={questions} onRetakeMissed={async () => router.push(`/quiz/${await startMissed(attempt.lectureIds, id)}`)} />;
 
@@ -168,6 +170,53 @@ function Quiz({ id }: { id: string }) {
             )}
           </div>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** Shown while the quiz's questions are being written. Leaving and coming back is fine. */
+function BuildingQuiz({ attempt }: { attempt: Attempt }) {
+  const build = attempt.build!;
+  const lectureId = attempt.lectureIds[0];
+  // If the build isn't running in this tab (e.g. the page was refreshed), pick it back up.
+  useEffect(() => {
+    if (!build.error && !isBuildingQuiz(attempt.id)) void buildQuiz(attempt.id);
+  }, [attempt.id, build.error]);
+
+  return (
+    <div className="mx-auto max-w-2xl">
+      <div className="mb-3 text-sm text-ink-soft">
+        <Link href={`/lecture/${lectureId}`} className="font-bold hover:text-ink">← {attempt.title}</Link>
+      </div>
+      <div className="card-cute rounded-[2rem] p-6 sm:p-9">
+        {build.error ? (
+          <div className="text-center">
+            <div className="text-4xl">😿</div>
+            <h1 className="mt-2 text-2xl text-ink">The quiz hit a snag</h1>
+            <p className="mt-2 rounded-2xl bg-peach px-4 py-3 text-sm text-ink">{build.error}</p>
+            <div className="mt-5 flex justify-center gap-3">
+              <button onClick={() => void buildQuiz(attempt.id)} className="btn-pink rounded-full px-5 py-2.5 text-sm">
+                Try again
+              </button>
+              <Link href={`/lecture/${lectureId}?tab=quiz`} className="btn-soft rounded-full px-5 py-2.5 text-sm">
+                Back to lecture
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="mb-6 text-center">
+              <div className="text-4xl">📝</div>
+              <h1 className="mt-2 text-2xl text-ink">Writing your {build.count}-question quiz</h1>
+              <p className="mt-1 text-sm text-ink-soft">
+                Every question comes from your slides. You can leave this page; it keeps building and your quiz will be waiting under{" "}
+                <b>Quiz → In progress</b>.
+              </p>
+            </div>
+            <EstimatedProgress startedAt={attempt.startedAt} estimateMs={build.count * 10000 + 10000} messages={QUIZ_MESSAGES} />
+          </>
+        )}
       </div>
     </div>
   );

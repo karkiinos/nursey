@@ -38,6 +38,10 @@ export default function TodayPage() {
   const exams = useLiveQuery(() => db.exams.orderBy("examDate").toArray(), []);
   const lectures = useLiveQuery(async () => (await db.lectures.orderBy("createdAt").reverse().toArray()).filter((l) => l.status === "ready"), []);
   const dueCards = useLiveQuery(() => db.cards.where("due").below(Date.now()).count(), []) ?? 0;
+  const openQuiz = useLiveQuery(
+    async () => (await db.attempts.toArray()).filter((a) => !a.finishedAt).sort((a, b) => b.startedAt - a.startedAt)[0] ?? null,
+    [],
+  );
 
   const [coachStep, setCoachStep] = useState<1 | 2 | 0>(1);
   const [showAddExam, setShowAddExam] = useState(false);
@@ -219,7 +223,13 @@ export default function TodayPage() {
                 Latest lecture: <strong className="text-brand-900">{lectures[0].title}</strong>
               </p>
               <div className="mt-4 flex flex-wrap gap-2">
-                <Link href={`/lecture/${lectures[0].id}`} className="btn-pink rounded-full px-5 py-2 text-xs font-bold">
+                {openQuiz && (
+                  <Link href={`/quiz/${openQuiz.id}`} className="btn-pink rounded-full px-5 py-2 text-xs font-bold">
+                    📝 Continue quiz
+                    {openQuiz.build ? " (writing…)" : ` (${Object.keys(openQuiz.answers).length}/${openQuiz.questionIds.length})`}
+                  </Link>
+                )}
+                <Link href={`/lecture/${lectures[0].id}`} className={`${openQuiz ? "btn-soft" : "btn-pink"} rounded-full px-5 py-2 text-xs font-bold`}>
                   Open study guide &amp; quiz
                 </Link>
                 <Link

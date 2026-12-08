@@ -39,11 +39,56 @@ async function makeAttempt(kind: Attempt["kind"], title: string, lectureIds: str
   return id;
 }
 
+/**
+ * Creates the quiz right away and writes its questions in the background, so
+ * she lands on the quiz screen (with a progress bar) instantly and can leave
+ * and come back while it builds. The build lives in this module, not in a
+ * component, so switching tabs or pages inside the app doesn't stop it.
+ */
 export async function startQuiz(lectureId: string, count: number, sataCount: number, opts: { focus?: string; topics?: string[] } = {}) {
   const lec = (await db.lectures.get(lectureId))!;
-  const qs = await pick(lectureId, count, sataCount, opts);
   const label = opts.focus ? `Focus: ${opts.focus}` : opts.topics?.length ? `Topics: ${opts.topics.join(", ")}` : lec.title;
-  return makeAttempt(opts.topics?.length ? "gaps" : "quiz", label, [lectureId], qs);
+  const id = uid();
+  await db.attempts.add({
+    id,
+    kind: opts.topics?.length ? "gaps" : "quiz",
+    title: label,
+    lectureIds: [lectureId],
+    questionIds: [],
+    answers: {},
+    correct: {},
+    startedAt: Date.now(),
+    build: { lectureId, count, sataCount, focus: opts.focus, topics: opts.topics },
+  });
+  void buildQuiz(id);
+  return id;
+}
+
+const buildJobs = new Set<string>();
+
+/** True while this browser tab is writing questions for the quiz. */
+export function isBuildingQuiz(id: string) {
+  return buildJobs.has(id);
+}
+
+/** Writes (or resumes writing) a quiz's questions. Safe to call twice. */
+export async function buildQuiz(id: string) {
+  if (buildJobs.has(id)) return;
+  const a = await db.attempts.get(id);
+  if (!a?.build) return;
+  buildJobs.add(id);
+  const { error: _old, ...build } = a.build;
+  void _old;
+  await db.attempts.update(id, { build, startedAt: Date.now() });
+  try {
+    const qs = await pick(build.lectureId, build.count, build.sataCount, { focus: build.focus, topics: build.topics });
+    if (!qs.length) throw new Error("No questions available yet.");
+    await db.attempts.update(id, { questionIds: qs.map((q) => q.id), build: undefined, startedAt: Date.now() });
+  } catch (e) {
+    await db.attempts.update(id, { build: { ...build, error: (e as Error).message } });
+  } finally {
+    buildJobs.delete(id);
+  }
 }
 
 /** Replay only the questions she missed (latest answer wrong). */

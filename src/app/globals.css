@@ -367,3 +367,41 @@ textarea:focus {
 .prose-n strong { font-weight: 800; color: var(--color-ink); }
 
 .speaking { background: var(--color-butter); border-radius: 10px; transition: background 0.2s; }
+
+/* Loading animations: striped progress fill, bouncing dot, soft fade for status lines */
+.progress-fill {
+  background-color: var(--color-brand-300);
+  background-image: repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.55) 0 10px, transparent 10px 20px);
+  background-size: 28px 28px;
+  animation: progress-stripes 0.9s linear infinite;
+}
+@keyframes progress-stripes {
+  to { background-position: 28px 0; }
+}
+.bounce-dot { animation: bounce-dot 0.9s ease-in-out infinite; }
+@keyframes bounce-dot {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+.fade-in { animation: fade-in 0.4s ease-out; }
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: none; }
+}
+.writing-caret::after {
+  content: "";
+  display: inline-block;
+  width: 0.55em;
+  height: 1.05em;
+  margin-left: 2px;
+  vertical-align: -0.15em;
+  border-radius: 3px;
+  background: var(--color-brand-400);
+  animation: caret-blink 0.9s steps(1) infinite;
+}
+@keyframes caret-blink {
+  50% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .progress-fill, .bounce-dot, .fade-in, .writing-caret::after { animation: none; }
+}

@@ -18,6 +18,11 @@ export interface Lecture {
   myNotes?: string; // her own notes
   photoCount: number;
   previewMode?: boolean;
+  /** Long-form study guide (Markdown) covering every slide; written on demand. */
+  fullGuide?: string;
+  fullGuideStatus?: "writing" | "done" | "error";
+  fullGuideStartedAt?: number;
+  fullGuideError?: string;
 }
 
 export interface StoredFile {
@@ -47,6 +52,8 @@ export interface Attempt {
   correct: Record<string, boolean>;
   startedAt: number;
   finishedAt?: number;
+  /** Present while the quiz's questions are still being written (in the background). */
+  build?: { lectureId: string; count: number; sataCount: number; focus?: string; topics?: string[]; error?: string };
 }
 
 export interface Card extends GenCard {

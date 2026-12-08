@@ -1,11 +1,12 @@
 "use client";
-import { Component, Suspense, use, useState, type ReactNode } from "react";
+import { Component, Suspense, use, useEffect, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, deleteLecture } from "@/lib/db";
 import { retryLecture } from "@/lib/client";
 import { courseBadgeClass } from "@/lib/plans";
 import { SourceProvider } from "@/components/Source";
+import { StepProgress } from "@/components/Progress";
 import GuideView from "@/components/GuideView";
 import Flashcards from "@/components/Flashcards";
 import LearnMode from "@/components/LearnMode";
@@ -51,6 +52,21 @@ class TabBoundary extends Component<{ children: ReactNode; resetKey: string }, {
   }
 }
 
+/** Which pipeline step the status text describes, and how long that step has been running. */
+function ProcessingProgress({ statusText }: { statusText: string }) {
+  const step = /quiz|flashcard/i.test(statusText) ? 2 : /guide/i.test(statusText) ? 1 : 0;
+  const [stepStartedAt, setStepStartedAt] = useState(() => Date.now());
+  useEffect(() => setStepStartedAt(Date.now()), [step]);
+  return (
+    <StepProgress
+      steps={["Reading slides", "Study guide", "Quiz & flashcards"]}
+      current={step}
+      stepStartedAt={stepStartedAt}
+      estimatesMs={[30000, 70000, 110000]}
+    />
+  );
+}
+
 export default function LecturePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   return (
@@ -72,13 +88,14 @@ function Lecture({ id }: { id: string }) {
 
   if (lecture.status !== "ready") {
     return (
-      <div className="card-cute mx-auto max-w-lg rounded-3xl p-8 text-center">
-        <h1 className="text-xl font-extrabold text-brand-900">{lecture.title}</h1>
+      <div className="card-cute mx-auto max-w-xl rounded-[2rem] p-6 text-center sm:p-9">
+        <h1 className="text-2xl text-ink">{lecture.title}</h1>
         {lecture.status === "processing" ? (
           <>
-            <div className="mx-auto mt-6 h-10 w-10 animate-spin rounded-full border-4 border-brand-100 border-t-brand-600" />
-            <p className="mt-4 font-medium text-brand-900">{lecture.statusText}</p>
-            <p className="mt-1 text-sm text-ink-soft">Keep this tab open while Nursey preps your study guide &amp; NCLEX questions.</p>
+            <div className="mt-6">
+              <ProcessingProgress statusText={lecture.statusText || ""} />
+            </div>
+            <p className="mt-5 text-sm text-ink-soft">Keep Nursey open while it preps your study guide &amp; NCLEX questions. You can look at other pages in the app meanwhile.</p>
             <button onClick={() => retryLecture(id)} className="mt-6 text-xs text-ink-mute underline hover:text-brand-700">
               Stuck? Restart processing
             </button>

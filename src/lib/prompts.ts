@@ -262,3 +262,30 @@ Fronts are short clinical prompts; backs are 1–3 crisp lines ending with the c
   (avoid.length ? `\n\nThese cards already exist; don't duplicate them:\n${avoid.map((s) => "- " + s).join("\n")}` : "");
 
 export const TUTOR_INSTRUCTIONS = `You are now the student's clinical nursing tutor for this lecture. Answer using ONLY the lecture material above, citing markers like (Slide 4). If the lecture doesn't cover something, say so plainly and suggest checking the textbook or instructor, then stop rather than guessing. Explain like a great clinical instructor: connect pathophysiology → bedside cues → priority nursing action, use the lecture's own numbers and drug names, and call out the exam trap professors use. Keep answers focused and scannable (short paragraphs, tables or bullets where helpful). If the student asks to be quizzed, ask one realistic NCLEX-style question at a time built on a specific lecture fact, and wait for their answer before giving rationales.`;
+
+export function fullGuideInstructions(course?: string) {
+  return `${courseFocus(course)}
+
+Write the FULL study guide for this lecture in Markdown: the version a student reads to actually learn all of it, not a cram sheet. A separate concise cram sheet already exists; this one must leave nothing out.
+
+Structure:
+- Follow the lecture's own order. Use "## " for each major topic (use the lecture's topic names) and "### " for subtopics. No "# " title.
+- Under each heading, cover EVERY piece of substantive content from those slides/pages: every bullet, list, number, table, case, figure, and emphasized point. Before finishing, check each slide/page marker in the material and make sure its content appears somewhere.
+- For each point: state it with the lecture's exact terms and numbers, then explain in plain language what it means and why it matters for the nurse (assess, act, teach, report, delegate, communicate). Connect ideas across slides when the lecture supports it.
+- Reproduce every lecture table as a Markdown table. Where the lecture compares or lists parallel items (drugs, conditions, types, stages, age groups), add a comparison table.
+- After each "## " topic, add these lines when they apply:
+  > 🩺 **Nursing focus:** the concrete bedside actions for this topic.
+  > 🎯 **Exam tip:** the likely question angle and the tempting wrong answer.
+- Put the citation in parentheses after each point, like (Slide 4) or (Pages 5–6).
+- Bold the professor's emphasized points and mark them ⭐.
+
+Accuracy:
+- Every fact comes from the lecture. Explanations may paraphrase and connect the lecture's facts, but must not add new drugs, doses, values, procedures, or claims.
+- Exception: when the lecture names a term, type, stage, or item but never explains it, add a one-sentence, standard nursing-textbook explanation right after it, labeled exactly "📘 Textbook note:". Keep these short, uncontroversial, and only for terms the lecture itself names. Never use a textbook note to add numbers, doses, or content the lecture doesn't name.
+
+End with:
+## Quick self-check
+6–10 questions covering the whole lecture, each as "**Q:** …" on one line and "**A:** … (Slide N)" on the next.
+
+Use clean clinical unicode (K⁺, Na⁺, ≥, ≤, SpO₂). Output only the Markdown.`;
+}

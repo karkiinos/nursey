@@ -307,3 +307,56 @@ export function shuffle<T>(a: T[]): T[] {
 }
 
 export const lectureLabel = (l: Lecture) => l.title;
+
+const fullGuideJobs = new Set<string>();
+
+/** True while this browser tab is writing the full study guide for the lecture. */
+export function isWritingFullGuide(id: string) {
+  return fullGuideJobs.has(id);
+}
+
+/**
+ * Writes the full (long-form) study guide. It streams in and is saved every
+ * moment, so she can watch it appear, switch tabs, and come back.
+ */
+export async function writeFullGuide(id: string) {
+  if (fullGuideJobs.has(id)) return;
+  fullGuideJobs.add(id);
+  const lec = (await db.lectures.get(id))!;
+  await db.lectures.update(id, { fullGuide: "", fullGuideStatus: "writing", fullGuideError: undefined, fullGuideStartedAt: Date.now() });
+  try {
+    const res = await fetch("/api/fullguide", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ notes: lec.notes, course: lec.course }),
+    });
+    if (!res.ok || !res.body) {
+      const data = await res.json().catch(() => ({ error: `Server error (${res.status})` }));
+      throw new Error(data.error || `Server error (${res.status})`);
+    }
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let text = "";
+    let lastSave = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      text += decoder.decode(value, { stream: true });
+      if (Date.now() - lastSave > 700) {
+        lastSave = Date.now();
+        await db.lectures.update(id, { fullGuide: text });
+      }
+    }
+    const err = text.match(/\[\[ERROR: ([\s\S]*?)\]\]\s*$/);
+    if (err) throw new Error(err[1] || "The guide stopped partway. Try again.");
+    text = text.replace(
+      /\n*\[\[TRUNCATED\]\]\s*$/,
+      "\n\n> ⚠️ This lecture is very long, so the full guide stopped here. Use the quick review and quizzes for the rest.",
+    );
+    await db.lectures.update(id, { fullGuide: text, fullGuideStatus: "done" });
+  } catch (e) {
+    await db.lectures.update(id, { fullGuideStatus: "error", fullGuideError: (e as Error).message });
+  } finally {
+    fullGuideJobs.delete(id);
+  }
+}
