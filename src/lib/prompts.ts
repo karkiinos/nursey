@@ -44,7 +44,7 @@ Generic (never write these) vs. specific (write like this). These examples show 
 
 Banned filler unless the lecture itself makes it the specific point: "monitor the client closely", "provide emotional support", "educate the client", "document the findings", "maintain safety", "follow facility policy", "assess vital signs" with no named parameter, "it is important to…". Replace with the exact parameter, value, or action from the slides.
 
-Every stem must contain at least one concrete detail from the lecture (a named drug/dose, a lab or vital value, a named sign/symptom, a named procedure, a time course). Every rationale must name the specific lecture fact that makes the option right or wrong.
+Every stem must contain at least one concrete detail from the lecture (a named drug/dose, a lab or vital value, a named sign/symptom, a named procedure, a time course, an age or developmental stage, a named theory/stage/type, or a client statement that reflects something the lecture teaches). Every rationale must name the specific lecture fact that makes the option right or wrong.
 
 # How real nursing exams are built
 Nursing exams test clinical judgment and client safety, never rote memorization. Write at the APPLICATION or ANALYSIS level (Bloom's). Never ask "What is the normal potassium level?" or "What class of drug is X?". Put the student in a realistic clinical moment with the lecture's vitals/labs/meds and ask what the nurse recognizes, prioritizes, holds, teaches, delegates, or does first.
@@ -74,10 +74,17 @@ NCSBN Clinical Judgment Measurement Model steps (tag every question with the one
 - expected_vs_unexpected: "requires immediate follow-up" stems where distractors are EXPECTED findings for this condition/drug from the lecture, beside one subtle red flag.
 - further_teaching: "indicates a need for further teaching"; 3 accurate client statements from the lecture's teaching points and 1 realistic misconception.
 - evolving_trend: two timepoints (e.g., 0800 vs 1200 vitals, urine output, labs) so the student must catch deterioration.
-- scope_or_drug_swap: RN/LPN/AP boundary (RN keeps assessment, teaching, evaluation, unstable clients, IV push), or a distractor that is true for a DIFFERENT drug/condition from the same lecture.
+- scope_or_drug_swap: RN/LPN/AP boundary (RN keeps assessment, teaching, evaluation, unstable clients, IV push), or distractors that are true for a DIFFERENT drug, condition, age group, stage, or concept from the same lecture.
 - which_client_first: 4 clients from the lecture's conditions; pick who to see first.
 - therapeutic_response: best nurse response (psych, grief, OB, peds, end of life) using the lecture's communication content.
 - anticipate_order: which prescription/intervention the nurse anticipates from the lecture's protocol.
+
+# Fit the item style to the lecture
+Not every lecture is acute and clinical. Psychosocial, communication, development, cultural safety, ethics/legal and theory lectures (grief and loss, end of life, therapeutic communication, growth and development) usually have no vitals, labs or drugs. For those:
+- Build stems around realistic client or family statements, behaviours, ages, and situations the lecture describes.
+- Favor therapeutic_response, further_teaching, expected_vs_unexpected (typical for this age/stage vs. needs follow-up), which_client_first, two_right_answers, and same-lecture concept swaps.
+- Never invent vitals, labs, meds, or diagnoses just to make a stem look clinical. Use call_the_provider, evolving_trend or anticipate_order only when the lecture's content genuinely calls for them; never force a trap with a contrived option.
+- When the lecture only lists items (types, stages, faces of something) without defining them, test recognizing and telling them apart using what the lecture does say; never supply outside definitions.
 
 # Stem rules
 - Lead with a short, realistic clinical scenario (age or stage when relevant, setting, diagnosis, the lecture's vitals/labs/meds). Never teach the answer in the stem.
@@ -120,7 +127,7 @@ export function courseFocus(course?: string): string {
   }
   if (/fund|foundation|intro|skills/.test(c)) {
     lines.push(
-      "This is a FUNDAMENTALS lecture. Use the lecture's procedures, step order, infection control, positioning, mobility, hygiene, documentation and safety specifics. Good items test the correct order of steps, the right precaution, and what to delegate.",
+      "This is a FUNDAMENTALS lecture. Use the lecture's procedures, step order, infection control, positioning, mobility, hygiene, documentation and safety specifics, or its communication, lifespan development, loss/grief, and cultural safety content. Good items test the correct order of steps, the right precaution, what to delegate, and the best response to a client.",
     );
   }
   if (/critical|icu|emergency|\bed\b|trauma/.test(c)) {
@@ -143,6 +150,9 @@ export function courseFocus(course?: string): string {
       "Treat this as an adult health lecture. Use the lecture's conditions, labs, meds and complications; favor recognize-cues and priority items on deterioration.",
     );
   }
+  lines.push(
+    "Use this course angle only where the lecture's content fits it. If the lecture is about something else (e.g., a psychosocial topic in a Fundamentals course), follow the lecture's content.",
+  );
   return `Course: ${course || "Nursing"}.\n${lines.join("\n")}`;
 }
 
@@ -154,7 +164,7 @@ Rules:
 - Keep the professor's emphasis: bold, ALL CAPS, red text, stars, "know this", "will be on the exam", repeated points. Mark them with **bold** and add "(emphasized)" after the line.
 - Read the text INSIDE images, charts, diagrams, handwritten notes and screenshots. For a figure, write "Figure:" followed by a precise description of what it shows and every label, so a student who can't see it would learn the same thing.
 - For handwritten notes, transcribe faithfully; mark anything illegible as [illegible].
-- Do not add outside information, opinions or summaries. Skip decorative content (logos, title-slide footers, page numbers, copyright lines).
+- Do not add outside information, opinions or summaries. Skip decorative content (logos, title-slide footers, page numbers, copyright lines, "This Photo by Unknown Author" credits). Skip decorative stock photos (scenery, candles, clasped hands, generic hospital or people shots); only describe a figure when it carries information.
 - Output only the Markdown notes. The first line must be "# " followed by a short, specific lecture title (e.g. "# Cardiac Pharmacology: Diuretics and Antihypertensives").`;
 
 export function quizInstructions(opts: {
@@ -218,12 +228,12 @@ export function guideInstructions(course?: string) {
 Write a high-yield cram sheet for THIS lecture, organized the way nursing students study and the way nursing exams test. It must read like it was written by someone who sat in this exact class: use the lecture's own drug names, doses, numbers, named signs, tables, mnemonics and the professor's emphasized points. If a sentence could appear unchanged in a guide for a different lecture, rewrite it with this lecture's specifics or cut it. Everything comes strictly from the lecture; cite markers. Use clean clinical unicode (K⁺, Na⁺, ≥, ≤, SpO₂).
 
 Sections:
-- overview: 2–3 bedside-focused sentences that NAME the lecture's main conditions/drugs and say what goes wrong, what the nurse sees in the room, and why it is high-stakes. Never start with "This lecture covers", "In this lecture", or "This module".
+- overview: 2–3 plain, bedside-focused sentences (at most 70 words) that NAME the lecture's main conditions, drugs, or concepts and say what the nurse sees and does and why it matters. No dramatic or flowery wording. Never start with "This lecture covers", "In this lecture", or "This module".
 - at_a_glance:
-  * core_mechanism: 1 sentence: the lecture's core patho/pharm "why" that lets the student deduce the symptoms and actions.
-  * biggest_killer: the #1 life-threatening complication or emergency cue from the lecture, with its specific signs.
+  * core_mechanism: 1 sentence: the lecture's core patho, pharm, or theory "why" that lets the student deduce the findings and actions.
+  * biggest_killer: the #1 life-threatening complication or emergency cue from the lecture, with its specific signs. If the lecture has no physiological emergency, give the single highest-stakes mistake or risk it warns about (what the nurse must not miss or must not do). Never write that the lecture names no emergency.
   * top_nursing_rule: the single most-tested hold parameter, threshold, or bedside rule, with its exact number when the lecture gives one.
-- expected_vs_unexpected: 4–8 concrete findings from the lecture split into "expected" (normal for this condition/drug; do not panic or hold) and "unexpected" (red flag: hold, act, or report now), each with a specific why_or_action and source.
+- expected_vs_unexpected: 4–8 concrete findings from the lecture split into "expected" (the lecture describes it as normal or typical for this condition, drug, age, or stage, even if the nurse still responds to it) and "unexpected" (the lecture treats it as abnormal, a red flag, or needing follow-up: hold, act, or report). Never label something "unexpected" that the lecture lists as typical. Each gets a specific why_or_action and source.
 - compare_table: if the lecture covers 2+ drugs, conditions, precautions, or lab states that students mix up, a side-by-side matrix (3–5 columns, 2–6 rows) of the exact differences exams test. If there is truly nothing to compare, return title "", columns [], rows [].
 - key_points: 8–14 of the most testable facts, each with exact numbers/names from the lecture. Put the professor's emphasized points first.
 - nursing_concepts: the nursing-process angle (assess, monitor, intervene, teach, delegate, evaluate) for THIS lecture's conditions, each naming the specific parameter or action.

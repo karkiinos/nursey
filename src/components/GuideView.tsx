@@ -53,7 +53,7 @@ export default function GuideView({ lecture }: { lecture: Lecture }) {
       overviewParas.push(
         p(
           "aag",
-          `The why: ${g.at_a_glance.core_mechanism}. What kills first: ${g.at_a_glance.biggest_killer}. Number one bedside rule: ${g.at_a_glance.top_nursing_rule}.`,
+          `The why: ${g.at_a_glance.core_mechanism}. Do not miss this: ${g.at_a_glance.biggest_killer}. Number one bedside rule: ${g.at_a_glance.top_nursing_rule}.`,
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
             <div className="tile tile-lilac border-2 border-ink/15">
               <div className="text-[11px] font-black uppercase tracking-[0.12em] text-ink-soft">🧠 The “Why”</div>
@@ -62,7 +62,7 @@ export default function GuideView({ lecture }: { lecture: Lecture }) {
               </p>
             </div>
             <div className="tile tile-peach border-2 border-ink/15">
-              <div className="text-[11px] font-black uppercase tracking-[0.12em] text-brand-700">🚨 What kills first</div>
+              <div className="text-[11px] font-black uppercase tracking-[0.12em] text-brand-700">🚨 Don&apos;t miss this</div>
               <p className="mt-1.5 text-sm leading-snug font-semibold text-ink">
                 <Cited text={g.at_a_glance.biggest_killer} lectureId={L} />
               </p>
