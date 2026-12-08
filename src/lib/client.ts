@@ -1,6 +1,6 @@
 "use client";
 import { db, uid, type Lecture, type Question, type Card } from "./db";
-import type { Guide, GenQuestion, GenCard } from "./schemas";
+import type { Guide, GenQuestion, GenCard, Coverage } from "./schemas";
 import { buildPreviewPack, SAMPLE_CARDS, SAMPLE_QUESTIONS } from "./demo";
 
 export async function api<T>(path: string, body: unknown): Promise<T> {
@@ -14,17 +14,14 @@ export async function api<T>(path: string, body: unknown): Promise<T> {
   return data as T;
 }
 
+// Only a missing/invalid API key means "AI not connected". Every other failure
+// (timeouts, 500s, out of credit) must surface as an error with a retry button.
+// Previously any "500" or "credit" error silently loaded the canned cardiac
+// pharm demo pack, so students got the same generic furosemide questions no
+// matter what they uploaded.
 function isUnpluggedAIError(e: unknown) {
   const msg = (e instanceof Error ? e.message : String(e)).toLowerCase();
-  return (
-    msg.includes("api_key") ||
-    msg.includes("api key") ||
-    msg.includes("missing anthropic") ||
-    msg.includes("authentication") ||
-    msg.includes("credit") ||
-    msg.includes("not set") ||
-    msg.includes("500")
-  );
+  return msg.includes("api key is missing") || msg.includes("no anthropic api key") || msg.includes("api_key");
 }
 
 const IMG_MAX = 1600;
@@ -158,7 +155,7 @@ export async function retryLecture(id: string) {
 export async function buildGuide(id: string) {
   const lec = (await db.lectures.get(id))!;
   try {
-    const { guide } = await api<{ guide: Guide }>("/api/guide", { notes: lec.notes });
+    const { guide } = await api<{ guide: Guide }>("/api/guide", { notes: lec.notes, course: lec.course });
     await db.lectures.update(id, { guide, previewMode: false });
   } catch (e) {
     if (!isUnpluggedAIError(e)) throw e;
@@ -216,6 +213,8 @@ async function generateBatch(lectureId: string, count: number, sataCount: number
       focus: opts.focus,
       topics: opts.topics,
       avoidStems: existing.slice(-120).map((q) => q.stem.slice(0, 220)),
+      course: lec.course,
+      coverage: buildCoverage(lec, existing),
     });
     const now = Date.now();
     const rows: Question[] = questions.map((q, i) => ({ ...q, options: shuffle(q.options), id: uid(), lectureId, createdAt: now + i }));
@@ -239,6 +238,39 @@ async function generateBatch(lectureId: string, count: number, sataCount: number
   }
 }
 
+/** Tells the quiz writer which topics/slides are under-tested and which facts are used up. */
+function buildCoverage(lec: Lecture, existing: Question[]): Coverage {
+  const counts = new Map<string, number>();
+  for (const t of lec.guide?.topics ?? []) counts.set(t.name, 0);
+  const live = existing.filter((q) => !q.flagged);
+  for (const q of live) if (counts.has(q.topic)) counts.set(q.topic, (counts.get(q.topic) ?? 0) + 1);
+  const topics = [...counts.entries()]
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => a.count - b.count)
+    .slice(0, 15);
+
+  const cited = new Set<string>();
+  for (const q of live) {
+    const text = `${q.source} ${q.options.map((o) => o.rationale).join(" ")}`;
+    for (const m of text.matchAll(/\b(Slide|Page|Photo)s?\s+(\d+)/gi)) {
+      cited.add(`${m[1][0].toUpperCase()}${m[1].slice(1).toLowerCase()} ${m[2]}`);
+    }
+  }
+  const untouchedSources: string[] = [];
+  for (const m of lec.notes.matchAll(/^##\s*\[(Slide|Page|Photo)\s+(\d+)\]/gim)) {
+    const ref = `${m[1]} ${m[2]}`;
+    if (!cited.has(ref) && !untouchedSources.includes(ref)) untouchedSources.push(ref);
+  }
+
+  const testedFacts = live
+    .map((q) => q.lecture_fact)
+    .filter((f): f is string => !!f)
+    .slice(-80)
+    .map((f) => f.slice(0, 200));
+
+  return { topics, untouchedSources: untouchedSources.slice(0, 40), testedFacts };
+}
+
 export async function generateCards(lectureId: string, count: number) {
   const lec = (await db.lectures.get(lectureId))!;
   const existing = await db.cards.where({ lectureId }).toArray();
@@ -247,6 +279,7 @@ export async function generateCards(lectureId: string, count: number) {
       notes: lec.notes,
       count,
       avoid: existing.map((c) => c.front.slice(0, 120)),
+      course: lec.course,
     });
     const now = Date.now();
     const rows: Card[] = cards.map((c, i) => ({ ...c, id: uid(), lectureId, createdAt: now + i, due: now, interval: 0, ease: 2.5, reps: 0, lapses: 0 }));

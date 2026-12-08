@@ -9,17 +9,27 @@ export async function POST(req: Request) {
   const limited = checkRateLimit(req);
   if (limited) return limited;
   try {
-    const { notes, count, avoid } = (await req.json()) as { notes: string; count?: number; avoid?: string[] };
+    const { notes, count, avoid, course } = (await req.json()) as {
+      notes: string;
+      count?: number;
+      avoid?: string[];
+      course?: string;
+    };
     if (typeof notes !== "string" || !notes.trim() || notes.length > MAX_NOTES_CHARS) {
       return Response.json({ error: "Invalid lecture notes payload." }, { status: 400 });
     }
     const { cards } = await generateJSON(
       FlashcardsSchema,
       notes,
-      FLASHCARD_INSTRUCTIONS(Math.min(Math.max(count || 25, 1), 60), Array.isArray(avoid) ? avoid.slice(0, 200) : []),
+      FLASHCARD_INSTRUCTIONS(
+        Math.min(Math.max(count || 25, 1), 60),
+        Array.isArray(avoid) ? avoid.slice(0, 200) : [],
+        typeof course === "string" ? course.slice(0, 60) : undefined,
+      ),
+      // Smart tier: the fast model wrote the "What is X? / Low X" cards students called generic.
       "low",
-      16000,
-      "fast",
+      24000,
+      "smart",
     );
     return Response.json({ cards });
   } catch (err) {

@@ -121,6 +121,9 @@ export function errorResponse(err: unknown) {
   } else if (err instanceof Anthropic.RateLimitError) {
     message = "Too many requests right now. Wait a minute and try again.";
     status = 429;
+  } else if (err instanceof Anthropic.APIError && /credit balance/i.test(err.message)) {
+    message = "The AI account is out of credit. Add credit at console.anthropic.com, then tap Retry.";
+    status = 402;
   } else if (err instanceof Anthropic.BadRequestError) {
     message = `The AI couldn't process this: ${err.message}`;
     status = 400;

@@ -1,18 +1,37 @@
-import type { GenQuestion } from "./schemas";
+import type { GenQuestion, QuestionDraft } from "./schemas";
 
 const BANNED_OPTION_RE = /\b(all of the above|none of the above|both [a-d] and [a-d])\b/i;
 const ABSOLUTE_RE = /\b(always|never|only|all|none|every|completely)\b/i;
 const PURE_RECALL_RE = /^(what is|define|list the|which of the following is the definition|what class of drug is)\b/i;
 const CITATION_RE = /\b(Slide|Page|Photo)s?\s+\d+/i;
 
+// Boilerplate answer choices that make a quiz feel generic. Fine once in a
+// while as a distractor, but a question full of them isn't testing the lecture.
+const FILLER_OPTION_RE =
+  /^(monitor the client( closely)?|provide emotional support|educate the client|document the (finding|findings|assessment)|maintain (client )?safety|follow (facility|agency) policy|reassure the client|continue to monitor|assess (the client'?s )?vital signs)\.?$/i;
+
+// Words every nursing question uses; they say nothing about whether the stem
+// is tied to THIS lecture.
+const GENERIC_WORDS = new Set(
+  (
+    "client clients nurse nurses which following should first priority action actions best most likely indicates " +
+    "requires immediate follow understanding further teaching statement statements finding findings assessment " +
+    "assesses assessing admitted admission caring provider health care prescribed receiving reports report " +
+    "notes noted taking hospital unit morning evening during after before about there their would could being " +
+    "patient patients intervention interventions expected select apply response nursing appropriate"
+  ).split(" "),
+);
+
+function words(s: string, min = 4): string[] {
+  return s
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length >= min);
+}
+
 function stemWords(s: string): Set<string> {
-  return new Set(
-    s
-      .toLowerCase()
-      .replace(/[^a-z0-9\s]/g, " ")
-      .split(/\s+/)
-      .filter((w) => w.length > 3),
-  );
+  return new Set(words(s));
 }
 
 function jaccard(a: Set<string>, b: Set<string>): number {
@@ -20,6 +39,10 @@ function jaccard(a: Set<string>, b: Set<string>): number {
   let inter = 0;
   for (const w of a) if (b.has(w)) inter++;
   return inter / (a.size + b.size - inter);
+}
+
+function numbers(s: string): string[] {
+  return (s.match(/\d+(?:\.\d+)?/g) || []).filter((n) => !/^(19|20)\d\d$/.test(n));
 }
 
 function shuffleOptions<T>(arr: T[]): T[] {
@@ -31,19 +54,26 @@ function shuffleOptions<T>(arr: T[]): T[] {
   return copy;
 }
 
+type Draft = GenQuestion & Partial<Pick<QuestionDraft, "lecture_fact" | "trap">>;
+
 /**
- * Zero-cost psychometric filter based on NCSBN / nursing-faculty item-writing rules:
+ * Zero-cost psychometric + grounding filter, based on NCSBN / nursing-faculty
+ * item-writing rules and on what students flagged as "generic":
  * - Enforces exact MC (4 options, 1 correct) & SATA (5-6 options, 2+ correct, never all)
  * - Drops "all of the above", stub rationales, and near-duplicate stems in the same batch
- * - Penalizes length-giveaway bias, distractor-only absolute words, and pure recall stems
- * - Rewards verified slide/page/photo citations in both source and rationales
- * - Shuffles option order to eliminate LLM answer-position bias (e.g. clustering on B/C)
+ * - Drops items whose lecture_fact isn't actually in the lecture (made-up content)
+ * - Penalizes stems with no lecture-specific detail, boilerplate options,
+ *   length-giveaway bias, distractor-only absolute words, and pure recall stems
+ * - Rewards verified slide/page/photo citations
+ * - Shuffles option order to eliminate LLM answer-position bias
  */
-export function validateQuizBatch(questions: GenQuestion[], notes: string): GenQuestion[] {
+export function validateQuizBatch(questions: Draft[], notes: string): GenQuestion[] {
   const validRefs = new Set<string>();
   for (const m of notes.matchAll(/^##\s*\[(Slide|Page|Photo)\s+(\d+)\]/gim)) {
     validRefs.add(`${m[1].toLowerCase()} ${m[2]}`);
   }
+  const noteWords = new Set(words(notes, 5));
+  const noteNumbers = new Set(numbers(notes));
 
   const keptStems: Set<string>[] = [];
 
@@ -57,61 +87,86 @@ export function validateQuizBatch(questions: GenQuestion[], notes: string): GenQ
         if (q.options.length < 5 || q.options.length > 6) return false;
         if (correctCount < 2 || correctCount >= q.options.length) return false;
       }
-      // Every option must have real text, no banned phrases, and a real rationale.
       for (const o of q.options) {
         if (!o.text.trim() || BANNED_OPTION_RE.test(o.text)) return false;
         if (!o.rationale || o.rationale.trim().length < 24) return false;
       }
-      // Drop near-duplicate stems within the same generated batch.
-      const words = stemWords(q.stem);
-      if (keptStems.some((prev) => jaccard(words, prev) > 0.72)) return false;
-      keptStems.push(words);
+      // Grounding: the fact the item hinges on must come from the lecture.
+      if (q.lecture_fact) {
+        const factWords = words(q.lecture_fact, 5).filter((w) => !GENERIC_WORDS.has(w));
+        const overlap = factWords.length ? factWords.filter((w) => noteWords.has(w)).length / factWords.length : 1;
+        const factNums = numbers(q.lecture_fact.replace(/\b(Slide|Page|Photo)s?\s+\d+/gi, ""));
+        const numHit = factNums.length ? factNums.filter((n) => noteNumbers.has(n)).length / factNums.length : 1;
+        if (overlap < 0.35 && numHit < 0.5) return false;
+      }
+      const sw = stemWords(q.stem);
+      if (keptStems.some((prev) => jaccard(sw, prev) > 0.72)) return false;
+      keptStems.push(sw);
       return true;
     })
     .map((q) => {
       let quality = 100;
+      const key = q.options.filter((o) => o.correct);
+      const distractors = q.options.filter((o) => !o.correct);
 
       // 1. MC length-giveaway bias (parallel construction check).
       if (q.type === "mc") {
-        const key = q.options.find((o) => o.correct)!;
-        const distractors = q.options.filter((o) => !o.correct);
         const avgDistLen = distractors.reduce((sum, o) => sum + o.text.length, 0) / distractors.length;
-        if (key.text.length > avgDistLen * 1.75 && key.text.length - avgDistLen > 40) {
-          quality -= 35;
-        }
+        if (key[0].text.length > avgDistLen * 1.75 && key[0].text.length - avgDistLen > 40) quality -= 35;
         // 2. Distractor-only absolute-word giveaway check.
         const distAbs = distractors.filter((o) => ABSOLUTE_RE.test(o.text)).length;
-        if (distAbs >= 2 && !ABSOLUTE_RE.test(key.text)) {
-          quality -= 20;
-        }
+        if (distAbs >= 2 && !ABSOLUTE_RE.test(key[0].text)) quality -= 20;
       }
 
       // 3. Pure recall / definition stem penalty.
-      if (PURE_RECALL_RE.test(q.stem.trim())) {
-        quality -= 25;
-      }
+      if (PURE_RECALL_RE.test(q.stem.trim())) quality -= 25;
 
-      // 4. Bonus for citing an actual [Slide N] / [Page N] / [Photo N] from the lecture.
+      // 4. Specificity: does the stem use the lecture's own vocabulary?
+      const lectureSpecific = words(q.stem, 5).filter((w) => !GENERIC_WORDS.has(w) && noteWords.has(w));
+      if (new Set(lectureSpecific).size < 2) quality -= 30;
+
+      // 5. Boilerplate options ("Monitor the client closely", "Provide emotional support").
+      const filler = q.options.filter((o) => FILLER_OPTION_RE.test(o.text.trim())).length;
+      quality -= Math.min(filler * 10, 30);
+      if (key.some((o) => FILLER_OPTION_RE.test(o.text.trim()))) quality -= 15;
+
+      // 6. Numbers in a correct answer should exist in the lecture (no invented thresholds).
+      const keyNums = key.flatMap((o) => numbers(o.text));
+      if (keyNums.length && keyNums.some((n) => !noteNumbers.has(n))) quality -= 20;
+
+      // 7. Bonus for citing an actual [Slide N] / [Page N] / [Photo N] from the lecture.
       if (validRefs.size > 0) {
         const refMatch = q.source.match(/\b(Slide|Page|Photo)s?\s+(\d+)/i);
-        if (refMatch && validRefs.has(`${refMatch[1].toLowerCase()} ${refMatch[2]}`)) {
-          quality += 15;
-        }
+        if (refMatch && validRefs.has(`${refMatch[1].toLowerCase()} ${refMatch[2]}`)) quality += 15;
+        else quality -= 10;
       }
 
-      // 5. Bonus when rationales themselves include slide/page citations.
-      if (q.options.every((o) => CITATION_RE.test(o.rationale))) {
-        quality += 10;
-      }
+      // 8. Bonus when rationales themselves include slide/page citations.
+      if (q.options.every((o) => CITATION_RE.test(o.rationale))) quality += 10;
 
-      // 6. Bonus for application / analysis over pure recall.
+      // 9. Bonus for application / analysis over pure recall.
       if (q.level !== "knowledge") quality += 10;
 
-      // 7. Shuffle options to neutralize LLM position bias.
-      return { q: { ...q, options: shuffleOptions(q.options) }, quality };
+      const out: GenQuestion = {
+        type: q.type,
+        stem: q.stem,
+        options: shuffleOptions(q.options),
+        topic: q.topic,
+        concept: q.concept,
+        tip: q.tip,
+        source: q.source,
+        client_need: q.client_need,
+        cjmm_step: q.cjmm_step,
+        level: q.level,
+        ...(q.lecture_fact ? { lecture_fact: q.lecture_fact } : {}),
+        ...(q.trap ? { trap: q.trap } : {}),
+      };
+      return { q: out, quality };
     });
 
-  // Sort highest psychometric quality first; preserve all structurally valid items.
+  // Highest quality first; drop clearly generic items when enough good ones remain.
   scored.sort((a, b) => b.quality - a.quality);
-  return scored.map((s) => s.q);
+  const good = scored.filter((s) => s.quality >= 55);
+  const keep = good.length >= Math.ceil(scored.length * 0.6) ? good : scored;
+  return keep.map((s) => s.q);
 }
