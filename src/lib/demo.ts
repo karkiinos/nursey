@@ -636,10 +636,10 @@ export function buildPreviewPack(title: string, course: string, fileNames: strin
 
 ## [Slide 1]
 Preview Mode — AI Engine Not Connected Yet
-Your uploaded files are safely saved in Nursey (${course || "Nursing"}):
+Your uploaded files are safely saved in Nursely (${course || "Nursing"}):
 ${fileList}
 
-Once you plug in your Gemini or Claude API key, Nursey will extract every slide, table, diagram, and handwritten note from these exact files. In the meantime, we loaded our full Cardiac Pharmacology NCLEX preview bank below so you can test every feature end-to-end!
+Once you plug in your Gemini or Claude API key, Nursely will extract every slide, table, diagram, and handwritten note from these exact files. In the meantime, we loaded our full Cardiac Pharmacology NCLEX preview bank below so you can test every feature end-to-end!
 
 ${SAMPLE_LECTURE_NOTES.replace(/^# .+\n\n/, "")}`;
 
@@ -648,7 +648,7 @@ ${SAMPLE_LECTURE_NOTES.replace(/^# .+\n\n/, "")}`;
     notes,
     guide: {
       ...SAMPLE_GUIDE,
-      overview: `[Preview Mode — AI unplugged] Your files (${fileNames.join(", ")}) were stored in ${course || "Nursing"}. Below is a full clinical cram sheet showing the exact NCLEX structure Nursey generates once your AI key is added: ${SAMPLE_GUIDE.overview}`,
+      overview: `[Preview Mode — AI unplugged] Your files (${fileNames.join(", ")}) were stored in ${course || "Nursing"}. Below is a full clinical cram sheet showing the exact NCLEX structure Nursely generates once your AI key is added: ${SAMPLE_GUIDE.overview}`,
     } as Guide,
     questions: SAMPLE_QUESTIONS,
     cards: SAMPLE_CARDS,

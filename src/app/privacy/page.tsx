@@ -4,7 +4,7 @@ export default function PrivacyPage() {
   return (
     <div className="card-cute mx-auto max-w-3xl space-y-4 rounded-3xl p-7 text-sm leading-relaxed text-ink-soft">
       <h1 className="font-display text-4xl font-extrabold text-ink">Privacy Policy</h1>
-      <p className="text-xs text-ink-mute">Effective Date: Launch Draft · Nursey</p>
+      <p className="text-xs text-ink-mute">Effective Date: Launch Draft · Nursely</p>
       <p>
         Your lecture slides, personal notes, quiz scores, and flashcards belong to you.
       </p>
@@ -21,7 +21,7 @@ export default function PrivacyPage() {
         Please do not upload patient charts, clinical shift sheets with identifiers, or any HIPAA-protected information.
       </p>
       <div className="pt-2">
-        <Link href="/" className="font-bold text-brand-700 hover:underline">← Back to Nursey</Link>
+        <Link href="/" className="font-bold text-brand-700 hover:underline">← Back to Nursely</Link>
       </div>
     </div>
   );

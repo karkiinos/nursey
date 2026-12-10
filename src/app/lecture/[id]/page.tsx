@@ -95,7 +95,7 @@ function Lecture({ id }: { id: string }) {
             <div className="mt-6">
               <ProcessingProgress statusText={lecture.statusText || ""} />
             </div>
-            <p className="mt-5 text-sm text-ink-soft">Keep Nursey open while it preps your study guide &amp; NCLEX questions. You can look at other pages in the app meanwhile.</p>
+            <p className="mt-5 text-sm text-ink-soft">Keep Nursely open while it preps your study guide &amp; NCLEX questions. You can look at other pages in the app meanwhile.</p>
             <button onClick={() => retryLecture(id)} className="mt-6 text-xs text-ink-mute underline hover:text-brand-700">
               Stuck? Restart processing
             </button>

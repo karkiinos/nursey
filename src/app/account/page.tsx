@@ -138,10 +138,10 @@ export default function SettingsPage() {
             )}
           </section>
 
-          {/* Appearance Card ("How Nursey looks") */}
+          {/* Appearance Card ("How Nursely looks") */}
           <section className="card-cute rounded-3xl p-6">
             <h2 className="font-display text-lg font-extrabold text-ink">Appearance</h2>
-            <p className="text-xs text-ink-soft">How Nursey looks</p>
+            <p className="text-xs text-ink-soft">How Nursely looks</p>
 
             <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-brand-100 bg-brand-50/50 p-3.5">
               <div>

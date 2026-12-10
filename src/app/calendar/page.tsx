@@ -347,7 +347,7 @@ export default function TodayPage() {
                 <h3 className="text-sm font-extrabold text-ink">🩺 Which days do you have clinicals?</h3>
                 <button onClick={() => setShowClinical(false)} className="text-xs font-bold text-brand-600">Done</button>
               </div>
-              <p className="mt-1 text-xs text-ink-soft">Nursey keeps clinical shift days lighter so you never burn out before an exam.</p>
+              <p className="mt-1 text-xs text-ink-soft">Nursely keeps clinical shift days lighter so you never burn out before an exam.</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {CLINICAL_DAYS.map((day) => {
                   const active = profile.clinicalDays.includes(day);
@@ -510,7 +510,7 @@ export default function TodayPage() {
               <>
                 <h3 className="mt-2 font-extrabold text-ink">Mark clinical days</h3>
                 <p className="mt-1 text-xs leading-relaxed text-ink-soft">
-                  Tell Nursey which days you&apos;re on the floor so your daily review plan fits around 12-hour shifts.
+                  Tell Nursely which days you&apos;re on the floor so your daily review plan fits around 12-hour shifts.
                 </p>
                 <div className="mt-4 text-right">
                   <button

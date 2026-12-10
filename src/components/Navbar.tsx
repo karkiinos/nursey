@@ -53,7 +53,7 @@ export default function Navbar() {
         >
           <NurseyLogo />
           <span className="font-display">
-            Nursey<span className="text-brand-500">.</span>
+            Nursely<span className="text-brand-500">.</span>
           </span>
         </Link>
 

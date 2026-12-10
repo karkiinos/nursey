@@ -36,10 +36,10 @@ export default function SharedQuizPage() {
         <div className="text-3xl">🩺</div>
         <h1 className="mt-2 text-xl font-extrabold text-brand-900">Shared quiz link not found</h1>
         <p className="mt-1 text-sm text-ink-soft">
-          Ask your classmate to copy a fresh Nursey share link from their quiz results page.
+          Ask your classmate to copy a fresh Nursely share link from their quiz results page.
         </p>
         <Link href="/" className="btn-pink mt-5 inline-block rounded-full px-5 py-2.5 text-sm font-bold">
-          Go to Nursey
+          Go to Nursely
         </Link>
       </div>
     );

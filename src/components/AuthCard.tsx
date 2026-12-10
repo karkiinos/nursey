@@ -37,7 +37,7 @@ export default function AuthCard({ initialMode }: { initialMode: "login" | "sign
       updateProfile({
         email: "sigma@nursey.test",
         name: "Sigma Tester",
-        school: "Nursey QA School of Nursing",
+        school: "Nursely QA School of Nursing",
         plan: "pro",
         billingCycle: "yearly",
         signedIn: true,
@@ -79,7 +79,7 @@ export default function AuthCard({ initialMode }: { initialMode: "login" | "sign
           <Link href="/" className="inline-flex items-center justify-center gap-2 text-2xl font-bold text-brand-900">
             <NurseyLogo size={34} />
             <span className="font-display">
-              Nursey<span className="text-brand-500">.</span>
+              Nursely<span className="text-brand-500">.</span>
             </span>
           </Link>
           <h1 className="font-display mt-5 text-2xl font-bold text-brand-900">
@@ -190,7 +190,7 @@ export default function AuthCard({ initialMode }: { initialMode: "login" | "sign
 
         {!isSignup && (
           <p className="mt-3 text-center text-[11px] leading-relaxed text-ink-mute">
-            New to Nursey? Continuing with Google creates an account, and you agree to the{" "}
+            New to Nursely? Continuing with Google creates an account, and you agree to the{" "}
             <Link href="/terms" className="underline hover:text-brand-700">Terms of Service</Link> and{" "}
             <Link href="/privacy" className="underline hover:text-brand-700">Privacy Policy</Link>.
           </p>

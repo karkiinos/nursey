@@ -28,7 +28,7 @@ export interface StudentProfile {
 export const PRICING = {
   free: {
     name: "Student Starter",
-    tagline: "Try Nursey on your real lecture — no card needed",
+    tagline: "Try Nursely on your real lecture — no card needed",
     priceMonthly: 0,
     priceYearly: 0,
     limits: {
@@ -221,7 +221,7 @@ export const GATE_COPY: Record<GateFeature, { title: string; subtitle: string; b
   quiz_gaps: {
     badge: "Pro feature",
     title: "Target your weak topics with Quiz My Gaps",
-    subtitle: "Nursey automatically finds topics under 75% mastery and drills you right where your professor will test hardest.",
+    subtitle: "Nursely automatically finds topics under 75% mastery and drills you right where your professor will test hardest.",
   },
   tutor_limit: {
     badge: "Free tutor limit reached",
@@ -231,7 +231,7 @@ export const GATE_COPY: Record<GateFeature, { title: string; subtitle: string; b
   exam_calendar: {
     badge: "Pro feature",
     title: "Track your nursing exams & daily study checklist",
-    subtitle: "Add your syllabus dates, link lectures to each exam, and let Nursey keep you on pace for an A.",
+    subtitle: "Add your syllabus dates, link lectures to each exam, and let Nursely keep you on pace for an A.",
   },
   share_quiz: {
     badge: "Pro feature",
@@ -241,6 +241,6 @@ export const GATE_COPY: Record<GateFeature, { title: string; subtitle: string; b
   more_photos: {
     badge: "Pro feature",
     title: "Add unlimited whiteboard & clinical handout photos",
-    subtitle: "Snap every diagram, med chart, and whiteboard note from class — Nursey folds them right into your guide and quizzes.",
+    subtitle: "Snap every diagram, med chart, and whiteboard note from class — Nursely folds them right into your guide and quizzes.",
   },
 };

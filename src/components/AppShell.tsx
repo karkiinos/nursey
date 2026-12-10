@@ -57,7 +57,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               <NurseyLogo size={28} />
               {(!collapsed || isMobile) && (
                 <span className="font-display text-xl">
-                  Nursey<span className="text-brand-500">.</span>
+                  Nursely<span className="text-brand-500">.</span>
                 </span>
               )}
             </Link>
@@ -209,7 +209,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             </button>
             <Link href="/calendar" className="flex items-center gap-2 font-display text-lg font-extrabold text-ink">
               <NurseyLogo size={26} />
-              <span>Nursey<span className="text-brand-500">.</span></span>
+              <span>Nursely<span className="text-brand-500">.</span></span>
             </Link>
             <Link href="/upload" className="btn-pink rounded-full px-3 py-1 text-xs font-extrabold">
               + Upload
@@ -237,7 +237,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <div className="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4 backdrop-blur-xs" onClick={() => setWhatsNewOpen(false)}>
             <div className="card-cute w-full max-w-md rounded-3xl p-6" onClick={(e) => e.stopPropagation()}>
               <div className="flex items-center justify-between">
-                <h2 className="font-display text-xl font-extrabold text-ink">✨ What&apos;s new in Nursey</h2>
+                <h2 className="font-display text-xl font-extrabold text-ink">✨ What&apos;s new in Nursely</h2>
                 <button onClick={() => setWhatsNewOpen(false)} className="text-ink-mute hover:text-brand-900">✕</button>
               </div>
               <ul className="mt-4 space-y-3 text-sm text-ink-soft">
@@ -270,7 +270,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 <div className="py-6 text-center">
                   <div className="text-3xl">💗</div>
                   <p className="mt-2 font-bold text-brand-900">Thank you, Future RN!</p>
-                  <p className="text-xs text-ink-soft">Your idea helps make Nursey better for every nursing cohort.</p>
+                  <p className="text-xs text-ink-soft">Your idea helps make Nursely better for every nursing cohort.</p>
                 </div>
               ) : (
                 <form
@@ -282,7 +282,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                   className="mt-3 space-y-3"
                 >
                   <p className="text-xs text-ink-soft">
-                    Wish Nursey had a specific nursing feature, clinical sheet, or question style? Tell us!
+                    Wish Nursely had a specific nursing feature, clinical sheet, or question style? Tell us!
                   </p>
                   <textarea
                     required
@@ -316,7 +316,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               <Link href="/" className="inline-flex items-center gap-2 text-lg font-extrabold text-ink">
                 <NurseyLogo size={28} />
                 <span className="font-display">
-                  Nursey<span className="text-brand-500">.</span>
+                  Nursely<span className="text-brand-500">.</span>
                 </span>
               </Link>
               <p className="max-w-sm leading-relaxed text-ink-soft">
@@ -348,8 +348,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="mt-8 flex flex-col items-start justify-between gap-2 border-t border-brand-100 pt-5 text-[11px] text-ink-mute sm:flex-row sm:items-center">
-            <span>© {new Date().getFullYear()} Nursey. Made with 💗 for future RNs.</span>
-            <span>NCLEX® is a registered trademark of NCSBN. Nursey is not affiliated with or endorsed by NCSBN.</span>
+            <span>© {new Date().getFullYear()} Nursely. Made with 💗 for future RNs.</span>
+            <span>NCLEX® is a registered trademark of NCSBN. Nursely is not affiliated with or endorsed by NCSBN.</span>
           </div>
         </div>
       </footer>

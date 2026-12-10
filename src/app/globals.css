@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /* ──────────────────────────────────────────────────────────────
-   Nursey design system: "made in Canva with love"
+   Nursely design system: "made in Canva with love"
    Plum ink + bubblegum pink canvas, soft pastel color blocks,
    chunky outlined chips and raised (offset-shadow) cards.
    ────────────────────────────────────────────────────────────── */
@@ -291,9 +291,18 @@ body {
   }
 
   /* Yellow highlighter swipe */
-  .hl {
-    background: linear-gradient(180deg, transparent 55%, #ffe36e 55%);
-    padding: 0 0.1em;
+  .hl,
+  .hl-mark {
+    background: linear-gradient(100deg, rgba(255, 227, 110, 0.35) 0%, #ffe36e 6%, #ffe36e 94%, rgba(255, 227, 110, 0.35) 100%);
+    background-size: 100% 78%;
+    background-position: 0 60%;
+    background-repeat: no-repeat;
+    color: inherit;
+    padding: 0 0.18em;
+    margin: 0 -0.04em;
+    border-radius: 0.3em;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
   }
 
   /* Eyebrow label above section headings */

@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-// Optional lock for when Nursey is online: set APP_PASSWORD and the browser
+// Optional lock for when Nursely is online: set APP_PASSWORD and the browser
 // asks for it once (any username). Without it, the app is open - fine on your own computer.
 export function middleware(req: NextRequest) {
   const password = process.env.APP_PASSWORD;
@@ -13,7 +13,7 @@ export function middleware(req: NextRequest) {
   }
   return new NextResponse("Password required", {
     status: 401,
-    headers: { "WWW-Authenticate": 'Basic realm="Nursey"' },
+    headers: { "WWW-Authenticate": 'Basic realm="Nursely"' },
   });
 }
 

@@ -7,10 +7,10 @@ const body = Nunito({ subsets: ["latin"], weight: ["400", "500", "600", "700", "
 const heading = Fredoka({ subsets: ["latin"], weight: ["500", "600", "700"], variable: "--font-heading-face", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "Nursey — study what your professor actually taught",
+  title: "Nursely — study what your professor actually taught",
   description:
     "Turn your nursing lecture slides, notes, and whiteboard photos into NCLEX-style MC & SATA practice quizzes with rationales for every choice, med tables, labs, and flashcards.",
-  appleWebApp: { capable: true, title: "Nursey", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "Nursely", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = { themeColor: "#f7b6c8", width: "device-width", initialScale: 1 };

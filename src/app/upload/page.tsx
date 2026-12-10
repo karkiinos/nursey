@@ -66,7 +66,7 @@ export default function Upload() {
         <h1 className="mt-2 text-2xl font-extrabold text-brand-900">Upload a nursing lecture</h1>
         <p className="text-sm text-ink-soft">
           Drop your professor&apos;s slides (PDF, PowerPoint), Word notes, or snap photos of handouts &amp; whiteboards.
-          Nursey builds an NCLEX-style quiz, nursing study guide, med/lab tables &amp; flashcards from them.
+          Nursely builds an NCLEX-style quiz, nursing study guide, med/lab tables &amp; flashcards from them.
         </p>
       </div>
 
@@ -188,7 +188,7 @@ export default function Upload() {
         {busy ? "Preparing your nursing studio…" : "Build my study guide, NCLEX quiz & flashcards ✨"}
       </button>
       <p className="text-center text-xs text-ink-mute">
-        Reading your lecture, meds, and diagrams takes about 1–2 minutes. Keep this tab open while Nursey builds your study studio.
+        Reading your lecture, meds, and diagrams takes about 1–2 minutes. Keep this tab open while Nursely builds your study studio.
       </p>
 
       {upgradeOpen && <UpgradeModal feature="more_lectures" onClose={() => setUpgradeOpen(false)} />}

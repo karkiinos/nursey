@@ -535,7 +535,7 @@ export function Sources({ lecture }: { lecture: Lecture }) {
           </div>
         </div>
         <p className="mb-3 text-xs text-ink-soft">
-          Snap the whiteboard, a clinical handout, or a med chart. Nursey folds it straight into your study guide &amp; quizzes.
+          Snap the whiteboard, a clinical handout, or a med chart. Nursely folds it straight into your study guide &amp; quizzes.
         </p>
         <input ref={pick} type="file" accept="image/*" multiple hidden onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
         <input ref={cam} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
@@ -554,7 +554,7 @@ export function Sources({ lecture }: { lecture: Lecture }) {
 
       <div className="card-cute rounded-3xl p-5">
         <button onClick={() => setShowNotes(!showNotes)} className="font-bold text-brand-900">
-          {showNotes ? "▾" : "▸"} What Nursey read from your slides
+          {showNotes ? "▾" : "▸"} What Nursely read from your slides
         </button>
         <p className="text-xs text-ink-soft">Every NCLEX question and rationale is strictly grounded in this text.</p>
         {showNotes && <div className="mt-3 border-t border-brand-100 pt-3"><Md>{lecture.notes}</Md></div>}

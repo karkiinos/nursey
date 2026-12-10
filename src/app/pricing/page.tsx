@@ -14,12 +14,12 @@ const COMPARISON_ROWS = [
 
 const FAQS = [
   {
-    q: "Is Nursey for my nursing school exams or the NCLEX?",
-    a: "Nursey is built specifically to help you pass your nursing school course exams (Med-Surg, Pharm, Fundamentals, OB, Peds, Patho). Because nursing faculty write exams in NCLEX style, Nursey turns your professor's exact slides into NCLEX-style clinical judgment questions — while dedicated board prep like UWorld or Archer stays great for licensure.",
+    q: "Is Nursely for my nursing school exams or the NCLEX?",
+    a: "Nursely is built specifically to help you pass your nursing school course exams (Med-Surg, Pharm, Fundamentals, OB, Peds, Patho). Because nursing faculty write exams in NCLEX style, Nursely turns your professor's exact slides into NCLEX-style clinical judgment questions — while dedicated board prep like UWorld or Archer stays great for licensure.",
   },
   {
-    q: "Why is Nursey better than NotebookLM or ChatGPT?",
-    a: "NotebookLM and ChatGPT give generic study questions that often sound like college trivia or pull in outside med/lab values your professor never taught. Nursey is engineered around the NCSBN Clinical Judgment Model, ABCs/Maslow prioritization, RN/LPN/AP delegation rules, and requires a slide-cited rationale for every single answer choice.",
+    q: "Why is Nursely better than NotebookLM or ChatGPT?",
+    a: "NotebookLM and ChatGPT give generic study questions that often sound like college trivia or pull in outside med/lab values your professor never taught. Nursely is engineered around the NCSBN Clinical Judgment Model, ABCs/Maslow prioritization, RN/LPN/AP delegation rules, and requires a slide-cited rationale for every single answer choice.",
   },
   {
     q: "What happens to my lectures and flashcards if I cancel Pro?",
@@ -34,8 +34,8 @@ const FAQS = [
     a: "We keep Pro generous enough for a full nursing semester: up to 35 lecture uploads per month, up to 100 fresh non-repeating NCLEX questions per lecture, and 300 Ask-My-Notes tutor messages per month.",
   },
   {
-    q: "Can I use Nursey on my iPhone or iPad?",
-    a: "Yes! Open Nursey in Safari on your iPhone, tap Share → Add to Home Screen, and it launches full-screen like an app—perfect for snapping whiteboard photos in class or reviewing flashcards before clinicals.",
+    q: "Can I use Nursely on my iPhone or iPad?",
+    a: "Yes! Open Nursely in Safari on your iPhone, tap Share → Add to Home Screen, and it launches full-screen like an app—perfect for snapping whiteboard photos in class or reviewing flashcards before clinicals.",
   },
 ];
 
@@ -195,10 +195,10 @@ export default function PricingPage() {
         </div>
       </section>
 
-      {/* Why Nursey vs NotebookLM */}
+      {/* Why Nursely vs NotebookLM */}
       <section className="card-cute overflow-hidden rounded-3xl p-6 sm:p-8">
         <div className="mb-5 text-center">
-          <h2 className="text-2xl font-extrabold text-brand-900">Why Nursey beats NotebookLM &amp; generic AI</h2>
+          <h2 className="text-2xl font-extrabold text-brand-900">Why Nursely beats NotebookLM &amp; generic AI</h2>
           <p className="mt-1 text-sm text-ink-soft">
             Generic AI writes trivia. Nursing school tests clinical judgment, safety red flags, and prioritization.
           </p>
@@ -209,7 +209,7 @@ export default function PricingPage() {
               <tr className="border-b border-brand-100 text-xs uppercase tracking-wide text-ink-mute">
                 <th className="py-2.5 pr-4">What matters in nursing school</th>
                 <th className="py-2.5 pr-4">NotebookLM / Generic AI</th>
-                <th className="py-2.5 text-brand-700">Nursey 💗</th>
+                <th className="py-2.5 text-brand-700">Nursely 💗</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-brand-100/70">

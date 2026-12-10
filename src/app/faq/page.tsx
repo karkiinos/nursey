@@ -8,22 +8,22 @@ type Category = "All" | "What it is" | "Beyond the quiz" | "Pricing" | "Accuracy
 const ALL_FAQS: { cat: Exclude<Category, "All">; q: string; a: string }[] = [
   {
     cat: "What it is",
-    q: "Is Nursey for my nursing school exams or the NCLEX?",
-    a: "Nursey is built for your individual nursing school course exams (Med-Surg, Pharm, Fundamentals, OB, Peds, Patho, Psych). Because nursing faculty model course exams on the NCLEX, Nursey turns your professor's exact lectures into NCLEX-style MC & SATA questions.",
+    q: "Is Nursely for my nursing school exams or the NCLEX?",
+    a: "Nursely is built for your individual nursing school course exams (Med-Surg, Pharm, Fundamentals, OB, Peds, Patho, Psych). Because nursing faculty model course exams on the NCLEX, Nursely turns your professor's exact lectures into NCLEX-style MC & SATA questions.",
   },
   {
     cat: "What it is",
-    q: "Why is Nursey better than NotebookLM or ChatGPT?",
-    a: "General AI tools produce recall trivia and often pull outside lab values or drug doses your professor never taught. Nursey is engineered around NCSBN Clinical Judgment (CJMM), ABCs, Maslow, RN/LPN/AP delegation, and slide-cited rationales for every single option.",
+    q: "Why is Nursely better than NotebookLM or ChatGPT?",
+    a: "General AI tools produce recall trivia and often pull outside lab values or drug doses your professor never taught. Nursely is engineered around NCSBN Clinical Judgment (CJMM), ABCs, Maslow, RN/LPN/AP delegation, and slide-cited rationales for every single option.",
   },
   {
     cat: "Accuracy",
-    q: "How does Nursey avoid AI hallucinations?",
+    q: "How does Nursely avoid AI hallucinations?",
     a: "Every question, answer choice, rationale, medication card, and lab value is grounded exclusively in the lecture files you upload. Each rationale cites the exact Slide, Page, or Photo so you can verify it in one tap.",
   },
   {
     cat: "Accuracy",
-    q: "Can Nursey read diagrams, tables, and whiteboard photos?",
+    q: "Can Nursely read diagrams, tables, and whiteboard photos?",
     a: "Yes! PDFs, PowerPoint decks (including speaker notes and embedded images), Word docs, and phone photos of handouts or whiteboards are all read so diagrams and lab charts make it into your study guide and quizzes.",
   },
   {
@@ -58,8 +58,8 @@ const ALL_FAQS: { cat: Exclude<Category, "All">; q: string; a: string }[] = [
   },
   {
     cat: "The app",
-    q: "Can I use Nursey on my iPhone or iPad?",
-    a: "Yes! Nursey is mobile-friendly and supports snapping whiteboard/handout photos straight from your phone camera. On iPhone, tap Share → Add to Home Screen in Safari for an app-like experience.",
+    q: "Can I use Nursely on my iPhone or iPad?",
+    a: "Yes! Nursely is mobile-friendly and supports snapping whiteboard/handout photos straight from your phone camera. On iPhone, tap Share → Add to Home Screen in Safari for an app-like experience.",
   },
 ];
 
