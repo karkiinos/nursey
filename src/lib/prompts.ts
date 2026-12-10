@@ -243,6 +243,37 @@ export function quizInstructions(opts: {
   return parts.join("\n\n");
 }
 
+/**
+ * The checker. A second, independent model call that did not write the questions
+ * grades each one against a MUST FIX list and repairs or drops failures, so the
+ * writer's own bias doesn't hide its mistakes.
+ */
+export function reviewInstructions(questions: unknown[]) {
+  return `You are now an independent nursing exam reviewer. You did NOT write the questions below; another writer did, and your job is to catch what they missed before a student sees it. Be strict: a wrong answer key or a fact that is not in the lecture can make a student fail a real exam.
+
+Check each question against the lecture material above, one by one. MUST FIX if any of these is true:
+1. WRONG FACT: the correct answer, a rationale, or a number (dose, value, age, time, threshold) does not match the lecture, or the cited Slide/Page/Photo does not contain that fact.
+2. WRONG KEY: an option marked correct is not correct by the lecture, or an option marked incorrect is actually correct or defensible.
+3. TWO BEST ANSWERS (mc): a second option could also be defended as best from the lecture.
+4. RECALL IN DISGUISE: the student can answer by reciting a list or definition from a slide without applying it to the client situation.
+5. GIVEAWAY: the correct option is clearly the longest or most detailed; it repeats a distinctive word from the stem that no distractor uses; absolute words ("always", "never", "only") appear only in distractors; or a distractor is absurd or negligent so no student would pick it.
+6. NOT NCLEX FORM: the stem does not ask an NCLEX-style question (first/priority action, requires follow-up, further teaching, most therapeutic response, which client first, delegation, anticipate/question a prescription, effectiveness, recognize the stage/type/concept), or it uses NOT/EXCEPT.
+7. INVENTED DATA: the stem adds a drug, lab value, diagnosis, or procedure that the lecture does not contain AND the answer depends on it.
+8. WEAK RATIONALE: a rationale does not start with its verdict, does not name the specific lecture fact, or has no marker.
+9. SATA SHAPE: fewer than 2 or more than 4 correct options, or all options correct.
+
+For each question output:
+- index: the question's index from the list.
+- problems: each MUST FIX found, as "<number>. <what exactly is wrong>". Empty if none.
+- verdict: "pass" if problems is empty; "fix" if the question can be repaired from the lecture; "drop" if the lecture cannot support a correct, fair version of it.
+- fixed: for "fix", the full corrected question (all fields, same type, same lecture_fact unless the fact itself was wrong) with every problem solved and no new ones. null for "pass" and "drop".
+
+Do not rewrite questions that pass just to change their style. Review every question; output one review per index.
+
+Questions to review:
+${JSON.stringify(questions.map((q, index) => ({ index, ...(q as object) })), null, 1)}`;
+}
+
 export function guideInstructions(course?: string) {
   return `${courseFocus(course)}
 

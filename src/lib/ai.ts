@@ -10,13 +10,14 @@ import { NURSING_SYSTEM } from "./prompts";
 // Any step can be moved to Sonnet with an env var, e.g. NURSELY_MODEL_QUIZ=claude-sonnet-5-5.
 // scripts/eval-lecture.ts re-runs that comparison on any lecture file.
 const HAIKU = "claude-haiku-5-5";
-export type Task = "extract" | "guide" | "fullguide" | "quiz" | "cards" | "chat";
+export type Task = "extract" | "guide" | "fullguide" | "quiz" | "review" | "cards" | "chat";
 
 const ENV: Record<Task, string | undefined> = {
   extract: process.env.NURSELY_MODEL_EXTRACT,
   guide: process.env.NURSELY_MODEL_GUIDE,
   fullguide: process.env.NURSELY_MODEL_FULLGUIDE,
   quiz: process.env.NURSELY_MODEL_QUIZ,
+  review: process.env.NURSELY_MODEL_REVIEW,
   cards: process.env.NURSELY_MODEL_CARDS,
   chat: process.env.NURSELY_MODEL_CHAT,
 };

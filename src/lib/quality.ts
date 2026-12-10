@@ -1,4 +1,29 @@
-import type { GenQuestion, QuestionDraft } from "./schemas";
+import type { GenQuestion, QuestionDraft, Review } from "./schemas";
+
+/**
+ * Apply the checker's verdicts: keep "pass", swap in the repaired version for
+ * "fix", remove "drop". A question the checker skipped is kept as written.
+ */
+export function applyReviews<T>(questions: T[], reviews: Review[]): { kept: T[]; passed: number; fixed: number; dropped: number } {
+  const byIndex = new Map(reviews.map((r) => [r.index, r]));
+  const kept: T[] = [];
+  let passed = 0;
+  let fixed = 0;
+  let dropped = 0;
+  questions.forEach((q, i) => {
+    const r = byIndex.get(i);
+    if (!r || r.verdict === "pass") {
+      passed++;
+      kept.push(q);
+    } else if (r.verdict === "fix" && r.fixed) {
+      fixed++;
+      kept.push(r.fixed as T);
+    } else {
+      dropped++;
+    }
+  });
+  return { kept, passed, fixed, dropped };
+}
 
 const BANNED_OPTION_RE = /\b(all of the above|none of the above|both [a-d] and [a-d])\b/i;
 const ABSOLUTE_RE = /\b(always|never|only|all|none|every|completely)\b/i;

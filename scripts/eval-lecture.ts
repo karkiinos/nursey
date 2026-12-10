@@ -3,7 +3,9 @@
  * -> quiz -> flashcards) with chosen models, records token usage and dollar cost
  * per step, and saves every output so quality can be compared across models.
  *
- *   npx tsx scripts/eval-lecture.ts <file.pdf> <outDir> [extract=haiku] [guide=haiku] [quiz=haiku] [cards=haiku] [quizEffort=medium]
+ *   npx tsx scripts/eval-lecture.ts <file.pdf> <outDir> [extract=haiku] [guide=haiku] [quiz=haiku] [cards=haiku] [quizEffort=medium] [review=haiku]
+ *
+ * Set NOTES_FROM=<notes.md> to skip the extract step and reuse earlier notes.
  *
  * Reads ANTHROPIC_API_KEY from .env.local. Each run costs real money (a few cents
  * on Haiku, about a dollar on Sonnet for a 25-page deck).
@@ -13,9 +15,9 @@ import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import type { z } from "zod";
-import { EXTRACT_INSTRUCTIONS, NURSING_SYSTEM, guideInstructions, quizInstructions, FLASHCARD_INSTRUCTIONS } from "../src/lib/prompts";
-import { GuideSchema, QuizDraftSchema, FlashcardsSchema } from "../src/lib/schemas";
-import { validateQuizBatch } from "../src/lib/quality";
+import { EXTRACT_INSTRUCTIONS, NURSING_SYSTEM, guideInstructions, quizInstructions, reviewInstructions, FLASHCARD_INSTRUCTIONS } from "../src/lib/prompts";
+import { GuideSchema, QuizDraftSchema, FlashcardsSchema, ReviewSchema } from "../src/lib/schemas";
+import { applyReviews, validateQuizBatch } from "../src/lib/quality";
 
 const MODELS = { haiku: "claude-haiku-5-5", sonnet: "claude-sonnet-5-5" } as const;
 type M = keyof typeof MODELS;
@@ -30,7 +32,7 @@ for (const line of fs.readFileSync(".env.local", "utf8").split(/\r?\n/)) {
   if (m && !process.env[m[1]]) process.env[m[1]] = m[2];
 }
 
-const [file, outDir, ex = "haiku", gd = "haiku", qz = "haiku", cd = "haiku", quizEffort = "medium"] = process.argv.slice(2);
+const [file, outDir, ex = "haiku", gd = "haiku", qz = "haiku", cd = "haiku", quizEffort = "medium", rv = "haiku"] = process.argv.slice(2);
 if (!file || !outDir) throw new Error("usage: eval-lecture.ts <file.pdf> <outDir> [extract] [guide] [quiz] [cards] [quizEffort]");
 fs.mkdirSync(outDir, { recursive: true });
 
@@ -91,6 +93,12 @@ async function json<S extends z.ZodType>(step: string, tier: M, schema: S, notes
 }
 
 async function main() {
+  const notes = process.env.NOTES_FROM ? fs.readFileSync(process.env.NOTES_FROM, "utf8") : await extract();
+  fs.writeFileSync(path.join(outDir, "notes.md"), notes);
+  await rest(notes);
+}
+
+async function extract() {
   const pdf = fs.readFileSync(file).toString("base64");
   const exModel = MODELS[ex as M];
   const t0 = Date.now();
@@ -113,9 +121,10 @@ async function main() {
     })
     .finalMessage();
   record("extract", exModel, t0, exMsg);
-  const notes = text(exMsg);
-  fs.writeFileSync(path.join(outDir, "notes.md"), notes);
+  return text(exMsg);
+}
 
+async function rest(notes: string) {
   const course = "Fundamentals";
   const [guide, quiz, cards] = await Promise.all([
     json("guide", gd as M, GuideSchema, notes, guideInstructions(course), "medium"),
@@ -123,13 +132,23 @@ async function main() {
     json("cards", cd as M, FlashcardsSchema, notes, FLASHCARD_INSTRUCTIONS(15, [], course), "low", 24000),
   ]);
   fs.writeFileSync(path.join(outDir, "guide.json"), JSON.stringify(guide, null, 2));
-  const valid = validateQuizBatch(quiz.questions, notes);
-  fs.writeFileSync(path.join(outDir, "quiz.json"), JSON.stringify({ kept: valid.length, of: quiz.questions.length, questions: valid }, null, 2));
+  fs.writeFileSync(path.join(outDir, "quiz-draft.json"), JSON.stringify(quiz, null, 2));
+  let checked = quiz.questions;
+  let summary = "no checker";
+  if (rv !== "none") {
+    const { reviews } = await json("review", rv as M, ReviewSchema, notes, reviewInstructions(quiz.questions), "medium");
+    fs.writeFileSync(path.join(outDir, "review.json"), JSON.stringify(reviews, null, 2));
+    const r = applyReviews(quiz.questions, reviews);
+    checked = r.kept;
+    summary = `checker: ${r.passed} passed, ${r.fixed} fixed, ${r.dropped} dropped`;
+  }
+  const valid = validateQuizBatch(checked, notes);
+  fs.writeFileSync(path.join(outDir, "quiz.json"), JSON.stringify({ kept: valid.length, of: quiz.questions.length, summary, questions: valid }, null, 2));
   fs.writeFileSync(path.join(outDir, "cards.json"), JSON.stringify(cards, null, 2));
 
   const total = costs.reduce((s, c) => s + c.usd, 0);
   fs.writeFileSync(path.join(outDir, "cost.json"), JSON.stringify({ total_usd: Math.round(total * 10000) / 10000, steps: costs }, null, 2));
-  console.log(`TOTAL $${total.toFixed(4)}  quiz kept ${valid.length}/${quiz.questions.length}`);
+  console.log(`TOTAL $${total.toFixed(4)}  quiz kept ${valid.length}/${quiz.questions.length}  (${summary})`);
 }
 
 main().catch((e) => {

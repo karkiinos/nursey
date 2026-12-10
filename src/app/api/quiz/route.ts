@@ -1,8 +1,8 @@
 import { generateJSON, errorResponse } from "@/lib/ai";
-import { quizInstructions } from "@/lib/prompts";
-import { validateQuizBatch } from "@/lib/quality";
+import { quizInstructions, reviewInstructions } from "@/lib/prompts";
+import { applyReviews, validateQuizBatch } from "@/lib/quality";
 import { checkRateLimit, MAX_NOTES_CHARS } from "@/lib/ratelimit";
-import { QuizDraftSchema, type Coverage } from "@/lib/schemas";
+import { QuizDraftSchema, ReviewSchema, type Coverage, type QuestionDraft } from "@/lib/schemas";
 
 export const maxDuration = 300;
 
@@ -41,10 +41,27 @@ export async function POST(req: Request) {
       "quiz",
       64000,
     );
-    const valid = validateQuizBatch(questions, body.notes);
+    const checked = await checkQuestions(body.notes, questions);
+    const valid = validateQuizBatch(checked, body.notes);
     return Response.json({ questions: valid });
   } catch (err) {
     return errorResponse(err);
+  }
+}
+
+// The checker: a separate model call grades every question and repairs or
+// drops the ones that fail. If the checker itself errors, the student still
+// gets the writer's questions (the code filter in quality.ts still runs).
+async function checkQuestions(notes: string, questions: QuestionDraft[]): Promise<QuestionDraft[]> {
+  if (!questions.length) return questions;
+  try {
+    const { reviews } = await generateJSON(ReviewSchema, notes, reviewInstructions(questions), "medium", "review", 64000);
+    const result = applyReviews(questions, reviews);
+    console.info(`quiz checker: ${result.passed} passed, ${result.fixed} fixed, ${result.dropped} dropped`);
+    return result.kept;
+  } catch (err) {
+    console.error("quiz checker failed; returning unchecked questions", err);
+    return questions;
   }
 }
 

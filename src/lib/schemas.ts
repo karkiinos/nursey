@@ -76,6 +76,20 @@ export const QuestionDraftSchema = z.object({
 export const QuizDraftSchema = z.object({ questions: z.array(QuestionDraftSchema) });
 export type QuestionDraft = z.infer<typeof QuestionDraftSchema>;
 
+// The checker's verdict on each question. Field order makes it list problems
+// before it decides, and decide before it rewrites.
+export const ReviewSchema = z.object({
+  reviews: z.array(
+    z.object({
+      index: z.number().int(),
+      problems: z.array(z.string()),
+      verdict: z.enum(["pass", "fix", "drop"]),
+      fixed: QuestionDraftSchema.nullable(),
+    }),
+  ),
+});
+export type Review = z.infer<typeof ReviewSchema>["reviews"][number];
+
 export type GenQuestion = z.infer<typeof QuestionSchema> & {
   /** The specific lecture fact the question tests (absent on older/sample questions). */
   lecture_fact?: string;
