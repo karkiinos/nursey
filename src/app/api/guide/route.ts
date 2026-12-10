@@ -17,7 +17,8 @@ export async function POST(req: Request) {
       GuideSchema,
       notes,
       guideInstructions(typeof course === "string" ? course.slice(0, 60) : undefined),
-      "high",
+      "medium",
+      "guide",
     );
     return Response.json({ guide });
   } catch (err) {

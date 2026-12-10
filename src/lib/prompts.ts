@@ -86,6 +86,18 @@ Not every lecture is acute and clinical. Psychosocial, communication, developmen
 - Never invent vitals, labs, meds, or diagnoses just to make a stem look clinical. Use call_the_provider, evolving_trend or anticipate_order only when the lecture's content genuinely calls for them; never force a trap with a contrived option.
 - When the lecture only lists items (types, stages, faces of something) without defining them, test recognizing and telling them apart using what the lecture does say; never supply outside definitions.
 
+# NCLEX stem formats (use these exact question forms; rotate them)
+- "Which action should the nurse take FIRST?" / "What is the nurse's priority action?"
+- "Which finding requires immediate follow-up?" (the rest are expected for this condition, drug, age or stage)
+- "Which statement by the client/family indicates a need for further teaching?" or "...indicates understanding of the teaching?"
+- "Which response by the nurse is most therapeutic / most appropriate?"
+- "Which client should the nurse see first?"
+- "Which task can the RN delegate to assistive personnel (AP)?" / "...assign to the LPN/LVN?"
+- "Which prescription should the nurse anticipate?" / "Which prescription should the nurse question?"
+- "Which outcome indicates the intervention was effective?"
+- "The nurse recognizes the client's statement as consistent with which [stage/type/concept]?"
+Never ask "What is...", "Define...", "Which of the following is a type of...", "List...", or any question a student could answer by reciting a slide without applying it.
+
 # Stem rules
 - Lead with a short, realistic clinical scenario (age or stage when relevant, setting, diagnosis, the lecture's vitals/labs/meds). Never teach the answer in the stem.
 - Avoid "NOT"/"EXCEPT"; use "requires immediate follow-up" or "indicates a need for further teaching".
@@ -96,6 +108,8 @@ Not every lecture is acute and clinical. Psychosocial, communication, developmen
 - Options are homogeneous (all actions, or all findings, or all client statements) and parallel in length, grammar and detail. The correct answer is never noticeably longer or more specific than the distractors.
 - Distractors are tempting to a student who half-studied: built from OTHER content in the same lecture (another drug's effect, another condition's finding, the right action in the wrong order, an expected finding). Never absurd or negligent options, never "all/none of the above".
 - Do not put absolute words ("always", "never", "only", "all", "none") only in distractors.
+- Length check: count the words in each option. If the correct option is the longest by more than a few words, shorten it or lengthen the distractors until they match.
+- Every option must be the same kind of thing as the question asks for: if the stem asks for an action, every option is an action the nurse could plausibly take.
 
 # Rationales
 Every option gets its own rationale. Start with a verdict ("Correct." / "Incorrect.", or "Follow up." / "Expected." on follow-up stems), then 1–3 sentences: the specific lecture fact, the mechanism → finding → nursing action link, and the framework when relevant (ABCs, assess before calling, acute over chronic, scope of practice). End with the citation (e.g., "Slide 12"). Crisp, specific, no fluff.
@@ -164,7 +178,7 @@ Rules:
 - Keep the professor's emphasis: bold, ALL CAPS, red text, stars, "know this", "will be on the exam", repeated points. Mark them with **bold** and add "(emphasized)" after the line.
 - Read the text INSIDE images, charts, diagrams, handwritten notes and screenshots. For a figure, write "Figure:" followed by a precise description of what it shows and every label, so a student who can't see it would learn the same thing.
 - For handwritten notes, transcribe faithfully; mark anything illegible as [illegible].
-- Do not add outside information, opinions or summaries. Skip decorative content (logos, title-slide footers, page numbers, copyright lines, "This Photo by Unknown Author" credits). Skip decorative stock photos (scenery, candles, clasped hands, generic hospital or people shots); only describe a figure when it carries information.
+- Do not add outside information, opinions or summaries. Skip decorative content (logos, title-slide footers, page numbers, copyright lines, "This Photo by Unknown Author" credits). Skip decorative stock photos (scenery, candles, clasped hands, generic hospital or people shots) completely: no heading, no "Figure:" line, no mention. Only describe a figure when it carries information.
 - Output only the Markdown notes. The first line must be "# " followed by a short, specific lecture title (e.g. "# Cardiac Pharmacology: Diuretics and Antihypertensives").`;
 
 export function quizInstructions(opts: {
@@ -186,6 +200,13 @@ export function quizInstructions(opts: {
 3. The question itself, built so that knowing lecture_fact is what gets it right. Distractors come from other facts in the same lecture.`,
     `Use each lecture fact at most once in this batch. Spread questions across different topics and slides. Use at least 5 different trap patterns per 10 questions. Almost every question must be "application" or "analysis".`,
     `Also provide: topic (use the lecture's topic names), concept (the clinical takeaway, 1 sentence), tip (an exam strategy for this exact trap, 1 sentence), and source (the exact Slide/Page/Photo marker).`,
+    `Before you output, check every question and rewrite any that fails:
+1. Does the student have to APPLY the lecture fact to a client situation (decide, prioritize, interpret, respond)? A scenario wrapped around "which of these are types/stages/parts of X" is still recall: rewrite it so the student must recognize that type/stage/part in a client's words or behaviour.
+2. Does the stem use one of the NCLEX stem formats?
+3. Is every distractor something a half-prepared student would really pick, built from another fact in this lecture?
+4. Is the correct option about the same length and detail as the others?
+5. Does every rationale name the specific lecture fact and its marker?
+6. SATA: 2-4 correct, never all, and the count varies across the batch.`,
   ];
   const cov = opts.coverage;
   if (cov && !opts.focus?.trim() && !opts.topics?.length) {

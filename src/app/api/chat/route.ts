@@ -1,5 +1,5 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import { client, MODEL_FAST, SYSTEM_BLOCKS, lectureBlock, errorResponse } from "@/lib/ai";
+import { client, baseFor, lectureBlock, errorResponse } from "@/lib/ai";
 import { TUTOR_INSTRUCTIONS } from "@/lib/prompts";
 import { checkRateLimit, MAX_NOTES_CHARS } from "@/lib/ratelimit";
 
@@ -32,11 +32,8 @@ export async function POST(req: Request) {
         : { role: m.role, content: m.content },
     );
     const stream = client.beta.messages.stream({
-      model: MODEL_FAST,
+      ...baseFor("chat"),
       max_tokens: 16000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      system: SYSTEM_BLOCKS,
       output_config: { effort: "low" },
       messages: history,
     });

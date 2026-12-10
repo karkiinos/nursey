@@ -4,17 +4,25 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import type { z } from "zod";
 import { NURSING_SYSTEM } from "./prompts";
 
-// 2-tier Claude routing (matches Sturse's cost-efficient architecture):
-// - MODEL_SMART (Sonnet 5.5): NCLEX quizzes, nursing study guides, slide/photo vision extraction
-// - MODEL_FAST  (Haiku 5.5):  Ask-My-Notes tutor chat & spaced-repetition flashcards (~20x cheaper)
-export const MODEL_SMART = process.env.NURSEY_MODEL || "claude-sonnet-5-5";
-export const MODEL_FAST = process.env.NURSEY_FAST_MODEL || "claude-haiku-5-5";
-export const MODEL = MODEL_SMART;
+// Model routing, one setting per step. Everything defaults to Haiku 5.5: tested on a
+// real 25-page lecture (End of Life Care, Dec 2026) it matched Sonnet 5.5 on study
+// guide and quiz quality at about 1/15th of the cost (~$0.03 vs ~$0.52 per lecture).
+// Any step can be moved to Sonnet with an env var, e.g. NURSELY_MODEL_QUIZ=claude-sonnet-5-5.
+// scripts/eval-lecture.ts re-runs that comparison on any lecture file.
+const HAIKU = "claude-haiku-5-5";
+export type Task = "extract" | "guide" | "fullguide" | "quiz" | "cards" | "chat";
 
-export type ModelTier = "smart" | "fast";
+const ENV: Record<Task, string | undefined> = {
+  extract: process.env.NURSELY_MODEL_EXTRACT,
+  guide: process.env.NURSELY_MODEL_GUIDE,
+  fullguide: process.env.NURSELY_MODEL_FULLGUIDE,
+  quiz: process.env.NURSELY_MODEL_QUIZ,
+  cards: process.env.NURSELY_MODEL_CARDS,
+  chat: process.env.NURSELY_MODEL_CHAT,
+};
 
-export function modelFor(tier: ModelTier) {
-  return tier === "fast" ? MODEL_FAST : MODEL_SMART;
+export function modelFor(task: Task) {
+  return ENV[task] || process.env.NURSELY_MODEL || HAIKU;
 }
 
 // Reads ANTHROPIC_API_KEY from .env.local / environment.
@@ -41,15 +49,15 @@ export const SYSTEM_BLOCKS: Anthropic.Beta.BetaTextBlockParam[] = [
   },
 ];
 
-// Shared request settings. Server-side fallbacks retry automatically if a
-// safety classifier misfires on clinical/medical content.
-function baseFor(tier: ModelTier) {
-  return {
-    model: modelFor(tier),
-    betas: ["server-side-fallback-2026-07-01"] as Anthropic.Beta.AnthropicBeta[],
-    fallbacks: "default" as const,
-    system: SYSTEM_BLOCKS,
-  };
+// Shared request settings. On Sonnet/Opus, server-side fallbacks retry automatically if
+// a safety classifier misfires on clinical/medical content. Haiku has no server-side
+// fallback, so it is sent without one.
+export function baseFor(task: Task) {
+  const model = modelFor(task);
+  const fallback = /sonnet|opus/.test(model)
+    ? { betas: ["server-side-fallback-2026-07-01"] as Anthropic.Beta.AnthropicBeta[], fallbacks: "default" as const }
+    : {};
+  return { model, ...fallback, system: SYSTEM_BLOCKS };
 }
 
 export class AIError extends Error {}
@@ -75,10 +83,10 @@ export async function generateText(
   content: Block[],
   effort: Effort,
   maxTokens = 64000,
-  tier: ModelTier = "smart",
+  task: Task = "extract",
 ) {
   const stream = client.beta.messages.stream({
-    ...baseFor(tier),
+    ...baseFor(task),
     max_tokens: maxTokens,
     output_config: { effort },
     messages: [{ role: "user", content }],
@@ -94,11 +102,11 @@ export async function generateJSON<S extends z.ZodType>(
   notes: string,
   instructions: string,
   effort: Effort,
+  task: Task,
   maxTokens = 64000,
-  tier: ModelTier = "smart",
 ): Promise<z.infer<S>> {
   const stream = client.beta.messages.stream({
-    ...baseFor(tier),
+    ...baseFor(task),
     max_tokens: maxTokens,
     output_config: { effort, format: betaZodOutputFormat(schema) },
     messages: [{ role: "user", content: [lectureBlock(notes), { type: "text", text: instructions }] }],
@@ -111,7 +119,7 @@ export async function generateJSON<S extends z.ZodType>(
 /** Streams long-form text written from the lecture (the full study guide). */
 export function streamFromLecture(notes: string, instructions: string, effort: Effort, maxTokens = 32000) {
   return client.beta.messages.stream({
-    ...baseFor("smart"),
+    ...baseFor("fullguide"),
     max_tokens: maxTokens,
     output_config: { effort },
     messages: [{ role: "user", content: [lectureBlock(notes), { type: "text", text: instructions }] }],

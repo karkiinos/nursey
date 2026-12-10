@@ -26,10 +26,9 @@ export async function POST(req: Request) {
         Array.isArray(avoid) ? avoid.slice(0, 200) : [],
         typeof course === "string" ? course.slice(0, 60) : undefined,
       ),
-      // Smart tier: the fast model wrote the "What is X? / Low X" cards students called generic.
       "low",
+      "cards",
       24000,
-      "smart",
     );
     return Response.json({ cards });
   } catch (err) {

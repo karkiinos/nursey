@@ -17,7 +17,7 @@ export async function POST(req: Request) {
       return Response.json({ error: "Please upload at most 15 files per lecture." }, { status: 400 });
     }
     const blocks = await filesToBlocks(files, photoStart ?? 1);
-    const notes = await generateText([...blocks, { type: "text", text: EXTRACT_INSTRUCTIONS }], "medium");
+    const notes = await generateText([...blocks, { type: "text", text: EXTRACT_INSTRUCTIONS }], "low", 64000, "extract");
     const title = notes.match(/^#\s+(.+)$/m)?.[1]?.trim() || "Untitled lecture";
     return Response.json({ notes, title });
   } catch (err) {

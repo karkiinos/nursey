@@ -23,6 +23,7 @@ export interface StudentProfile {
   sharedQuizzesTaken: number;
   streakDays: number;
   lastStudyDate?: string;
+  heardFrom?: string; // answer to the one-time "Where did you hear about Nursely?" question
 }
 
 export const PRICING = {

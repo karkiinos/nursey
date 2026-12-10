@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useStudentProfile } from "@/lib/plans";
 import Navbar, { NurseyLogo } from "./Navbar";
+import HeardFromModal from "./HeardFromModal";
 
 const WORKSPACE_ROUTES = ["/calendar", "/library", "/review", "/cards", "/upload", "/lecture", "/quiz", "/account"];
 
@@ -230,6 +231,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           )}
 
           <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-7 sm:px-10 sm:py-12">{children}</main>
+          <HeardFromModal />
         </div>
 
         {/* What's new modal */}

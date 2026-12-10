@@ -37,9 +37,9 @@ export async function POST(req: Request) {
         course: typeof body.course === "string" ? body.course.slice(0, 60) : undefined,
         coverage: cleanCoverage(body.coverage),
       }),
-      "high",
+      "medium",
+      "quiz",
       64000,
-      "smart",
     );
     const valid = validateQuizBatch(questions, body.notes);
     return Response.json({ questions: valid });
