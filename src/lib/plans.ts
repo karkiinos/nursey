@@ -134,7 +134,7 @@ export function readProfile(): StudentProfile {
   }
 }
 
-export function updateProfile(patch: Partial<StudentProfile>): StudentProfile {
+export function updateProfile(patch: Partial<Omit<StudentProfile, "plan" | "billingCycle">>): StudentProfile {
   const next = { ...readProfile(), ...patch };
   if (typeof window !== "undefined") {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
@@ -156,14 +156,74 @@ export function recordStudyActivity() {
   updateProfile({ streakDays, lastStudyDate: today, studyDates });
 }
 
+// ---- Account (server truth) ----
+// Plan, email and "signed in" come from /api/me (Supabase + Stripe), never from localStorage,
+// so nobody can make themselves Pro by editing the browser. Everything else in StudentProfile
+// (name, school, theme, streaks) is a per-device preference.
+
+export interface AccountState {
+  loaded: boolean;
+  configured: boolean;
+  signedIn: boolean;
+  email: string;
+  memberSince: string | null;
+  plan: PlanId;
+  billingCycle: BillingCycle | null;
+  status: string | null;
+  paymentProblem: boolean;
+  currentPeriodEnd: string | null;
+  cancelAtPeriodEnd: boolean;
+  hasBilling: boolean;
+  usage: { period: string; lectures: number; tutorMessages: number; generations: number } | null;
+}
+
+const EMPTY_ACCOUNT: AccountState = {
+  loaded: false,
+  configured: false,
+  signedIn: false,
+  email: "",
+  memberSince: null,
+  plan: "free",
+  billingCycle: null,
+  status: null,
+  paymentProblem: false,
+  currentPeriodEnd: null,
+  cancelAtPeriodEnd: false,
+  hasBilling: false,
+  usage: null,
+};
+
+let account: AccountState = EMPTY_ACCOUNT;
+let accountRequest: Promise<AccountState> | null = null;
+
+/** Re-reads the account from the server (after login, logout, checkout). */
+export function refreshAccount(): Promise<AccountState> {
+  if (typeof window === "undefined") return Promise.resolve(account);
+  accountRequest = fetch("/api/me", { cache: "no-store" })
+    .then((r) => (r.ok ? r.json() : {}))
+    .catch(() => ({}))
+    .then((data) => {
+      account = { ...EMPTY_ACCOUNT, ...data, loaded: true };
+      window.dispatchEvent(new Event(EVENT_NAME));
+      return account;
+    });
+  return accountRequest;
+}
+
 export function useStudentProfile() {
-  const [profile, setProfile] = useState<StudentProfile>(DEFAULT_PROFILE);
+  const [local, setLocal] = useState<StudentProfile>(DEFAULT_PROFILE);
+  const [acct, setAcct] = useState<AccountState>(account);
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
-    setProfile(readProfile());
+    setLocal(readProfile());
+    setAcct(account);
     setHydrated(true);
-    const sync = () => setProfile(readProfile());
+    if (!accountRequest) refreshAccount();
+    const sync = () => {
+      setLocal(readProfile());
+      setAcct(account);
+    };
     window.addEventListener(EVENT_NAME, sync);
     window.addEventListener("storage", sync);
     return () => {
@@ -172,11 +232,24 @@ export function useStudentProfile() {
     };
   }, []);
 
+  const plan: PlanId = acct.plan === "pro" ? "pro" : "free";
+  const profile: StudentProfile = {
+    ...local,
+    plan,
+    billingCycle: acct.billingCycle ?? local.billingCycle,
+    signedIn: acct.configured ? acct.signedIn : local.signedIn,
+    email: acct.email || local.email,
+    memberSince: acct.memberSince
+      ? new Date(acct.memberSince).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+      : local.memberSince,
+  };
+
   return {
     profile,
+    account: acct,
     hydrated,
-    limits: PRICING[profile.plan].limits,
-    isPro: profile.plan === "pro",
+    limits: PRICING[plan].limits,
+    isPro: plan === "pro",
     update: updateProfile,
   };
 }

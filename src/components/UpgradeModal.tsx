@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { GATE_COPY, PRICING, useStudentProfile, type BillingCycle, type GateFeature } from "@/lib/plans";
+import { GATE_COPY, PRICING, type BillingCycle, type GateFeature } from "@/lib/plans";
+import { startCheckout } from "@/lib/billing";
 
 export default function UpgradeModal({
   feature,
@@ -10,13 +11,20 @@ export default function UpgradeModal({
   feature: GateFeature;
   onClose: () => void;
 }) {
-  const { update } = useStudentProfile();
   const [cycle, setCycle] = useState<BillingCycle>("yearly");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   const copy = GATE_COPY[feature];
 
-  const activateDemoPro = () => {
-    update({ plan: "pro", billingCycle: cycle });
-    onClose();
+  // Real payment: Stripe Checkout. Pro switches on when Stripe confirms the subscription.
+  const upgrade = async () => {
+    setBusy(true);
+    setError("");
+    const err = await startCheckout(cycle);
+    if (err) {
+      setError(err);
+      setBusy(false);
+    }
   };
 
   return (
@@ -64,11 +72,13 @@ export default function UpgradeModal({
           </ul>
 
           <div className="space-y-2 pt-1">
+            {error && <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">{error}</p>}
             <button
-              onClick={activateDemoPro}
-              className="btn-pink w-full rounded-2xl py-3 text-sm font-bold"
+              onClick={upgrade}
+              disabled={busy}
+              className="btn-pink w-full rounded-2xl py-3 text-sm font-bold disabled:opacity-50"
             >
-              {cycle === "yearly"
+              {busy ? "Opening secure checkout…" : cycle === "yearly"
                 ? `Unlock Future RN Pro — $${PRICING.pro.priceYearlyTotal}/yr`
                 : `Unlock Future RN Pro — $${PRICING.pro.priceMonthly}/mo`}
             </button>

@@ -1,9 +1,10 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "@/lib/db";
-import { PRICING, useStudentProfile, type BillingCycle, type StudentProfile, type ThemeLook } from "@/lib/plans";
+import { PRICING, refreshAccount, useStudentProfile, type BillingCycle, type StudentProfile, type ThemeLook } from "@/lib/plans";
+import { openBillingPortal, signOut, startCheckout } from "@/lib/billing";
 
 const PROGRAMS: StudentProfile["program"][] = ["BSN", "ADN", "ABSN", "LPN/LVN", "MSN"];
 
@@ -16,16 +17,51 @@ const THEME_SWATCHES: { id: ThemeLook; label: string; bg: string; ring: string }
 
 export default function SettingsPage() {
   const router = useRouter();
-  const { profile, limits, isPro, update } = useStudentProfile();
+  const { profile, account, limits, isPro, update } = useStudentProfile();
   const lectureCount = useLiveQuery(() => db.lectures.count(), []) ?? 0;
 
   const [selectedCycle, setSelectedCycle] = useState<BillingCycle>(profile.billingCycle || "yearly");
   const [editingProfile, setEditingProfile] = useState(false);
   const [name, setName] = useState(profile.name);
-  const [email, setEmail] = useState(profile.email);
   const [school, setSchool] = useState(profile.school);
   const [program, setProgram] = useState<StudentProfile["program"]>(profile.program);
   const [gradYear, setGradYear] = useState(profile.gradYear);
+
+  const [billingBusy, setBillingBusy] = useState(false);
+  const [billingError, setBillingError] = useState("");
+  const [welcome, setWelcome] = useState<"syncing" | "done" | null>(null);
+
+  // Back from Stripe Checkout: confirm the payment with Stripe, then show Pro straight away.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const sessionId = params.get("session_id");
+    if (params.get("checkout") !== "success" || !sessionId) return;
+    setWelcome("syncing");
+    window.history.replaceState(null, "", "/account");
+    fetch("/api/stripe/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sessionId }),
+    })
+      .catch(() => null)
+      .then(() => refreshAccount())
+      .then(() => setWelcome("done"));
+  }, []);
+
+  const billing = async (action: () => Promise<string | null>) => {
+    setBillingBusy(true);
+    setBillingError("");
+    const err = await action();
+    if (err) {
+      setBillingError(err);
+      setBillingBusy(false);
+    }
+  };
+
+  const tutorUsed = account.usage?.tutorMessages ?? profile.tutorMessagesUsed;
+  const renewDate = account.currentPeriodEnd
+    ? new Date(account.currentPeriodEnd).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })
+    : null;
 
   const initial = (profile.name || profile.email || "N").trim().charAt(0).toUpperCase();
 
@@ -33,7 +69,6 @@ export default function SettingsPage() {
     e.preventDefault();
     update({
       name: name.trim() || "Future RN",
-      email: email.trim(),
       school: school.trim(),
       program,
       gradYear: gradYear.trim() || "2027",
@@ -41,9 +76,10 @@ export default function SettingsPage() {
     setEditingProfile(false);
   };
 
-  const logout = () => {
-    update({ signedIn: false });
+  const logout = async () => {
+    await signOut();
     router.push("/");
+    router.refresh();
   };
 
   return (
@@ -74,12 +110,6 @@ export default function SettingsPage() {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Name"
-                  className="w-full rounded-xl border border-brand-200 bg-white px-3 py-2"
-                />
-                <input
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Email"
                   className="w-full rounded-xl border border-brand-200 bg-white px-3 py-2"
                 />
                 <input
@@ -208,23 +238,49 @@ export default function SettingsPage() {
             {isPro ? (
               <button
                 type="button"
-                onClick={() => update({ plan: "free" })}
-                className="rounded-full btn-soft px-5 py-2.5 text-xs font-bold text-ink"
+                disabled={billingBusy}
+                onClick={() => billing(openBillingPortal)}
+                className="rounded-full btn-soft px-5 py-2.5 text-xs font-bold text-ink disabled:opacity-50"
               >
-                Switch to Starter
+                {billingBusy ? "Opening…" : "Manage billing or cancel"}
               </button>
             ) : (
               <button
                 type="button"
-                onClick={() => update({ plan: "pro", billingCycle: selectedCycle })}
-                className="btn-pink rounded-full px-5 py-2.5 text-xs font-bold"
+                disabled={billingBusy}
+                onClick={() => billing(() => startCheckout(selectedCycle))}
+                className="btn-pink rounded-full px-5 py-2.5 text-xs font-bold disabled:opacity-50"
               >
-                {selectedCycle === "yearly"
+                {billingBusy ? "Opening secure checkout…" : selectedCycle === "yearly"
                   ? `Upgrade to Pro · $${PRICING.pro.priceYearlyMonthly}/mo`
                   : `Upgrade to Pro · $${PRICING.pro.priceMonthly} a month`}
               </button>
             )}
           </div>
+
+          {welcome && (
+            <p className="mt-4 rounded-xl bg-brand-50 px-3 py-2.5 text-xs font-semibold text-brand-800">
+              {welcome === "syncing"
+                ? "Confirming your payment with Stripe…"
+                : isPro
+                  ? "🎉 Welcome to Future RN Pro! Everything is unlocked."
+                  : "Payment received. Your Pro plan will switch on in a moment — refresh this page if it doesn't."}
+            </p>
+          )}
+          {account.paymentProblem && (
+            <p className="mt-4 rounded-xl bg-rose-50 px-3 py-2.5 text-xs font-semibold text-rose-700">
+              Your last payment didn&apos;t go through. Tap “Manage billing” to update your card and keep Pro.
+            </p>
+          )}
+          {billingError && (
+            <p className="mt-4 rounded-xl bg-rose-50 px-3 py-2.5 text-xs font-medium text-rose-700">{billingError}</p>
+          )}
+          {isPro && renewDate && (
+            <p className="mt-4 text-xs text-ink-soft">
+              {account.billingCycle === "monthly" ? "Monthly" : "Yearly"} plan ·{" "}
+              {account.cancelAtPeriodEnd ? `Cancelled — Pro stays on until ${renewDate}` : `Renews ${renewDate}`}
+            </p>
+          )}
 
           <div className="mt-5 space-y-5 text-xs">
             {isPro ? (
@@ -233,7 +289,7 @@ export default function SettingsPage() {
                 <ul className="mt-2 space-y-1.5 text-ink">
                   <li>✓ <strong>Unlimited lectures</strong> ({lectureCount}/{limits.maxLectures} uploaded this month)</li>
                   <li>✓ <strong>Up to 100 fresh NCLEX MC &amp; SATA questions</strong> per lecture with every-option rationales</li>
-                  <li>✓ <strong>Ask My Notes tutor</strong> ({profile.tutorMessagesUsed}/{limits.maxTutorMessages} chats used this month)</li>
+                  <li>✓ <strong>Ask My Notes tutor</strong> ({tutorUsed}/{limits.maxTutorMessages} chats used this month)</li>
                   <li>✓ <strong>Exam Review</strong> across up to 10 lectures &amp; <strong>Quiz My Gaps</strong></li>
                   <li>✓ <strong>Every topic in Learn</strong>, <strong>Listen</strong> audio read-aloud &amp; cohort share links</li>
                 </ul>
@@ -245,7 +301,7 @@ export default function SettingsPage() {
                   <ul className="mt-2 space-y-1.5 text-ink-soft">
                     <li>✓ 1 lecture upload ({lectureCount}/{limits.maxLectures} used)</li>
                     <li>✓ 1 NCLEX practice quiz (up to 20 questions with every-option rationales)</li>
-                    <li>✓ Ask My Notes ({profile.tutorMessagesUsed}/{limits.maxTutorMessages} chats), study guides &amp; flashcards</li>
+                    <li>✓ Ask My Notes ({tutorUsed}/{limits.maxTutorMessages} chats), study guides &amp; flashcards</li>
                     <li>✓ Learn (Beta): 2 clinical topics per lecture</li>
                   </ul>
                 </div>
@@ -265,15 +321,13 @@ export default function SettingsPage() {
               </>
             )}
 
+            {!isPro && (
             <div>
               <div className="text-[10px] font-extrabold uppercase tracking-wider text-ink-mute">Select plan</div>
               <div className="mt-2.5 grid gap-3 sm:grid-cols-2">
                 <button
                   type="button"
-                  onClick={() => {
-                    setSelectedCycle("monthly");
-                    if (isPro) update({ billingCycle: "monthly" });
-                  }}
+                  onClick={() => setSelectedCycle("monthly")}
                   className={`rounded-2xl border-2 p-4 text-center transition ${
                     selectedCycle === "monthly"
                       ? "border-brand-600 bg-brand-50/60"
@@ -290,10 +344,7 @@ export default function SettingsPage() {
 
                 <button
                   type="button"
-                  onClick={() => {
-                    setSelectedCycle("yearly");
-                    if (isPro) update({ billingCycle: "yearly" });
-                  }}
+                  onClick={() => setSelectedCycle("yearly")}
                   className={`rounded-2xl border-2 p-4 text-center transition ${
                     selectedCycle === "yearly"
                       ? "border-brand-600 bg-brand-50/60"
@@ -317,6 +368,7 @@ export default function SettingsPage() {
                 Cancel anytime · Your lectures, notes, and flashcards always stay put.
               </p>
             </div>
+            )}
           </div>
         </section>
       </div>

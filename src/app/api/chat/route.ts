@@ -2,6 +2,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { client, baseFor, lectureBlock, errorResponse } from "@/lib/ai";
 import { TUTOR_INSTRUCTIONS } from "@/lib/prompts";
 import { checkRateLimit, MAX_NOTES_CHARS } from "@/lib/ratelimit";
+import { guardAI } from "@/lib/account";
 
 export const maxDuration = 300;
 
@@ -11,6 +12,8 @@ type Turn = { role: "user" | "assistant"; content: string };
 export async function POST(req: Request) {
   const limited = checkRateLimit(req);
   if (limited) return limited;
+  const denied = await guardAI("tutor");
+  if (denied) return denied;
   try {
     const { notes, messages } = (await req.json()) as { notes: string; messages: Turn[] };
     if (typeof notes !== "string" || !notes.trim() || notes.length > MAX_NOTES_CHARS) {

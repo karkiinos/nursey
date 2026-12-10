@@ -1,0 +1,39 @@
+"use client";
+import type { BillingCycle } from "./plans";
+import { refreshAccount } from "./plans";
+import { supabaseBrowser, supabaseConfigured } from "./supabase/browser";
+
+async function post(path: string, body: unknown = {}) {
+  const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  return { ok: res.ok, status: res.status, data } as { ok: boolean; status: number; data: { url?: string; error?: string; code?: string } };
+}
+
+/** Sends the student to Stripe Checkout for Pro. Not signed in → sign-up page first. Returns an error message or null. */
+export async function startCheckout(cycle: BillingCycle): Promise<string | null> {
+  const { ok, data } = await post("/api/stripe/checkout", { cycle });
+  if (ok && data.url) {
+    window.location.href = data.url;
+    return null;
+  }
+  if (data.code === "login_required") {
+    window.location.href = `/signup?next=${encodeURIComponent("/pricing")}`;
+    return null;
+  }
+  return data.error || "Couldn't open checkout. Please try again.";
+}
+
+/** Opens the Stripe Customer Portal (change card, switch monthly/yearly, cancel). */
+export async function openBillingPortal(): Promise<string | null> {
+  const { ok, data } = await post("/api/stripe/portal");
+  if (ok && data.url) {
+    window.location.href = data.url;
+    return null;
+  }
+  return data.error || "Couldn't open billing. Please try again.";
+}
+
+export async function signOut() {
+  if (supabaseConfigured) await supabaseBrowser().auth.signOut();
+  await refreshAccount();
+}

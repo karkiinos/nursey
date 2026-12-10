@@ -26,9 +26,25 @@ Read this first, then README.md and RESEARCH.md.
 
 ## Stack
 - Next.js 15 (App Router) + React 19 + Tailwind 4, TypeScript.
-- Data lives in the browser (IndexedDB via Dexie): `src/lib/db.ts`. No server database, no login.
+- Lecture data lives in the browser (IndexedDB via Dexie): `src/lib/db.ts`. Accounts and the paid plan live on the server (Supabase + Stripe, see "Accounts & payments" below).
 - AI: Anthropic Claude via `@anthropic-ai/sdk` (server-side only). Default model `claude-opus-5-5`, override with `NURSEY_MODEL`. Uses structured outputs (`betaZodOutputFormat`), prompt caching on the lecture text, and server-side refusal fallbacks (`server-side-fallback-2026-07-01`, `fallbacks: "default"`).
 - `package.json` has an `overrides` pin for `magic-string@^0.30` because Node 22.11 can't `require()` the newer ESM-only version that Tailwind pulls in. Keep it unless Node is upgraded to 22.12+.
+
+## Accounts & payments (Supabase + Stripe, Dec 2026)
+- **Accounts**: Supabase Auth, email + password, email confirmation and password reset (`AuthCard.tsx`, `/auth/callback` route, `/reset-password`). The fake Google button and the "sigma" Pro backdoor were removed.
+- **Database**: one table, `profiles` (`supabase/schema.sql`; paste it into Supabase → SQL Editor). It holds plan, billing cycle, Stripe customer/subscription ids, subscription status, renewal date and this month's AI usage. Students can only *read* their own row (RLS); only the server (service-role key) writes it.
+- **Where "Pro" comes from**: `/api/me` reads the profile. `useStudentProfile()` (`plans.ts`) takes `plan`, `billingCycle`, `signedIn` and `email` from there, never from localStorage; `updateProfile` can't set plan. Name, school, theme and streaks stay per-device in localStorage.
+- **Server-side limits** (`src/lib/account.ts`, `guardAI`): every AI route (`/api/extract|guide|fullguide|quiz|flashcards|chat`) needs a signed-in student and uses a monthly quota: new lectures (free 1 / Pro 35), tutor messages (5 / 300), other generations (30 / 1000). Counted atomically by the `use_quota` SQL function; a failed upload is refunded. Without Supabase keys (local dev) these checks are skipped.
+- **Page guard**: `middleware.ts` refreshes the login cookie and sends signed-out visitors from /calendar, /library, /review, /cards, /upload, /account to /login. /lecture and /quiz stay open for the sample lecture. The webhook path skips `APP_PASSWORD`.
+- **Stripe** (`src/lib/stripe.ts`, `src/app/api/stripe/*`):
+  - Prices are found by lookup key (`nursely_pro_monthly` $14.99, `nursely_pro_yearly` $99), created by `node scripts/stripe-setup.mjs`, which also sets up the Customer Portal (cancel at period end, switch monthly/yearly, update card, invoices). Run it once per Stripe account and mode.
+  - `checkout`: Stripe Checkout (subscription). Creates or reuses the Stripe customer, tagged with the Supabase user id.
+  - `portal`: Stripe Customer Portal ("Manage billing or cancel" on /account and /pricing).
+  - `webhook`: verifies the signature with `STRIPE_WEBHOOK_SECRET`, re-reads the subscription from Stripe and copies it onto the profile (`syncSubscription`). Handles checkout.session.completed, customer.subscription.created/updated/deleted/paused/resumed, invoice.paid, invoice.payment_failed. Status active/trialing/past_due = Pro (past_due shows a "fix your card" warning while Stripe retries); canceled/unpaid = Free.
+  - `sync`: called by /account right after Checkout returns, so Pro shows at once even if the webhook is late.
+- **Env vars**: see `.env.example` (NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, optional NEXT_PUBLIC_SITE_URL).
+- **Local webhook testing**: `stripe listen --forward-to localhost:3000/api/stripe/webhook`, and put the printed `whsec_…` into STRIPE_WEBHOOK_SECRET. Test card 4242 4242 4242 4242, any future date, any CVC.
+- **Going live (not done yet)**: add the same env vars in Vercel (live keys), run `stripe-setup.mjs` with the live key, add a webhook endpoint in the Stripe dashboard for `https://<site>/api/stripe/webhook` with the events above, set Supabase → Authentication → URL Configuration (Site URL, plus redirect URL `https://<site>/auth/callback`), and set up a custom SMTP sender in Supabase (the built-in one only sends a few emails per hour).
 
 ## Map of the code
 - `src/lib/prompts.ts`: THE important file. Nursing item-writing rules (NCLEX Client Needs, clinical judgment model, stem patterns, prioritization/delegation logic, option and rationale rules) plus the instructions for extraction, guide, quiz, flashcards and tutor.

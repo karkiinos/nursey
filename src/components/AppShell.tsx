@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useStudentProfile } from "@/lib/plans";
+import { signOut } from "@/lib/billing";
 import Navbar, { NurseyLogo } from "./Navbar";
 import HeardFromModal from "./HeardFromModal";
 
@@ -11,7 +12,7 @@ const WORKSPACE_ROUTES = ["/calendar", "/library", "/review", "/cards", "/upload
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const router = useRouter();
-  const { profile, hydrated, update } = useStudentProfile();
+  const { profile, hydrated } = useStudentProfile();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [whatsNewOpen, setWhatsNewOpen] = useState(false);
@@ -25,7 +26,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     document.documentElement.setAttribute("data-theme", profile.theme || "blush");
   }, [profile.theme, hydrated]);
 
-  const isAuthPage = path === "/login" || path === "/signup";
+  const isAuthPage = path === "/login" || path === "/signup" || path === "/reset-password";
   if (isAuthPage) return <>{children}</>;
 
   const isWorkspaceRoute = WORKSPACE_ROUTES.some((r) => path === r || path.startsWith(r + "/"));
@@ -34,9 +35,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     const initial = (profile.name || profile.email || "N").trim().charAt(0).toUpperCase();
     const displayHandle = profile.email || profile.name || "Future RN";
 
-    const logout = () => {
-      update({ signedIn: false });
+    const logout = async () => {
+      await signOut();
       router.push("/");
+      router.refresh();
     };
 
     const navItems = [

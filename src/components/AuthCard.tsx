@@ -1,10 +1,15 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { updateProfile } from "@/lib/plans";
-import { db, seedSampleLecture } from "@/lib/db";
+import { readProfile, refreshAccount, updateProfile } from "@/lib/plans";
+import { supabaseBrowser, supabaseConfigured } from "@/lib/supabase/browser";
 import { NurseyLogo } from "./Navbar";
+
+function nextPath() {
+  const n = new URLSearchParams(window.location.search).get("next") || "/calendar";
+  return n.startsWith("/") && !n.startsWith("//") ? n : "/calendar";
+}
 
 export default function AuthCard({ initialMode }: { initialMode: "login" | "signup" }) {
   const router = useRouter();
@@ -12,43 +17,37 @@ export default function AuthCard({ initialMode }: { initialMode: "login" | "sign
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
-  const [forgotSent, setForgotSent] = useState(false);
+  const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const finishAuth = (userEmail: string, fallbackName: string) => {
-    const derivedName = userEmail ? userEmail.split("@")[0].replace(/[._-]+/g, " ") : fallbackName;
-    const prettyName = derivedName.charAt(0).toUpperCase() + derivedName.slice(1);
-    updateProfile({
-      email: userEmail || "student@nursingschool.edu",
-      name: prettyName || "Future RN",
-      signedIn: true,
-    });
-    router.push("/calendar");
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("error") === "link") {
+      setError("That email link has expired or was already used. Please try again.");
+    }
+  }, []);
+
+  const finishAuth = async (userEmail: string) => {
+    // Friendly display name from the email, unless the student already set one on this device.
+    const current = readProfile();
+    if (!current.name || current.name === "Future RN") {
+      const derived = userEmail.split("@")[0].replace(/[._-]+/g, " ");
+      updateProfile({ name: derived.charAt(0).toUpperCase() + derived.slice(1) || "Future RN" });
+    }
+    await refreshAccount();
+    router.push(nextPath());
+    router.refresh();
   };
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    setNotice("");
     const trimmedEmail = email.trim();
-
-    if (trimmedEmail.toLowerCase() === "sigma" && password === "sigma") {
-      setBusy(true);
-      updateProfile({
-        email: "sigma@nursey.test",
-        name: "Sigma Tester",
-        school: "Nursely QA School of Nursing",
-        plan: "pro",
-        billingCycle: "yearly",
-        signedIn: true,
-      });
-      if ((await db.lectures.count()) === 0) {
-        await seedSampleLecture();
-      }
-      router.push("/calendar");
+    if (!supabaseConfigured) {
+      setError("Accounts aren't switched on yet. Please try again soon.");
       return;
     }
-
     if (!trimmedEmail || !trimmedEmail.includes("@")) {
       setError("Please enter a valid email address.");
       return;
@@ -58,16 +57,60 @@ export default function AuthCard({ initialMode }: { initialMode: "login" | "sign
       return;
     }
     setBusy(true);
-    setTimeout(() => {
-      finishAuth(trimmedEmail, "Future RN");
-    }, 250);
+    const supabase = supabaseBrowser();
+    try {
+      if (mode === "signup") {
+        const { data, error: err } = await supabase.auth.signUp({
+          email: trimmedEmail,
+          password,
+          options: { emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath())}` },
+        });
+        if (err) throw err;
+        if (!data.session) {
+          setNotice(`Almost there! We sent a confirmation link to ${trimmedEmail}. Open it to finish creating your account.`);
+          return;
+        }
+        await finishAuth(trimmedEmail);
+      } else {
+        const { error: err } = await supabase.auth.signInWithPassword({ email: trimmedEmail, password });
+        if (err) throw err;
+        await finishAuth(trimmedEmail);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setError(
+        /invalid login credentials/i.test(msg)
+          ? "That email and password don't match. Try again or reset your password."
+          : /email not confirmed/i.test(msg)
+            ? "Please confirm your email first. Check your inbox for the link."
+            : /already registered/i.test(msg)
+              ? "There's already an account with that email. Log in instead."
+              : msg,
+      );
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const onGoogle = () => {
+  const onForgot = async () => {
+    setError("");
+    setNotice("");
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail.includes("@")) {
+      setError("Type your email above first, then tap Forgot password.");
+      return;
+    }
+    if (!supabaseConfigured) {
+      setError("Accounts aren't switched on yet. Please try again soon.");
+      return;
+    }
     setBusy(true);
-    setTimeout(() => {
-      finishAuth("future.rn@gmail.com", "Future RN");
-    }, 250);
+    const { error: err } = await supabaseBrowser().auth.resetPasswordForEmail(trimmedEmail, {
+      redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
+    });
+    setBusy(false);
+    if (err) setError(err.message);
+    else setNotice(`If there's an account for ${trimmedEmail}, a password reset link is on its way.`);
   };
 
   const isSignup = mode === "signup";
@@ -134,7 +177,7 @@ export default function AuthCard({ initialMode }: { initialMode: "login" | "sign
             <div className="text-right">
               <button
                 type="button"
-                onClick={() => setForgotSent(true)}
+                onClick={onForgot}
                 className="text-xs font-semibold text-brand-600 hover:underline"
               >
                 Forgot password?
@@ -142,11 +185,7 @@ export default function AuthCard({ initialMode }: { initialMode: "login" | "sign
             </div>
           )}
 
-          {forgotSent && !isSignup && (
-            <p className="rounded-xl bg-brand-50 px-3 py-2 text-xs text-brand-800">
-              Password reset link ready — once Supabase Auth is connected, we&apos;ll email your reset link to {email || "your inbox"}.
-            </p>
-          )}
+          {notice && <p className="rounded-xl bg-brand-50 px-3 py-2 text-xs text-brand-800">{notice}</p>}
 
           {error && <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">{error}</p>}
 
@@ -155,7 +194,7 @@ export default function AuthCard({ initialMode }: { initialMode: "login" | "sign
             disabled={busy}
             className="btn-pink w-full rounded-full py-3 text-sm font-bold disabled:opacity-50"
           >
-            {busy ? "Signing you in…" : isSignup ? "Create account" : "Log in"}
+            {busy ? "One moment…" : isSignup ? "Create account" : "Log in"}
           </button>
 
           {isSignup && (
@@ -167,47 +206,18 @@ export default function AuthCard({ initialMode }: { initialMode: "login" | "sign
           )}
         </form>
 
-        <div className="my-5 flex items-center gap-3 text-[11px] font-bold uppercase tracking-wider text-ink-mute">
-          <div className="h-px flex-1 bg-brand-100" />
-          <span>or</span>
-          <div className="h-px flex-1 bg-brand-100" />
-        </div>
-
-        <button
-          type="button"
-          disabled={busy}
-          onClick={onGoogle}
-          className="flex w-full items-center justify-center gap-2.5 rounded-full btn-soft py-2.5 text-sm font-bold text-ink transition disabled:opacity-50"
-        >
-          <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden>
-            <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.44a5.5 5.5 0 0 1-2.39 3.61v3h3.87c2.26-2.08 3.57-5.15 3.57-8.64Z" />
-            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.9l-3.87-3c-1.07.72-2.45 1.14-4.06 1.14-3.12 0-5.77-2.11-6.72-4.96H1.28v3.1A12 12 0 0 0 12 24Z" />
-            <path fill="#FBBC05" d="M5.28 14.28A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.38-2.28v-3.1H1.28A12 12 0 0 0 0 12c0 1.94.46 3.77 1.28 5.38l4-3.1Z" />
-            <path fill="#EA4335" d="M12 4.76c1.76 0 3.34.6 4.58 1.79l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.28 6.62l4 3.1C6.23 6.87 8.88 4.76 12 4.76Z" />
-          </svg>
-          Continue with Google
-        </button>
-
-        {!isSignup && (
-          <p className="mt-3 text-center text-[11px] leading-relaxed text-ink-mute">
-            New to Nursely? Continuing with Google creates an account, and you agree to the{" "}
-            <Link href="/terms" className="underline hover:text-brand-700">Terms of Service</Link> and{" "}
-            <Link href="/privacy" className="underline hover:text-brand-700">Privacy Policy</Link>.
-          </p>
-        )}
-
         <div className="mt-6 border-t border-brand-100 pt-5 text-center text-sm text-ink-soft">
           {isSignup ? (
             <>
               Already have an account?{" "}
-              <button type="button" onClick={() => setMode("login")} className="font-bold text-brand-700 hover:underline">
+              <button type="button" onClick={() => { setMode("login"); setNotice(""); setError(""); }} className="font-bold text-brand-700 hover:underline">
                 Log in
               </button>
             </>
           ) : (
             <>
               Don&apos;t have an account?{" "}
-              <button type="button" onClick={() => setMode("signup")} className="font-bold text-brand-700 hover:underline">
+              <button type="button" onClick={() => { setMode("signup"); setNotice(""); setError(""); }} className="font-bold text-brand-700 hover:underline">
                 Sign up
               </button>
             </>
