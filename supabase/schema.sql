@@ -26,6 +26,12 @@ alter table public.profiles enable row level security;
 drop policy if exists "read own profile" on public.profiles;
 create policy "read own profile" on public.profiles for select using (auth.uid() = id);
 
+-- Explicit table permissions, so this works even when the project was created with
+-- "Grant API access to new tables automatically" switched off.
+grant usage on schema public to anon, authenticated, service_role;
+grant select on public.profiles to authenticated;
+grant all on public.profiles to service_role;
+
 -- Make a profile row for every new account.
 create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path = '' as $$
