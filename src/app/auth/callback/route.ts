@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase/server";
 
-// Links in Supabase emails (confirm sign-up, reset password) land here with ?code=...
+// Links in Supabase emails (confirm sign-up, reset password) and "Continue with Google" land here with ?code=...
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const code = url.searchParams.get("code");
