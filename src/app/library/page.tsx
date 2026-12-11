@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, seedSampleLecture } from "@/lib/db";
+import { createFolder, db, moveLecture, seedSampleLecture } from "@/lib/db";
 import { createLecture } from "@/lib/client";
 import { courseBadgeClass, NURSING_COURSES, useStudentProfile } from "@/lib/plans";
 import UpgradeModal from "@/components/UpgradeModal";
@@ -22,6 +22,7 @@ export default function LibraryPage() {
   const router = useRouter();
   const { limits, isPro } = useStudentProfile();
   const lectures = useLiveQuery(() => db.lectures.orderBy("createdAt").reverse().toArray(), []);
+  const folders = useLiveQuery(() => db.folders.orderBy("createdAt").toArray(), []);
   const qCounts = useLiveQuery(async () => {
     const m: Record<string, number> = {};
     await db.questions.each((q) => (m[q.lectureId] = (m[q.lectureId] || 0) + (q.flagged ? 0 : 1)));
@@ -37,8 +38,10 @@ export default function LibraryPage() {
   const [pasteCourse, setPasteCourse] = useState<string>("Med-Surg");
   const [pasteText, setPasteText] = useState("");
   const [upgradeOpen, setUpgradeOpen] = useState(false);
+  const [folderFormOpen, setFolderFormOpen] = useState(false);
+  const [folderName, setFolderName] = useState("");
 
-  if (!lectures) return null;
+  if (!lectures || !folders) return null;
 
   const atLimit = !isPro && lectures.length >= limits.maxLectures;
 
@@ -78,14 +81,28 @@ export default function LibraryPage() {
     }
   };
 
+  const newFolder = () => setFolderFormOpen(true);
+  const submitFolder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!folderName.trim()) return;
+    const id = await createFolder(folderName);
+    setFolderName("");
+    setFolderFormOpen(false);
+    router.push(`/folder/${id}`);
+  };
+
   const loadSample = async () => {
     setSeeding(true);
     const id = await seedSampleLecture();
     router.push(`/lecture/${id}`);
   };
 
+  // Lectures already in a folder live on the folder card; the rest stay grouped by course.
+  const folderIds = new Set(folders.map((f) => f.id));
+  const loose = lectures.filter((l) => !l.folderId || !folderIds.has(l.folderId));
+  const inFolder = (fid: string) => lectures.filter((l) => l.folderId === fid);
   const courses = new Map<string, typeof lectures>();
-  for (const l of lectures) courses.set(l.course, [...(courses.get(l.course) || []), l]);
+  for (const l of loose) courses.set(l.course, [...(courses.get(l.course) || []), l]);
 
   return (
     <div className="mx-auto max-w-4xl space-y-8">
@@ -100,6 +117,9 @@ export default function LibraryPage() {
 
         {lectures.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={newFolder} className="rounded-full btn-soft px-3.5 py-2 text-xs font-bold text-ink">
+              📁 New folder
+            </button>
             <button
               type="button"
               onClick={() => setPasteOpen(true)}
@@ -197,6 +217,63 @@ export default function LibraryPage() {
       ) : (
         /* Populated Library with Course Groups + Compact Dropzone */
         <div className="space-y-7">
+          {folderFormOpen && (
+            <form onSubmit={submitFolder} className="card-cute pastel-butter flex flex-wrap items-center gap-2 rounded-3xl p-4">
+              <input
+                autoFocus
+                value={folderName}
+                onChange={(e) => setFolderName(e.target.value)}
+                placeholder="Name your class, e.g. NURS 210 Med-Surg II"
+                aria-label="Folder name"
+                className="min-w-0 flex-1 px-3 py-2 text-sm"
+              />
+              <button type="submit" disabled={!folderName.trim()} className="btn-pink rounded-full px-4 py-2 text-xs font-bold">
+                Create folder
+              </button>
+              <button type="button" onClick={() => setFolderFormOpen(false)} className="text-xs font-bold text-ink-mute hover:text-ink">
+                Cancel
+              </button>
+            </form>
+          )}
+
+          {folders.length > 0 && (
+            <section>
+              <div className="mb-3 flex items-center gap-2">
+                <span className="font-display text-lg font-bold text-ink">📁 Class folders</span>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {folders.map((f) => {
+                  const list = inFolder(f.id);
+                  return (
+                    <Link key={f.id} href={`/folder/${f.id}`} className="card-cute pastel-butter group rounded-3xl p-5">
+                      <div className="font-display text-lg font-bold leading-snug text-ink">{f.name}</div>
+                      <div className="mt-1 text-xs font-bold text-ink-soft">
+                        {list.length} lecture{list.length === 1 ? "" : "s"} · class quiz, guide &amp; flashcards
+                      </div>
+                      {list.length > 0 && (
+                        <div className="mt-2 truncate text-xs text-ink-mute">{list.map((l) => l.title).join(" · ")}</div>
+                      )}
+                    </Link>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {folders.length === 0 && lectures.length > 1 && !folderFormOpen && (
+            <button
+              type="button"
+              onClick={newFolder}
+              className="w-full rounded-3xl border-2 border-dashed border-brand-200 bg-white/60 px-5 py-4 text-left text-xs text-ink-soft hover:border-brand-400"
+            >
+              <strong className="text-brand-950">📁 Group lectures into a class folder</strong> · then quiz, make a study guide or flashcards from the whole class at once
+            </button>
+          )}
+
+          {loose.length > 0 && folders.length > 0 && (
+            <div className="font-display text-lg font-bold text-ink">Not in a folder</div>
+          )}
+
           {[...courses.entries()].map(([course, list]) => (
             <section key={course}>
               <div className="mb-3 flex items-center gap-2">
@@ -207,31 +284,42 @@ export default function LibraryPage() {
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 {list.map((l) => (
-                  <Link
-                    key={l.id}
-                    href={`/lecture/${l.id}`}
-                    className="card-cute group rounded-3xl p-5 transition hover:border-brand-300 hover:shadow-md"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="font-bold leading-snug text-brand-950 group-hover:text-brand-700">{l.title}</div>
-                      {l.previewMode && (
-                        <span className="shrink-0 rounded-full bg-lavender-100 px-2 py-0.5 text-[10px] font-bold text-lavender-700">
-                          Preview
-                        </span>
-                      )}
-                    </div>
-                    <div className="mt-2 text-xs text-ink-soft">
-                      {l.status === "processing" ? (
-                        <span className="font-semibold text-amber-700">⏳ {l.statusText || "Processing…"}</span>
-                      ) : l.status === "error" ? (
-                        <span className="font-semibold text-rose-600">⚠ {l.statusText}</span>
-                      ) : (
-                        <>
-                          🩺 {qCounts?.[l.id] || 0} NCLEX Qs · {new Date(l.createdAt).toLocaleDateString()}
-                        </>
-                      )}
-                    </div>
-                  </Link>
+                  <div key={l.id} className="card-cute group flex flex-col rounded-3xl p-5">
+                    <Link href={`/lecture/${l.id}`} className="flex-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="font-bold leading-snug text-brand-950 group-hover:text-brand-700">{l.title}</div>
+                        {l.previewMode && (
+                          <span className="shrink-0 rounded-full bg-lavender-100 px-2 py-0.5 text-[10px] font-bold text-lavender-700">
+                            Preview
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-2 text-xs text-ink-soft">
+                        {l.status === "processing" ? (
+                          <span className="font-semibold text-amber-700">⏳ {l.statusText || "Processing…"}</span>
+                        ) : l.status === "error" ? (
+                          <span className="font-semibold text-rose-600">⚠ {l.statusText}</span>
+                        ) : (
+                          <>
+                            🩺 {qCounts?.[l.id] || 0} NCLEX Qs · {new Date(l.createdAt).toLocaleDateString()}
+                          </>
+                        )}
+                      </div>
+                    </Link>
+                    {folders.length > 0 && (
+                      <select
+                        aria-label={`Move ${l.title} to a folder`}
+                        value=""
+                        onChange={(e) => moveLecture(l.id, e.target.value)}
+                        className="mt-3 w-full !rounded-full px-3 py-1 text-xs font-bold text-ink-soft"
+                      >
+                        <option value="" disabled>📁 Move to folder…</option>
+                        {folders.map((f) => (
+                          <option key={f.id} value={f.id}>{f.name}</option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
                 ))}
               </div>
             </section>

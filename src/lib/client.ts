@@ -58,7 +58,7 @@ async function setStatus(id: string, statusText: string) {
 }
 
 /** Full pipeline for a new lecture: store files -> transcribe -> study guide -> first quiz + flashcards. */
-export async function createLecture(files: File[], course: string, title?: string) {
+export async function createLecture(files: File[], course: string, title?: string, folderId?: string) {
   const id = uid();
   const prepared = await Promise.all(
     files.map(async (f) => (isImage(f) ? { ...(await prepareImage(f)), photo: true } : { blob: f as Blob, name: f.name, mime: f.type, photo: false })),
@@ -68,6 +68,7 @@ export async function createLecture(files: File[], course: string, title?: strin
     id,
     title: title || files[0]?.name.replace(/\.\w+$/, "") || "New lecture",
     course: course || "Med-Surg",
+    ...(folderId ? { folderId } : {}),
     createdAt: Date.now(),
     status: "processing",
     statusText: "Reading your nursing lecture (slides, tables & photos)…",
@@ -316,6 +317,38 @@ export function isWritingFullGuide(id: string) {
 }
 
 /**
+ * Streams a long Markdown guide from /api/fullguide, calling save() with the
+ * text so far every moment. Returns the finished text; throws on failure.
+ */
+async function streamGuide(body: unknown, save: (text: string) => Promise<unknown>) {
+  const res = await fetch("/api/fullguide", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok || !res.body) {
+    const data = await res.json().catch(() => ({ error: `Server error (${res.status})` }));
+    throw new Error(data.error || `Server error (${res.status})`);
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  let lastSave = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    text += decoder.decode(value, { stream: true });
+    if (Date.now() - lastSave > 700) {
+      lastSave = Date.now();
+      await save(text);
+    }
+  }
+  const err = text.match(/\[\[ERROR: ([\s\S]*?)\]\]\s*$/);
+  if (err) throw new Error(err[1] || "The guide stopped partway. Try again.");
+  return text;
+}
+
+/**
  * Writes the full (long-form) study guide. It streams in and is saved every
  * moment, so she can watch it appear, switch tabs, and come back.
  */
@@ -325,30 +358,7 @@ export async function writeFullGuide(id: string) {
   const lec = (await db.lectures.get(id))!;
   await db.lectures.update(id, { fullGuide: "", fullGuideStatus: "writing", fullGuideError: undefined, fullGuideStartedAt: Date.now() });
   try {
-    const res = await fetch("/api/fullguide", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ notes: lec.notes, course: lec.course }),
-    });
-    if (!res.ok || !res.body) {
-      const data = await res.json().catch(() => ({ error: `Server error (${res.status})` }));
-      throw new Error(data.error || `Server error (${res.status})`);
-    }
-    const reader = res.body.getReader();
-    const decoder = new TextDecoder();
-    let text = "";
-    let lastSave = 0;
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      text += decoder.decode(value, { stream: true });
-      if (Date.now() - lastSave > 700) {
-        lastSave = Date.now();
-        await db.lectures.update(id, { fullGuide: text });
-      }
-    }
-    const err = text.match(/\[\[ERROR: ([\s\S]*?)\]\]\s*$/);
-    if (err) throw new Error(err[1] || "The guide stopped partway. Try again.");
+    let text = await streamGuide({ notes: lec.notes, course: lec.course }, (t) => db.lectures.update(id, { fullGuide: t }));
     text = text.replace(
       /\n*\[\[TRUNCATED\]\]\s*$/,
       "\n\n> ⚠️ This lecture is very long, so the full guide stopped here. Use the quick review and quizzes for the rest.",
@@ -359,4 +369,76 @@ export async function writeFullGuide(id: string) {
   } finally {
     fullGuideJobs.delete(id);
   }
+}
+
+// ---------- Class folders ----------
+
+/** Ready lectures in a folder, oldest first (the order they were taught). */
+export async function folderLectures(folderId: string) {
+  const all = await db.lectures.where({ folderId }).toArray();
+  return all.filter((l) => l.status === "ready").sort((a, b) => a.createdAt - b.createdAt);
+}
+
+/** The course label most lectures in the folder use, for course-specific prompting. */
+export function mainCourse(lectures: Lecture[]) {
+  const n = new Map<string, number>();
+  for (const l of lectures) n.set(l.course, (n.get(l.course) || 0) + 1);
+  return [...n.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+}
+
+const FOLDER_NOTES_BUDGET = 240_000; // stays under the server's MAX_NOTES_CHARS
+
+/** Every lecture's notes under a "# Lecture:" heading, trimmed evenly if the class is huge. */
+function combineNotes(lectures: Lecture[]) {
+  const per = Math.floor(FOLDER_NOTES_BUDGET / Math.max(lectures.length, 1)) - 200;
+  return lectures
+    .map((l) => {
+      const body = l.notes.length > per ? `${l.notes.slice(0, per)}\n\n[…rest of this lecture left out to fit]` : l.notes;
+      return `# Lecture: ${l.title}\n\n${body.replace(/^#\s+.+\n?/, "")}`;
+    })
+    .join("\n\n---\n\n");
+}
+
+const folderGuideJobs = new Set<string>();
+
+export function isWritingFolderGuide(id: string) {
+  return folderGuideJobs.has(id);
+}
+
+/** Writes the class study guide from every lecture in the folder, streamed in like the full guide. */
+export async function writeFolderGuide(folderId: string) {
+  if (folderGuideJobs.has(folderId)) return;
+  folderGuideJobs.add(folderId);
+  try {
+    const lectures = await folderLectures(folderId);
+    if (!lectures.length) throw new Error("Add at least one finished lecture to this folder first.");
+    await db.folders.update(folderId, {
+      guide: "",
+      guideStatus: "writing",
+      guideError: undefined,
+      guideStartedAt: Date.now(),
+      guideLectureIds: lectures.map((l) => l.id),
+    });
+    let text = await streamGuide(
+      { notes: combineNotes(lectures), course: mainCourse(lectures), lectureTitles: lectures.map((l) => l.title) },
+      (t) => db.folders.update(folderId, { guide: t }),
+    );
+    text = text.replace(
+      /\n*\[\[TRUNCATED\]\]\s*$/,
+      "\n\n> ⚠️ This class is very big, so the guide stopped here. Open each lecture's own study guide for the rest.",
+    );
+    await db.folders.update(folderId, { guide: text, guideStatus: "done" });
+  } catch (e) {
+    await db.folders.update(folderId, { guideStatus: "error", guideError: (e as Error).message });
+  } finally {
+    folderGuideJobs.delete(folderId);
+  }
+}
+
+/** New flashcards for a folder: shared out to the lectures that have the fewest cards. */
+export async function generateCardsForLectures(lectureIds: string[], total: number) {
+  const counts = await Promise.all(lectureIds.map(async (id) => ({ id, n: await db.cards.where({ lectureId: id }).count() })));
+  const targets = counts.sort((a, b) => a.n - b.n).slice(0, 4);
+  const each = Math.ceil(total / targets.length);
+  for (const t of targets) await generateCards(t.id, each);
 }

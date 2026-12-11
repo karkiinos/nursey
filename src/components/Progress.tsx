@@ -33,7 +33,7 @@ export function EstimatedProgress({
   return (
     <div className={compact ? "" : "text-center"} role="status" aria-live="polite">
       {title && <div className="mb-3 font-display text-xl font-semibold text-ink">{title}</div>}
-      <div className="h-5 overflow-hidden rounded-full border-[3px] border-ink bg-white" aria-hidden>
+      <div className="h-5 overflow-hidden rounded-full border-[1.5px] border-line bg-white" aria-hidden>
         <div className="progress-fill h-full rounded-full transition-[width] duration-500 ease-out" style={{ width: `${Math.max(6, pct)}%` }} />
       </div>
       <div className={`mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm ${compact ? "" : "justify-center"}`}>
@@ -54,8 +54,8 @@ export function StepProgress({ steps, current, stepStartedAt, estimatesMs }: { s
         {steps.map((s, i) => (
           <li
             key={s}
-            className={`flex items-center gap-1.5 rounded-full border-[2.5px] px-3 py-1 text-xs font-extrabold ${
-              i < current ? "border-ink bg-mint text-ink" : i === current ? "border-ink bg-brand-200 text-ink" : "border-ink/20 bg-white text-ink-mute"
+            className={`flex items-center gap-1.5 rounded-full border-[1.5px] px-3 py-1 text-xs font-extrabold ${
+              i < current ? "border-brand-500 bg-mint text-ink" : i === current ? "border-brand-500 bg-brand-200 text-ink" : "border-line bg-white text-ink-mute"
             }`}
           >
             <span>{i < current ? "✓" : i === current ? <span className="bounce-dot inline-block">●</span> : i + 1}</span>

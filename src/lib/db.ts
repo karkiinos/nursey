@@ -10,6 +10,8 @@ export interface Lecture {
   id: string;
   title: string;
   course: string;
+  /** The class folder she put this lecture in (none = loose in the library). */
+  folderId?: string;
   createdAt: number;
   status: "processing" | "ready" | "error";
   statusText?: string;
@@ -23,6 +25,20 @@ export interface Lecture {
   fullGuideStatus?: "writing" | "done" | "error";
   fullGuideStartedAt?: number;
   fullGuideError?: string;
+}
+
+/** A class folder she names herself (e.g. "NURS 210 Med-Surg II") holding several lectures. */
+export interface Folder {
+  id: string;
+  name: string;
+  createdAt: number;
+  /** Class study guide (Markdown) written from every lecture in the folder. */
+  guide?: string;
+  guideStatus?: "writing" | "done" | "error";
+  guideStartedAt?: number;
+  guideError?: string;
+  /** Lecture ids the class guide was written from (to spot new lectures added since). */
+  guideLectureIds?: string[];
 }
 
 export interface StoredFile {
@@ -52,6 +68,8 @@ export interface Attempt {
   correct: Record<string, boolean>;
   startedAt: number;
   finishedAt?: number;
+  /** Set when the quiz was started from a class folder (back links return there). */
+  folderId?: string;
   /** Present while the quiz's questions are still being written (in the background). */
   build?: { lectureId: string; count: number; sataCount: number; focus?: string; topics?: string[]; error?: string };
 }
@@ -115,6 +133,7 @@ export const db = new Dexie("nursey") as Dexie & {
   exams: EntityTable<ExamEvent, "id">;
   learnProgress: EntityTable<LearnProgress, "id">;
   sharedQuizzes: EntityTable<SharedQuizRecord, "id">;
+  folders: EntityTable<Folder, "id">;
 };
 
 db.version(1).stores({
@@ -138,7 +157,40 @@ db.version(2).stores({
   sharedQuizzes: "id, createdAt",
 });
 
+db.version(3).stores({
+  lectures: "id, course, folderId, createdAt",
+  files: "id, lectureId",
+  questions: "id, lectureId, topic",
+  attempts: "id, startedAt, *lectureIds",
+  cards: "id, lectureId, due",
+  chats: "id, lectureId, at",
+  exams: "id, examDate, course, createdAt",
+  learnProgress: "id, lectureId, topic",
+  sharedQuizzes: "id, createdAt",
+  folders: "id, createdAt",
+});
+
 export const uid = () => crypto.randomUUID();
+
+export async function createFolder(name: string) {
+  const id = uid();
+  await db.folders.add({ id, name: name.trim() || "New class", createdAt: Date.now() });
+  return id;
+}
+
+/** Deletes the folder only. Its lectures stay in the library, just not in a folder. */
+export async function deleteFolder(id: string) {
+  await db.transaction("rw", [db.folders, db.lectures], async () => {
+    await db.lectures.where({ folderId: id }).modify((l) => {
+      delete l.folderId;
+    });
+    await db.folders.delete(id);
+  });
+}
+
+export async function moveLecture(lectureId: string, folderId: string | undefined) {
+  await db.lectures.update(lectureId, { folderId: folderId || undefined });
+}
 
 export async function deleteLecture(id: string) {
   await db.transaction("rw", [db.lectures, db.files, db.questions, db.cards, db.chats, db.learnProgress], async () => {

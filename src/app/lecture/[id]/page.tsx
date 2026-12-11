@@ -2,7 +2,7 @@
 import { Component, Suspense, use, useEffect, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, deleteLecture } from "@/lib/db";
+import { db, deleteLecture, moveLecture } from "@/lib/db";
 import { retryLecture } from "@/lib/client";
 import { courseBadgeClass } from "@/lib/plans";
 import { SourceProvider } from "@/components/Source";
@@ -81,6 +81,7 @@ function Lecture({ id }: { id: string }) {
   const search = useSearchParams();
   const [tab, setTab] = useState<Tab>((search.get("tab") as Tab) || "guide");
   const lecture = useLiveQuery(() => db.lectures.get(id), [id]);
+  const folders = useLiveQuery(() => db.folders.orderBy("createdAt").toArray(), []);
   const [editing, setEditing] = useState(false);
 
   if (lecture === undefined) return null;
@@ -127,13 +128,26 @@ function Lecture({ id }: { id: string }) {
     <SourceProvider>
       <div className="page-band mb-6">
         <div className="flex flex-wrap items-center gap-2">
-          <span className={`rounded-full border-2 border-ink px-3 py-0.5 text-xs font-extrabold ${courseBadgeClass(lecture.course)}`}>
+          <span className={`rounded-full border-[1.5px] border-line px-3 py-0.5 text-xs font-extrabold ${courseBadgeClass(lecture.course)}`}>
             {lecture.course}
           </span>
           {lecture.previewMode && (
-            <span className="rounded-full border-2 border-ink bg-white px-3 py-0.5 text-xs font-extrabold text-ink">
+            <span className="rounded-full border-[1.5px] border-line bg-white px-3 py-0.5 text-xs font-extrabold text-ink">
               ✨ Sample Lecture
             </span>
+          )}
+          {!!folders?.length && (
+            <select
+              aria-label="Class folder"
+              value={lecture.folderId && folders.some((f) => f.id === lecture.folderId) ? lecture.folderId : ""}
+              onChange={(e) => moveLecture(id, e.target.value || undefined)}
+              className="!rounded-full !border-2 !border-line px-3 py-0.5 text-xs font-extrabold"
+            >
+              <option value="">📁 No folder</option>
+              {folders.map((f) => (
+                <option key={f.id} value={f.id}>📁 {f.name}</option>
+              ))}
+            </select>
           )}
         </div>
 
@@ -185,9 +199,9 @@ function Lecture({ id }: { id: string }) {
             <button
               key={k}
               onClick={() => setTab(k)}
-              className={`whitespace-nowrap rounded-full border-[2.5px] px-3.5 py-1.5 font-display text-sm font-semibold transition sm:px-4 sm:text-[15px] ${
+              className={`whitespace-nowrap rounded-full border-[1.5px] px-3.5 py-1.5 font-display text-sm font-semibold transition sm:px-4 sm:text-[15px] ${
                 tab === k
-                  ? "border-ink bg-brand-300 text-ink shadow-[0_3px_0_0_var(--color-ink)]"
+                  ? "border-brand-500 bg-brand-300 text-ink shadow-sm"
                   : "border-transparent text-ink-soft hover:bg-brand-50 hover:text-ink"
               }`}
             >

@@ -34,7 +34,7 @@ export default function HeardFromModal() {
               key={o}
               type="button"
               onClick={() => answer(o)}
-              className="rounded-full border-2 border-ink bg-white px-4 py-2 text-sm font-extrabold text-ink transition hover:bg-brand-100"
+              className="rounded-full border-[1.5px] border-line bg-white px-4 py-2 text-sm font-extrabold text-ink transition hover:bg-brand-100"
             >
               {o}
             </button>

@@ -2,15 +2,22 @@
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, type Card } from "@/lib/db";
-import { generateCards } from "@/lib/client";
+import { generateCards, generateCardsForLectures } from "@/lib/client";
 import { schedule, previewIntervals, type Grade } from "@/lib/study";
 import { recordStudyActivity } from "@/lib/plans";
 import { Cited } from "./Source";
 
-export default function Flashcards({ lectureId }: { lectureId?: string }) {
+/** One lecture (lectureId), a set of lectures such as a class folder (lectureIds), or every card. */
+export default function Flashcards({ lectureId, lectureIds }: { lectureId?: string; lectureIds?: string[] }) {
+  const idsKey = lectureIds?.join(",");
   const cards = useLiveQuery(
-    () => (lectureId ? db.cards.where({ lectureId }).toArray() : db.cards.toArray()),
-    [lectureId],
+    () =>
+      lectureId
+        ? db.cards.where({ lectureId }).toArray()
+        : lectureIds
+          ? db.cards.where("lectureId").anyOf(lectureIds).toArray()
+          : db.cards.toArray(),
+    [lectureId, idsKey],
   );
   const [flipped, setFlipped] = useState(false);
   const [cram, setCram] = useState(false);
@@ -32,12 +39,14 @@ export default function Flashcards({ lectureId }: { lectureId?: string }) {
     else await db.cards.update(card.id, schedule(card, g));
   };
 
+  const canMake = !!lectureId || !!lectureIds?.length;
   const more = async () => {
-    if (!lectureId) return;
+    if (!canMake) return;
     setBusy(true);
     setErr("");
     try {
-      await generateCards(lectureId, 20);
+      if (lectureId) await generateCards(lectureId, 20);
+      else await generateCardsForLectures(lectureIds!, 20);
     } catch (e) {
       setErr((e as Error).message);
     }
@@ -66,7 +75,7 @@ export default function Flashcards({ lectureId }: { lectureId?: string }) {
           >
             {browse ? "Study" : "Browse"}
           </button>
-          {lectureId && (
+          {canMake && (
             <button
               onClick={more}
               disabled={busy}
@@ -115,7 +124,7 @@ export default function Flashcards({ lectureId }: { lectureId?: string }) {
             }}
             className={`card-cute flex min-h-64 w-full cursor-pointer flex-col items-center justify-center rounded-[2rem] p-8 text-center ${flipped ? "pastel-mint" : "pastel-lav"}`}
           >
-            <div className="mb-3 rounded-full border-2 border-ink bg-white px-3 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-ink">
+            <div className="mb-3 rounded-full border-[1.5px] border-line bg-white px-3 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-ink">
               {card.topic}
             </div>
             <div className="font-display text-xl font-semibold leading-snug text-ink">{card.front}</div>

@@ -39,8 +39,8 @@ export default function GuideView({ lecture }: { lecture: Lecture }) {
             role="tab"
             aria-selected={mode === k}
             onClick={() => setMode(k)}
-            className={`flex-1 rounded-full border-[2.5px] px-3 py-2 text-center transition ${
-              mode === k ? "border-ink bg-brand-300 shadow-[0_3px_0_0_var(--color-ink)]" : "border-transparent hover:bg-brand-50"
+            className={`flex-1 rounded-full border-[1.5px] px-3 py-2 text-center transition ${
+              mode === k ? "border-brand-500 bg-brand-300 shadow-sm" : "border-transparent hover:bg-brand-50"
             }`}
           >
             <span className="block font-display text-[15px] font-semibold text-ink">{label}</span>
@@ -152,19 +152,19 @@ function QuickGuide({ lecture }: { lecture: Lecture }) {
           "aag",
           `The why: ${g.at_a_glance.core_mechanism}. Do not miss this: ${g.at_a_glance.biggest_killer}. Number one bedside rule: ${g.at_a_glance.top_nursing_rule}.`,
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
-            <div className="tile tile-lilac border-2 border-ink/15">
+            <div className="tile tile-lilac border-2 border-line">
               <div className="text-[11px] font-black uppercase tracking-[0.12em] text-ink-soft">🧠 The “Why”</div>
               <p className="mt-1.5 text-sm leading-snug font-semibold text-ink">
                 <Cited text={g.at_a_glance.core_mechanism} lectureId={L} />
               </p>
             </div>
-            <div className="tile tile-peach border-2 border-ink/15">
+            <div className="tile tile-peach border-2 border-line">
               <div className="text-[11px] font-black uppercase tracking-[0.12em] text-brand-700">🚨 Don&apos;t miss this</div>
               <p className="mt-1.5 text-sm leading-snug font-semibold text-ink">
                 <Cited text={g.at_a_glance.biggest_killer} lectureId={L} />
               </p>
             </div>
-            <div className="tile tile-butter border-2 border-ink/15">
+            <div className="tile tile-butter border-2 border-line">
               <div className="text-[11px] font-black uppercase tracking-[0.12em] text-ink-soft">🩺 #1 Bedside rule</div>
               <p className="mt-1.5 text-sm leading-snug font-semibold text-ink">
                 <Cited text={g.at_a_glance.top_nursing_rule} lectureId={L} />
@@ -190,7 +190,7 @@ function QuickGuide({ lecture }: { lecture: Lecture }) {
             "evu",
             spoken,
             <div className="grid gap-3 md:grid-cols-2">
-              <div className="rounded-2xl border-2 border-ink/15 bg-mint/65 p-4">
+              <div className="rounded-2xl border-2 border-line bg-mint/65 p-4">
                 <div className="text-xs font-black uppercase tracking-[0.12em] text-mint-deep">
                   ✓ Expected (don&apos;t panic / don&apos;t hold)
                 </div>
@@ -207,7 +207,7 @@ function QuickGuide({ lecture }: { lecture: Lecture }) {
                   ))}
                 </ul>
               </div>
-              <div className="rounded-2xl border-2 border-ink/15 bg-peach/75 p-4">
+              <div className="rounded-2xl border-2 border-line bg-peach/75 p-4">
                 <div className="text-xs font-black uppercase tracking-[0.12em] text-brand-700">
                   🚨 Unexpected (hold / act / report)
                 </div>
@@ -244,12 +244,12 @@ function QuickGuide({ lecture }: { lecture: Lecture }) {
               {g.compare_table.title && (
                 <div className="mb-2.5 text-sm font-extrabold text-ink-soft">{g.compare_table.title}</div>
               )}
-              <div className="overflow-x-auto rounded-2xl border-2 border-ink">
+              <div className="overflow-x-auto rounded-2xl border-[1.5px] border-line">
                 <table className="w-full border-collapse text-left text-sm">
                   <thead>
                     <tr className="bg-lilac text-ink">
                       {g.compare_table.columns.map((col, i) => (
-                        <th key={i} className="border-b-2 border-ink px-3.5 py-2.5 font-extrabold">
+                        <th key={i} className="border-b-2 border-line px-3.5 py-2.5 font-extrabold">
                           {col}
                         </th>
                       ))}
@@ -338,7 +338,7 @@ function QuickGuide({ lecture }: { lecture: Lecture }) {
           `${l.test}: ${l.value}. ${l.significance}`,
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 rounded-2xl bg-blush/60 px-3.5 py-2.5 text-sm">
             <strong className="font-extrabold text-ink">{l.test}:</strong>
-            <span className="rounded-full border border-ink/20 bg-butter px-2.5 py-0.5 text-xs font-black text-ink">
+            <span className="rounded-full border border-line bg-butter px-2.5 py-0.5 text-xs font-black text-ink">
               {l.value}
             </span>
             <span className="text-ink-soft">

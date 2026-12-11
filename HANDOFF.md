@@ -30,6 +30,12 @@ Read this first, then README.md and RESEARCH.md.
 - AI: Anthropic Claude via `@anthropic-ai/sdk` (server-side only). Default model `claude-opus-5-5`, override with `NURSEY_MODEL`. Uses structured outputs (`betaZodOutputFormat`), prompt caching on the lecture text, and server-side refusal fallbacks (`server-side-fallback-2026-07-01`, `fallbacks: "default"`).
 - `package.json` has an `overrides` pin for `magic-string@^0.30` because Node 22.11 can't `require()` the newer ESM-only version that Tailwind pulls in. Keep it unless Node is upgraded to 22.12+.
 
+## Class folders, dark mode, calmer UI (Dec 11 2026, live on main)
+- Copied from branch `class-folders` WITHOUT the accounts/Stripe work (that stays on `stripe-accounts` / `class-folders` until Supabase is set up).
+- Folders: `db.folders` (Dexie v3) + `Lecture.folderId`; folder page `app/folder/[id]` with class quiz, class study guide (`writeFolderGuide` → `/api/fullguide` with `lectureTitles` → `classGuideInstructions`) and folder flashcards. `/cards` can filter by folder or lecture.
+- "Match my device" = real dark mode (`html.dark` blocks in `globals.css`, set live in `AppShell` and before paint in `layout.tsx`).
+- Calmer UI: soft `--color-line` outlines and `--soft-shadow` instead of thick plum borders and offset shadows; fixed sidebar collapse; simpler Today page.
+
 ## Map of the code
 - `src/lib/prompts.ts`: THE important file. Nursing item-writing rules (NCLEX Client Needs, clinical judgment model, stem patterns, prioritization/delegation logic, option and rationale rules) plus the instructions for extraction, guide, quiz, flashcards and tutor.
 - `src/lib/schemas.ts`: zod schemas for questions, guide and flashcards.

@@ -141,7 +141,7 @@ export default function PricingPage() {
 
         {/* Pro Card */}
         <div className="relative flex flex-col card-cute rounded-3xl bg-white p-7">
-          <span className="absolute -top-3.5 right-6 rounded-full border-2 border-ink bg-butter px-3.5 py-1 text-xs font-black text-ink">
+          <span className="absolute -top-3.5 right-6 rounded-full border-[1.5px] border-line bg-butter px-3.5 py-1 text-xs font-black text-ink">
             💗 Most popular with nursing cohorts
           </span>
           <div className="flex items-center justify-between">

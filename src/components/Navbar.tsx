@@ -7,7 +7,7 @@ export function NurseyLogo({ size = 32 }: { size?: number }) {
   return (
     <span
       style={{ width: size, height: size }}
-      className="grid shrink-0 place-items-center rounded-[38%] border-2 border-ink bg-brand-300 text-ink shadow-[0_2px_0_0_rgba(59,34,64,0.35)]"
+      className="grid shrink-0 place-items-center rounded-[38%] border-[1.5px] border-line bg-brand-300 text-ink shadow-sm"
       aria-hidden
     >
       <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
