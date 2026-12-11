@@ -127,7 +127,7 @@ export default function FrontPage() {
           <div className="mt-12 grid gap-6 md:grid-cols-3">
             {STEPS.map((s) => (
               <div key={s.n} className="card-cute rounded-[1.75rem] bg-white p-7">
-                <span className="font-display grid h-12 w-12 place-items-center rounded-full border-[2.5px] border-ink bg-brand-300 text-2xl font-extrabold">
+                <span className="font-display grid h-12 w-12 place-items-center rounded-full border-[1.5px] border-line bg-brand-300 text-2xl font-extrabold">
                   {s.n}
                 </span>
                 <h3 className="mt-5 text-2xl font-extrabold text-ink">{s.title}</h3>
@@ -152,7 +152,7 @@ export default function FrontPage() {
                   <div className="text-xs font-black uppercase tracking-wider text-neutral-500">❌ Generic AI</div>
                   <p className="mt-1 text-[15px] font-semibold text-neutral-500 line-through decoration-neutral-400">{item.generic}</p>
                 </div>
-                <div className="mt-3 flex-1 rounded-2xl border-[2.5px] border-ink bg-mint px-4 py-3">
+                <div className="mt-3 flex-1 rounded-2xl border-[1.5px] border-line bg-mint px-4 py-3">
                   <div className="text-xs font-black uppercase tracking-wider text-ink">✅ Nursely</div>
                   <p className="mt-1 text-[16px] font-extrabold leading-snug text-ink">{item.nursely}</p>
                 </div>
@@ -177,7 +177,7 @@ export default function FrontPage() {
                 className="group card-cute rounded-[1.75rem] bg-white p-6 outline-none transition-transform hover:-translate-y-1 focus-visible:-translate-y-1"
               >
                 <div className="flex items-center gap-4">
-                  <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border-[2.5px] border-ink bg-blush text-3xl">
+                  <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border-[1.5px] border-line bg-blush text-3xl">
                     {f.icon}
                   </span>
                   <h3 className="text-2xl font-extrabold leading-tight text-ink">{f.title}</h3>
@@ -207,7 +207,7 @@ export default function FrontPage() {
                 >
                   <span>{item.q}</span>
                   <span
-                    className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border-2 border-ink text-lg leading-none transition ${
+                    className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border-[1.5px] border-line text-lg leading-none transition ${
                       isOpen ? "bg-brand-300" : "bg-white"
                     }`}
                   >

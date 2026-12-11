@@ -32,10 +32,20 @@ async function pick(lectureId: string, count: number, sataCount: number, opts: {
   return shuffle(chosen);
 }
 
-async function makeAttempt(kind: Attempt["kind"], title: string, lectureIds: string[], qs: Question[]) {
+async function makeAttempt(kind: Attempt["kind"], title: string, lectureIds: string[], qs: Question[], folderId?: string) {
   if (!qs.length) throw new Error("No questions available yet.");
   const id = uid();
-  await db.attempts.add({ id, kind, title, lectureIds, questionIds: qs.map((q) => q.id), answers: {}, correct: {}, startedAt: Date.now() });
+  await db.attempts.add({
+    id,
+    kind,
+    title,
+    lectureIds,
+    questionIds: qs.map((q) => q.id),
+    answers: {},
+    correct: {},
+    startedAt: Date.now(),
+    ...(folderId ? { folderId } : {}),
+  });
   return id;
 }
 
@@ -92,7 +102,7 @@ export async function buildQuiz(id: string) {
 }
 
 /** Replay only the questions she missed (latest answer wrong). */
-export async function startMissed(lectureIds: string[], fromAttemptId?: string) {
+export async function startMissed(lectureIds: string[], fromAttemptId?: string, folderId?: string) {
   let ids: string[];
   if (fromAttemptId) {
     const a = (await db.attempts.get(fromAttemptId))!;
@@ -102,7 +112,7 @@ export async function startMissed(lectureIds: string[], fromAttemptId?: string) 
     ids = [...last.entries()].filter(([, ok]) => !ok).map(([q]) => q);
   }
   const qs = (await db.questions.bulkGet(ids)).filter((q): q is Question => !!q && !q.flagged && lectureIds.includes(q.lectureId));
-  return makeAttempt("missed", "Missed questions", lectureIds, shuffle(qs));
+  return makeAttempt("missed", "Missed questions", lectureIds, shuffle(qs), folderId);
 }
 
 /** Quiz only the topics that aren't solid yet (<75% right, or not tried). */
@@ -117,14 +127,14 @@ export async function weakTopics(lectureId: string) {
 }
 
 /** Exam review: one quiz spread across several lectures. */
-export async function startExamReview(lectureIds: string[], count: number, title: string) {
+export async function startExamReview(lectureIds: string[], count: number, title: string, folderId?: string) {
   const per = Math.ceil(count / lectureIds.length);
   const chosen: Question[] = [];
   for (const id of lectureIds) {
     const qs = await pick(id, per, Math.round(per * 0.3), {});
     chosen.push(...qs);
   }
-  return makeAttempt("review", title || "Exam review", lectureIds, shuffle(chosen).slice(0, count));
+  return makeAttempt("review", title || "Exam review", lectureIds, shuffle(chosen).slice(0, count), folderId);
 }
 
 export function isCorrect(q: Question, selected: number[]) {

@@ -47,7 +47,7 @@ function Quiz({ id }: { id: string }) {
   if (!attempt || !questions) return null;
   if (attempt.build) return <BuildingQuiz attempt={attempt} />;
   const done = !!attempt.finishedAt;
-  if (done || showReview) return <Results attemptId={id} questions={questions} onRetakeMissed={async () => router.push(`/quiz/${await startMissed(attempt.lectureIds, id)}`)} />;
+  if (done || showReview) return <Results attemptId={id} questions={questions} onRetakeMissed={async () => router.push(`/quiz/${await startMissed(attempt.lectureIds, id, attempt.folderId)}`)} />;
 
   const q = questions[idx];
   if (!q) return <p className="text-center text-ink-soft">This quiz has no questions.</p>;
@@ -85,21 +85,23 @@ function Quiz({ id }: { id: string }) {
   return (
     <div className="mx-auto max-w-2xl">
       <div className="mb-3 flex items-center gap-3 text-sm text-ink-soft">
-        <Link href={`/lecture/${q.lectureId}`} className="font-bold hover:text-ink">← {attempt.title}</Link>
-        <span className="ml-auto shrink-0 whitespace-nowrap rounded-full border-2 border-ink bg-white px-3 py-0.5 font-extrabold text-ink">
+        <Link href={attempt.folderId ? `/folder/${attempt.folderId}` : `/lecture/${q.lectureId}`} className="font-bold hover:text-ink">
+          ← {attempt.title}
+        </Link>
+        <span className="ml-auto shrink-0 whitespace-nowrap rounded-full border-[1.5px] border-line bg-white px-3 py-0.5 font-extrabold text-ink">
           Q {idx + 1} / {questions.length}
         </span>
       </div>
-      <div className="mb-6 h-4 overflow-hidden rounded-full border-[3px] border-ink bg-white">
+      <div className="mb-6 h-4 overflow-hidden rounded-full border-[1.5px] border-line bg-white">
         <div className="h-full rounded-full bg-brand-300 transition-all" style={{ width: `${((idx + (checked ? 1 : 0)) / questions.length) * 100}%` }} />
       </div>
 
       <div className="card-cute rounded-[2rem] p-5 sm:p-7">
         <div className="mb-4 flex flex-wrap gap-2 text-xs">
-          <span className="rounded-full border-2 border-ink bg-brand-200 px-3 py-1 font-black tracking-wide text-ink">
+          <span className="rounded-full border-[1.5px] border-line bg-brand-200 px-3 py-1 font-black tracking-wide text-ink">
             {q.type === "sata" ? "SELECT ALL THAT APPLY" : "MULTIPLE CHOICE"}
           </span>
-          <span className="rounded-full border-2 border-ink bg-lilac px-3 py-1 font-extrabold text-ink">{q.topic}</span>
+          <span className="rounded-full border-[1.5px] border-line bg-lilac px-3 py-1 font-extrabold text-ink">{q.topic}</span>
         </div>
         <p className="pastel-rose rounded-[1.4rem] px-5 py-4 text-[1.1rem] font-bold leading-relaxed text-ink">{q.stem}</p>
         {q.type === "sata" && !/select all/i.test(q.stem) && <p className="mt-2 text-sm font-extrabold text-brand-700">Select all that apply.</p>}
@@ -108,17 +110,17 @@ function Quiz({ id }: { id: string }) {
           {q.options.map((o, i) => {
             const picked = sel.includes(i);
             let style = picked
-              ? "border-ink bg-brand-200 shadow-[0_3px_0_0_var(--color-ink)]"
-              : "border-ink/25 bg-white hover:-translate-y-0.5 hover:border-ink hover:shadow-[0_3px_0_0_var(--color-ink)]";
+              ? "border-brand-500 bg-brand-100 shadow-sm"
+              : "border-line bg-white hover:border-brand-300 hover:bg-brand-50/60";
             if (checked) {
-              if (o.correct) style = "border-ink bg-mint shadow-[0_3px_0_0_var(--color-ink)]";
-              else if (picked) style = "border-ink bg-peach";
-              else style = "border-ink/20 bg-white opacity-70";
+              if (o.correct) style = "border-mint-deep bg-mint";
+              else if (picked) style = "border-rose-300 bg-peach";
+              else style = "border-line bg-white opacity-70";
             }
             return (
               <div key={i}>
-                <button onClick={() => toggle(i)} className={`flex w-full items-start gap-3 rounded-[1.2rem] border-[2.5px] px-4 py-3.5 text-left font-semibold text-ink transition ${style}`}>
-                  <span className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center border-2 border-ink text-xs font-black ${q.type === "sata" ? "rounded-md" : "rounded-full"} ${checked && o.correct ? "bg-mint-deep text-white" : picked ? "bg-ink text-white" : "bg-white text-ink"}`}>
+                <button onClick={() => toggle(i)} className={`flex w-full items-start gap-3 rounded-[1.2rem] border-[1.5px] px-4 py-3.5 text-left font-semibold text-ink transition ${style}`}>
+                  <span className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center border-[1.5px] border-line text-xs font-black ${q.type === "sata" ? "rounded-md" : "rounded-full"} ${checked && o.correct ? "bg-mint-deep text-white" : picked ? "bg-ink text-white" : "bg-white text-ink"}`}>
                     {q.type === "sata" ? (picked || (checked && o.correct) ? "✓" : "") : LETTERS[i]}
                   </span>
                   <span className="flex-1 leading-snug">{o.text}</span>
@@ -136,7 +138,7 @@ function Quiz({ id }: { id: string }) {
         </div>
 
         {checked && (
-          <div className="mt-5 space-y-2 rounded-[1.4rem] border-[3px] border-ink bg-lilac p-5 text-sm text-ink">
+          <div className="mt-5 space-y-2 rounded-[1.4rem] border-[1.5px] border-line bg-lilac p-5 text-sm text-ink">
             <div className={`font-display text-lg font-extrabold ${right ? "text-mint-deep" : "text-brand-700"}`}>
               {right ? "Correct! Great clinical judgment 💗" : "Not quite — read each “why” above!"}
             </div>
@@ -187,7 +189,9 @@ function BuildingQuiz({ attempt }: { attempt: Attempt }) {
   return (
     <div className="mx-auto max-w-2xl">
       <div className="mb-3 text-sm text-ink-soft">
-        <Link href={`/lecture/${lectureId}`} className="font-bold hover:text-ink">← {attempt.title}</Link>
+        <Link href={attempt.folderId ? `/folder/${attempt.folderId}` : `/lecture/${lectureId}`} className="font-bold hover:text-ink">
+          ← {attempt.title}
+        </Link>
       </div>
       <div className="card-cute rounded-[2rem] p-6 sm:p-9">
         {build.error ? (
@@ -300,7 +304,12 @@ function Results({ attemptId, questions, onRetakeMissed }: { attemptId: string; 
               Review {missed} missed question{missed > 1 ? "s" : ""}
             </button>
           )}
-          {attempt.lectureIds.length === 1 && (
+          {attempt.folderId && (
+            <Link href={`/folder/${attempt.folderId}`} className="rounded-2xl btn-soft px-4 py-2 text-sm font-bold text-ink">
+              New class quiz
+            </Link>
+          )}
+          {attempt.lectureIds.length === 1 && !attempt.folderId && (
             <Link href={`/lecture/${attempt.lectureIds[0]}?tab=quiz`} className="rounded-2xl btn-soft px-4 py-2 text-sm font-bold text-ink">
               New quiz
             </Link>

@@ -1,6 +1,6 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "@/lib/db";
 import { createLecture, isImage } from "@/lib/client";
@@ -9,8 +9,19 @@ import UpgradeModal from "@/components/UpgradeModal";
 
 const ACCEPT = ".pdf,.pptx,.ppsx,.docx,.txt,.md,image/*";
 
-export default function Upload() {
+export default function UploadPage() {
+  return (
+    <Suspense>
+      <Upload />
+    </Suspense>
+  );
+}
+
+function Upload() {
   const router = useRouter();
+  const search = useSearchParams();
+  const [folderId, setFolderId] = useState(search.get("folder") || "");
+  const folders = useLiveQuery(() => db.folders.orderBy("createdAt").toArray(), []);
   const { limits, isPro } = useStudentProfile();
   const [files, setFiles] = useState<File[]>([]);
   const [course, setCourse] = useState("Med-Surg");
@@ -49,7 +60,7 @@ export default function Upload() {
     }
     setBusy(true);
     try {
-      const id = await createLecture(files, course.trim() || "Med-Surg", title.trim() || undefined);
+      const id = await createLecture(files, course.trim() || "Med-Surg", title.trim() || undefined, folderId || undefined);
       router.push(`/lecture/${id}`);
     } catch (e) {
       setError((e as Error).message);
@@ -177,6 +188,22 @@ export default function Upload() {
           />
         </label>
       </div>
+
+      {!!folders?.length && (
+        <label className="block">
+          <span className="text-sm font-medium text-ink-soft">Class folder <span className="text-ink-mute">(optional)</span></span>
+          <select
+            value={folderId}
+            onChange={(e) => setFolderId(e.target.value)}
+            className="mt-1 w-full rounded-xl border border-brand-200 bg-white px-3 py-2 text-sm"
+          >
+            <option value="">No folder</option>
+            {folders.map((f) => (
+              <option key={f.id} value={f.id}>📁 {f.name}</option>
+            ))}
+          </select>
+        </label>
+      )}
 
       {error && <p className="rounded-xl bg-rose-50 px-4 py-2 text-sm text-rose-700">{error}</p>}
 

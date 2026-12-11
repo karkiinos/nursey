@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -43,7 +43,15 @@ export default function TodayPage() {
     [],
   );
 
-  const [coachStep, setCoachStep] = useState<1 | 2 | 0>(1);
+  const [coachStep, setCoachStepState] = useState<1 | 2 | 0>(0);
+  // Show the 2-step tip once, not on every visit.
+  useEffect(() => {
+    if (localStorage.getItem("nursely_today_tips_done") !== "1") setCoachStepState(1);
+  }, []);
+  const setCoachStep = (step: 1 | 2 | 0) => {
+    setCoachStepState(step);
+    if (step === 0) localStorage.setItem("nursely_today_tips_done", "1");
+  };
   const [showAddExam, setShowAddExam] = useState(false);
   const [showSyllabus, setShowSyllabus] = useState(false);
   const [showClinical, setShowClinical] = useState(false);
@@ -170,7 +178,7 @@ export default function TodayPage() {
                         ? "border-ink bg-ink text-white"
                         : isToday
                           ? "border-2 border-brand-600 bg-white text-brand-700"
-                          : "border-brand-200/70 bg-white/70 text-transparent"
+                          : "border-line bg-white/70 text-transparent"
                     }`}
                   >
                     {studied ? "✓" : "·"}
@@ -188,154 +196,143 @@ export default function TodayPage() {
       </div>
 
       {/* Main Column + Floating Coachmark */}
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,36rem)_17rem]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,36rem)_17rem]">
         <div className="space-y-5">
-          {/* Top Action Card */}
+          {/* Pick up where you left off: one row per thing, one action each */}
           {!lectures?.length ? (
             <section className="card-cute rounded-3xl p-6">
-              <h2 className="text-base font-extrabold text-ink">Start with a lecture</h2>
+              <h2 className="font-display text-lg font-bold text-ink">Start with a lecture</h2>
               <p className="mt-1 text-sm leading-relaxed text-ink-soft">
-                Upload your slides or notes. Quiz yourself on them, read the nursing study guide, or learn them topic by topic.
+                Upload your slides or notes. Nursely turns them into a study guide, NCLEX-style quizzes and flashcards.
               </p>
               <div className="mt-4 flex flex-wrap items-center gap-3">
                 <Link href="/upload" className="btn-pink rounded-full px-5 py-2.5 text-sm font-bold">
                   Upload a lecture
                 </Link>
-                <button
-                  type="button"
-                  disabled={seeding}
-                  onClick={trySample}
-                  className="text-xs font-bold text-brand-700 hover:underline"
-                >
+                <button type="button" disabled={seeding} onClick={trySample} className="text-xs font-bold text-brand-700 hover:underline">
                   {seeding ? "Loading sample…" : "No file handy? Try a sample →"}
                 </button>
               </div>
             </section>
           ) : (
-            <section className="card-cute rounded-3xl p-6">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-base font-extrabold text-ink">Pick up where you left off</h2>
-                <span className="rounded-full bg-brand-100 px-2.5 py-0.5 text-xs font-bold text-brand-700">
-                  {dueCards} card{dueCards === 1 ? "" : "s"} due
-                </span>
-              </div>
-              <p className="mt-1 text-sm text-ink-soft">
-                Latest lecture: <strong className="text-brand-900">{lectures[0].title}</strong>
-              </p>
-              <div className="mt-4 flex flex-wrap gap-2">
+            <section className="card-cute rounded-3xl px-6 py-5">
+              <h2 className="font-display text-lg font-bold text-ink">Pick up where you left off</h2>
+              <ul className="mt-2 divide-y divide-line">
                 {openQuiz && (
-                  <Link href={`/quiz/${openQuiz.id}`} className="btn-pink rounded-full px-5 py-2 text-xs font-bold">
-                    📝 Continue quiz
-                    {openQuiz.build ? " (writing…)" : ` (${Object.keys(openQuiz.answers).length}/${openQuiz.questionIds.length})`}
-                  </Link>
+                  <TodayRow
+                    icon="📝"
+                    title={openQuiz.title}
+                    sub={openQuiz.build ? "Quiz · still being written" : `Quiz · ${Object.keys(openQuiz.answers).length} of ${openQuiz.questionIds.length} answered`}
+                    href={`/quiz/${openQuiz.id}`}
+                    action="Resume"
+                  />
                 )}
-                <Link href={`/lecture/${lectures[0].id}`} className={`${openQuiz ? "btn-soft" : "btn-pink"} rounded-full px-5 py-2 text-xs font-bold`}>
-                  Open study guide &amp; quiz
-                </Link>
-                <Link
-                  href="/cards"
-                  className="rounded-full btn-soft px-4 py-2 text-xs font-bold text-ink"
-                >
-                  Review {dueCards} flashcards
-                </Link>
-                <Link
-                  href="/upload"
-                  className="rounded-full btn-soft px-4 py-2 text-xs font-bold text-ink"
-                >
-                  + Upload another
-                </Link>
-              </div>
+                <TodayRow
+                  icon="📖"
+                  title={lectures[0].title}
+                  sub="Latest lecture · study guide, quizzes & flashcards"
+                  href={`/lecture/${lectures[0].id}`}
+                  action="Open"
+                />
+                {dueCards > 0 && (
+                  <TodayRow
+                    icon="🎀"
+                    title={`${dueCards} flashcard${dueCards === 1 ? "" : "s"} due`}
+                    sub="A few minutes of spaced review"
+                    href="/cards"
+                    action="Review"
+                  />
+                )}
+              </ul>
             </section>
           )}
 
-          {/* Next Exam Dashed Card (exact signature look) */}
-          <section className="rounded-3xl border-2 border-brand-600/75 bg-white/95 p-1.5 shadow-sm">
-            <div className="rounded-[20px] border border-dashed border-brand-300/90 p-5 sm:p-6">
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <div className="text-xs font-bold text-brand-900">Next exam</div>
-                  {nextExam ? (
-                    <>
-                      <h3 className="font-display mt-1 text-2xl font-extrabold text-ink">{nextExam.title}</h3>
-                      <p className="mt-0.5 text-xs text-ink-soft">
-                        {new Date(nextExam.examDate + "T00:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })} · {nextExam.course} · Goal {nextExam.targetScore}%
-                      </p>
-                    </>
-                  ) : (
-                    <>
-                      <h3 className="font-display mt-1 text-2xl italic text-ink-mute">Your next exam</h3>
-                      <p className="mt-0.5 text-xs text-ink-mute">Its date and the lectures it covers</p>
-                    </>
-                  )}
-                </div>
-
-                <div className="text-right">
-                  <div className="font-display text-4xl font-bold text-brand-700">
-                    {nextExam ? Math.max(0, daysUntil(nextExam.examDate)) : "?"}
-                  </div>
-                  <div className="text-[11px] font-medium text-ink-mute">days left</div>
-                </div>
+          {/* Next exam */}
+          <section className="card-cute rounded-3xl p-6">
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0">
+                <div className="text-xs font-bold uppercase tracking-wider text-ink-mute">Next exam</div>
+                {nextExam ? (
+                  <>
+                    <h3 className="font-display mt-1 text-2xl font-bold text-ink">{nextExam.title}</h3>
+                    <p className="mt-0.5 text-xs text-ink-soft">
+                      {new Date(nextExam.examDate + "T00:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })} · {nextExam.course} ·{" "}
+                      {nextExam.lectureIds.length} lecture{nextExam.lectureIds.length === 1 ? "" : "s"} linked
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <h3 className="font-display mt-1 text-2xl text-ink-mute">No exam added yet</h3>
+                    <p className="mt-0.5 text-xs text-ink-mute">Add one to get a countdown and a review plan.</p>
+                  </>
+                )}
               </div>
+              {nextExam && (
+                <div className="shrink-0 rounded-2xl bg-brand-50 px-4 py-2 text-center">
+                  <div className="font-display text-3xl font-bold leading-none text-brand-700">{Math.max(0, daysUntil(nextExam.examDate))}</div>
+                  <div className="mt-1 text-[11px] font-semibold text-ink-mute">days left</div>
+                </div>
+              )}
+            </div>
 
-              <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-brand-100">
-                <div
-                  className="h-full rounded-full bg-brand-500 transition-all"
-                  style={{ width: nextExam ? "35%" : "0%" }}
-                />
-              </div>
-              <p className="mt-2 text-xs text-ink-mute">
-                {nextExam
-                  ? `${nextExam.lectureIds.length} lecture${nextExam.lectureIds.length === 1 ? "" : "s"} linked · keep quizzing to turn topics solid`
-                  : "How many of its topics you have solid"}
-              </p>
-
-              <div className="mt-4 flex flex-wrap gap-2">
-                {nextExam && nextExam.lectureIds.length > 0 && (
+            <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+              {nextExam && nextExam.lectureIds.length > 0 ? (
+                <button
+                  disabled={busyId === nextExam.id}
+                  onClick={() => launchReview(nextExam.id, nextExam.lectureIds, nextExam.title)}
+                  className="btn-pink rounded-full px-5 py-2 text-xs font-bold"
+                >
+                  {busyId === nextExam.id ? "Building…" : isPro ? "Start exam review" : "🔒 Exam review (Pro)"}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowAddExam((v) => !v);
+                    setShowSyllabus(false);
+                  }}
+                  className="btn-pink rounded-full px-5 py-2 text-xs font-bold"
+                >
+                  Add an exam date
+                </button>
+              )}
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-bold text-brand-700">
+                {nextExam && (
                   <button
-                    disabled={busyId === nextExam.id}
-                    onClick={() => launchReview(nextExam.id, nextExam.lectureIds, nextExam.title)}
-                    className="btn-pink rounded-full px-4 py-2 text-xs font-bold"
+                    type="button"
+                    onClick={() => {
+                      setShowAddExam((v) => !v);
+                      setShowSyllabus(false);
+                    }}
+                    className="hover:underline"
                   >
-                    {busyId === nextExam.id ? "Building…" : isPro ? "Start Exam Review ✨" : "🔒 Exam Review (Pro)"}
+                    Add exam
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={() => {
-                    setShowSyllabus((s) => !s);
+                    setShowSyllabus((v) => !v);
                     setShowAddExam(false);
                   }}
-                  className="rounded-full btn-soft px-4 py-2 text-xs font-bold text-ink"
+                  className="hover:underline"
                 >
-                  Add a syllabus
+                  Paste syllabus
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowAddExam((s) => !s);
-                    setShowSyllabus(false);
-                  }}
-                  className="rounded-full btn-soft px-4 py-2 text-xs font-bold text-ink"
-                >
-                  Add an exam date
+                <button type="button" onClick={() => setShowClinical((c) => !c)} className="hover:underline">
+                  {profile.clinicalDays.length ? `Clinicals: ${profile.clinicalDays.join(", ")}` : "Clinical days"}
                 </button>
-              </div>
-
-              <p className="mt-3 text-[11px] text-ink-mute">
-                Reads the dates from your syllabus. Doesn&apos;t use your free upload.
-              </p>
-
-              <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-brand-100 pt-3 text-xs text-ink-soft">
-                <span>Clinical days on a separate schedule?</span>
-                <button
-                  type="button"
-                  onClick={() => setShowClinical((c) => !c)}
-                  className="font-bold text-brand-700 hover:underline"
-                >
-                  {profile.clinicalDays.length
-                    ? `Clinicals: ${profile.clinicalDays.join(", ")} (Edit)`
-                    : "Add my clinical schedule →"}
-                </button>
+                {nextExam && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (confirm(`Remove "${nextExam.title}" from your exams?`)) void db.exams.delete(nextExam.id);
+                    }}
+                    className="text-ink-mute hover:text-rose-600"
+                  >
+                    Remove
+                  </button>
+                )}
               </div>
             </div>
           </section>
@@ -528,5 +525,20 @@ export default function TodayPage() {
 
       {upgradeOpen && <UpgradeModal feature="exam_review" onClose={() => setUpgradeOpen(false)} />}
     </div>
+  );
+}
+
+function TodayRow({ icon, title, sub, href, action }: { icon: string; title: string; sub: string; href: string; action: string }) {
+  return (
+    <li>
+      <Link href={href} className="group flex items-center gap-3 py-3">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand-50 text-base">{icon}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-bold text-ink">{title}</span>
+          <span className="block truncate text-xs text-ink-mute">{sub}</span>
+        </span>
+        <span className="shrink-0 text-xs font-bold text-brand-700 group-hover:underline">{action} →</span>
+      </Link>
+    </li>
   );
 }

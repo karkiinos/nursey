@@ -37,10 +37,10 @@ export default function HeroDemoCard() {
   return (
     <div className="relative mx-auto w-full max-w-[360px]">
       {/* floating stickers */}
-      <span className="absolute -top-4 -left-5 z-10 rotate-[-10deg] rounded-full border-2 border-ink bg-butter px-3 py-1 text-xs font-black text-ink shadow-[0_3px_0_0_rgba(59,34,64,0.3)]">
+      <span className="absolute -top-4 -left-5 z-10 rotate-[-10deg] rounded-full border-[1.5px] border-line bg-butter px-3 py-1 text-xs font-black text-ink shadow-sm">
         made from your slides ✿
       </span>
-      <span className="absolute -right-4 bottom-24 z-10 rotate-[8deg] rounded-full border-2 border-ink bg-mint px-3 py-1 text-xs font-black text-ink shadow-[0_3px_0_0_rgba(59,34,64,0.3)]">
+      <span className="absolute -right-4 bottom-24 z-10 rotate-[8deg] rounded-full border-[1.5px] border-line bg-mint px-3 py-1 text-xs font-black text-ink shadow-sm">
         every option explained
       </span>
 
@@ -68,7 +68,7 @@ export default function HeroDemoCard() {
                 className={`flex w-full items-start gap-3 rounded-2xl px-3.5 py-3 text-left text-sm font-semibold text-ink transition ${bg} hover:brightness-[0.98]`}
               >
                 <span
-                  className={`mt-0.5 grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px] border-2 border-ink text-[11px] font-black ${
+                  className={`mt-0.5 grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px] border-[1.5px] border-line text-[11px] font-black ${
                     showRight ? "bg-mint-deep text-white" : picked ? "bg-ink text-white" : "bg-white"
                   }`}
                 >

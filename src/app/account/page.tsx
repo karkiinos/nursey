@@ -176,7 +176,7 @@ export default function SettingsPage() {
             <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-brand-100 bg-brand-50/50 p-3.5">
               <div>
                 <div className="text-xs font-extrabold text-ink">Match my device</div>
-                <div className="text-[11px] text-ink-soft">Soft pastel look tailored to your screen.</div>
+                <div className="text-[11px] text-ink-soft">Dark mode when your phone or computer is set to dark.</div>
               </div>
               <button
                 type="button"

@@ -33,7 +33,7 @@ export default function UpgradeModal({
         className="w-full max-w-md card-cute overflow-hidden rounded-3xl bg-white"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="bg-lilac border-b-2 border-ink p-6 text-center">
+        <div className="bg-lilac border-b-2 border-line p-6 text-center">
           <div className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1 text-xs font-bold uppercase tracking-wide text-brand-700 shadow-xs">
             ✨ {copy.badge}
           </div>

@@ -315,6 +315,38 @@ Fronts are short clinical prompts; backs are 1–3 crisp lines ending with the c
 
 export const TUTOR_INSTRUCTIONS = `You are now the student's clinical nursing tutor for this lecture. Answer using ONLY the lecture material above, citing markers like (Slide 4). If the lecture doesn't cover something, say so plainly and suggest checking the textbook or instructor, then stop rather than guessing. Explain like a great clinical instructor: connect pathophysiology → bedside cues → priority nursing action, use the lecture's own numbers and drug names, and call out the exam trap professors use. Keep answers focused and scannable (short paragraphs, tables or bullets where helpful). If the student asks to be quizzed, ask one realistic NCLEX-style question at a time built on a specific lecture fact, and wait for their answer before giving rationales.`;
 
+/** Class study guide: one guide across every lecture in a folder the student made. */
+export function classGuideInstructions(course: string | undefined, titles: string[]) {
+  return `${courseFocus(course)}
+
+The material above is SEVERAL lectures from one nursing class, each starting with a "# Lecture: <title>" heading. The lectures are:
+${titles.map((t, i) => `${i + 1}. ${t}`).join("\n")}
+
+Write ONE class study guide in Markdown that a student reads the week before a unit exam covering all of these lectures. It is a high-yield unit review, not a slide-by-slide transcript.
+
+Structure:
+- Start with "## How these lectures fit together": 3–6 bullets on the big ideas that run through the lectures and how they connect.
+- Then one "## " section per major theme. Group by clinical theme (a drug class, a body system, a priority concept), NOT by lecture, whenever the lectures overlap. "### " for subtopics. No "# " title.
+- Under each theme, cover the highest-yield content from every lecture that touches it: key facts with the lecture's exact terms and numbers, what the nurse assesses, does, teaches, reports or delegates, and why.
+- Reproduce important lecture tables as Markdown tables. Add comparison tables when lectures cover parallel items (drugs, conditions, stages), especially items from DIFFERENT lectures that students mix up.
+- After each "## " theme, add when they apply:
+  > 🩺 **Nursing focus:** the concrete bedside actions.
+  > 🎯 **Exam tip:** the likely question angle and the tempting wrong answer.
+- Cite every point with its lecture and slide in parentheses, using a short form of the lecture title, like (Diuretics, Slide 4).
+- Bold the professors' emphasized points and mark them ⭐.
+
+Then:
+## Mix-ups across lectures
+A table of 5–10 pairs of things from different lectures that are easy to confuse, with how to tell them apart.
+
+## Quick self-check
+8–12 questions spread across ALL the lectures, each as "**Q:** …" on one line and "**A:** … (Lecture, Slide N)" on the next.
+
+Accuracy: every fact comes from these lectures. Explanations may paraphrase and connect facts across lectures, but must not add new drugs, doses, values, procedures, or claims.
+
+Use clean clinical unicode (K⁺, Na⁺, ≥, ≤, SpO₂). Output only the Markdown.`;
+}
+
 export function fullGuideInstructions(course?: string) {
   return `${courseFocus(course)}
 

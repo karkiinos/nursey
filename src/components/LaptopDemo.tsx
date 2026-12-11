@@ -189,7 +189,7 @@ export default function LaptopDemo() {
   return (
     <div className="mx-auto w-full max-w-[1040px]">
       {/* Laptop lid */}
-      <div className="mx-[3%] rounded-t-[22px] border-[3px] border-b-0 border-ink bg-ink p-2.5 sm:p-3.5">
+      <div className="mx-[3%] rounded-t-[22px] border-[1.5px] border-b-0 border-ink bg-ink p-2.5 sm:p-3.5">
         <div ref={wrapRef} className="relative overflow-hidden rounded-[10px] bg-white" style={{ height: width ? stage.h * scale : undefined, aspectRatio: width ? undefined : "5 / 3" }}>
           <div
             ref={stageRef}
@@ -213,7 +213,7 @@ export default function LaptopDemo() {
                       key={n.id}
                       ref={reg(n.id)}
                       className={`rounded-full border-2 px-4 py-1.5 text-[15px] font-extrabold ${
-                        n.scene === state.scene ? "border-ink bg-white text-ink" : "border-transparent text-ink-soft"
+                        n.scene === state.scene ? "border-brand-500 bg-white text-ink" : "border-transparent text-ink-soft"
                       }`}
                     >
                       {n.scene === "upload" ? "Upload" : n.scene === "guide" ? "Guide" : n.label}
@@ -233,7 +233,7 @@ export default function LaptopDemo() {
                         key={n.id}
                         ref={reg(n.id)}
                         className={`rounded-xl px-3 py-2 text-[14px] font-bold transition-colors ${
-                          active ? "border-2 border-ink bg-white text-ink" : "border-2 border-transparent text-ink-soft"
+                          active ? "border-[1.5px] border-line bg-white text-ink" : "border-2 border-transparent text-ink-soft"
                         }`}
                       >
                         {n.label}
@@ -275,7 +275,7 @@ export default function LaptopDemo() {
         </div>
       </div>
       {/* Laptop base */}
-      <div className="relative h-4 rounded-b-[18px] border-[3px] border-t-0 border-ink bg-brand-200 sm:h-5">
+      <div className="relative h-4 rounded-b-[18px] border-[1.5px] border-t-0 border-line bg-brand-200 sm:h-5">
         <div className="mx-auto h-1.5 w-28 rounded-b-lg bg-ink/25" />
       </div>
 
@@ -286,7 +286,7 @@ export default function LaptopDemo() {
             key={s.id}
             type="button"
             onClick={() => jump(s.id)}
-            className={`rounded-full border-2 border-ink px-4 py-1.5 text-sm font-extrabold transition ${
+            className={`rounded-full border-[1.5px] border-line px-4 py-1.5 text-sm font-extrabold transition ${
               state.scene === s.id ? "bg-ink text-white" : "bg-white text-ink hover:bg-brand-50"
             }`}
           >
@@ -307,12 +307,12 @@ function UploadScene({ state, reg }: { state: DemoState; reg: Reg }) {
       <p className="mt-1 text-[14px] font-semibold text-ink-soft">Slides, notes, or photos of the whiteboard.</p>
       <div
         ref={reg("drop")}
-        className={`mt-6 grid h-[170px] place-items-center rounded-3xl border-[3px] border-dashed transition-colors ${
+        className={`mt-6 grid h-[170px] place-items-center rounded-3xl border-[1.5px] border-dashed transition-colors ${
           state.dropped ? "border-mint-deep bg-mint/50" : "border-brand-300 bg-blush"
         }`}
       >
         {state.dropped ? (
-          <div className="flex items-center gap-3 rounded-2xl border-2 border-ink bg-white px-5 py-3 text-[15px] font-extrabold text-ink">
+          <div className="flex items-center gap-3 rounded-2xl border-[1.5px] border-line bg-white px-5 py-3 text-[15px] font-extrabold text-ink">
             <span className="grid h-9 w-9 place-items-center rounded-lg bg-brand-500 text-[11px] font-black text-white">PDF</span>
             cardiac-pharm-week6.pdf
           </div>
@@ -333,7 +333,7 @@ function UploadScene({ state, reg }: { state: DemoState; reg: Reg }) {
               className={`flex items-center gap-3 text-[15px] font-bold transition-opacity ${done || active ? "opacity-100" : "opacity-30"}`}
             >
               <span
-                className={`grid h-6 w-6 place-items-center rounded-full border-2 border-ink text-[12px] font-black ${
+                className={`grid h-6 w-6 place-items-center rounded-full border-[1.5px] border-line text-[12px] font-black ${
                   done ? "bg-mint-deep text-white" : "bg-white"
                 }`}
               >
@@ -363,7 +363,7 @@ function QuizScene({ state, reg }: { state: DemoState; reg: Reg }) {
       <div className="mt-4 space-y-2">
         {OPTIONS.map((o, i) => {
           const sel = state.selected.includes(i);
-          let tone = sel ? "border-ink bg-brand-50" : "border-brand-100 bg-white";
+          let tone = sel ? "border-brand-500 bg-brand-50" : "border-brand-100 bg-white";
           let label = "";
           if (state.revealed) {
             if (sel && o.correct) [tone, label] = ["border-mint-deep bg-mint/60", "CORRECT"];
@@ -377,7 +377,7 @@ function QuizScene({ state, reg }: { state: DemoState; reg: Reg }) {
               className={`flex items-center gap-3 rounded-2xl border-2 px-4 py-2.5 text-[15px] font-bold text-ink transition-colors ${tone}`}
             >
               <span
-                className={`grid h-5 w-5 shrink-0 place-items-center rounded-[6px] border-2 border-ink text-[11px] font-black ${
+                className={`grid h-5 w-5 shrink-0 place-items-center rounded-[6px] border-[1.5px] border-line text-[11px] font-black ${
                   sel ? "bg-ink text-white" : "bg-white"
                 }`}
               >
@@ -392,7 +392,7 @@ function QuizScene({ state, reg }: { state: DemoState; reg: Reg }) {
       <div className="mt-4 flex items-center gap-4">
         <span
           ref={reg("check")}
-          className={`rounded-full border-2 border-ink px-5 py-2 text-[14px] font-extrabold ${
+          className={`rounded-full border-[1.5px] border-line px-5 py-2 text-[14px] font-extrabold ${
             state.revealed ? "bg-white text-ink-mute" : "bg-brand-400 text-ink"
           }`}
         >
@@ -424,7 +424,7 @@ function GuideScene({ reg }: { reg: Reg }) {
     <div className="px-8 py-6">
       <div className="flex items-center justify-between">
         <h3 className="font-display text-[24px] font-bold leading-tight text-ink">Heart Failure Meds · Week 6</h3>
-        <span ref={reg("listen")} className="rounded-full border-2 border-ink bg-white px-4 py-1.5 text-[13px] font-extrabold text-ink">
+        <span ref={reg("listen")} className="rounded-full border-[1.5px] border-line bg-white px-4 py-1.5 text-[13px] font-extrabold text-ink">
           🎧 Listen
         </span>
       </div>
@@ -432,7 +432,7 @@ function GuideScene({ reg }: { reg: Reg }) {
         This lecture covers the drugs used for <mark className="hl-mark">heart failure</mark> and the checks the nurse makes{" "}
         <mark className="hl-mark">before every dose</mark>. Know each hold parameter cold.
       </p>
-      <div className="mt-4 overflow-hidden rounded-2xl border-2 border-ink">
+      <div className="mt-4 overflow-hidden rounded-2xl border-[1.5px] border-line">
         <div className="grid grid-cols-[1fr_1.1fr_1.6fr] bg-ink px-4 py-2 text-[12px] font-black uppercase tracking-wider text-white">
           <span>Drug</span>
           <span>Hold if</span>

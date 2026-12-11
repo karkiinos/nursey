@@ -51,6 +51,20 @@ Read this first, then README.md and RESEARCH.md.
   - Separately, the "Ask about this question" tutor beside quiz questions is done on branch `quiz-question-tutor` (commit 3e36ddb, in the folder `../nursey-quiz-tutor`). It isn't merged or pushed. Its files don't overlap with this branch, and it uses `/api/chat`, so it shares the tutor quota. Still untested: a real 401/402/429 from the server, and the tightened "hints only, never the answer" rule.
 - **Going live (not done yet)**: add the same env vars in Vercel (live keys), run `stripe-setup.mjs` with the live key, add a webhook endpoint in the Stripe dashboard for `https://<site>/api/stripe/webhook` with the events above, set Supabase → Authentication → URL Configuration (Site URL, plus redirect URL `https://<site>/auth/callback`), and set up a custom SMTP sender in Supabase (the built-in one only sends a few emails per hour).
 
+## Class folders + dark mode (Dec 11 2026, branch `class-folders`, built on `stripe-accounts`, NOT committed/pushed)
+- **Folders**: `db.folders` table (Dexie version 3) + `Lecture.folderId`. Helpers `createFolder`, `deleteFolder` (lectures stay, just unfiled), `moveLecture` in `db.ts`.
+- **Library** (`library/page.tsx`): "📁 New folder" opens an inline name box; folder cards on top; loose lectures stay grouped by course with a "Move to folder…" picker. Lecture page header has a folder dropdown; upload page has a folder picker and reads `?folder=<id>`.
+- **Folder page** (`app/folder/[id]/page.tsx`): rename/delete, add/remove lectures, and three tabs: *Class quiz* (uses `startExamReview` with the folder's lectures; attempts carry `folderId` so back links return to the folder), *Class study guide* (`writeFolderGuide` in `client.ts`: every lecture's notes joined under `# Lecture:` headings, trimmed evenly past 240k chars, streamed through `/api/fullguide` with `lectureTitles` → `classGuideInstructions` in `prompts.ts`; warns when lectures were added after it was written), *Flashcards* (`Flashcards lectureIds=…`; "+20 cards" spreads across the 4 lectures with the fewest cards).
+- **Flashcards tab** (`/cards`): "Show cards from" picker (all / a folder / a lecture).
+- The class quiz is not Pro-gated: free accounts can only have 1 lecture anyway. Exam Review stays Pro.
+- **Dark mode**: "Match my device" (Settings) now works. `AppShell` toggles `html.dark` from `prefers-color-scheme` (live), `layout.tsx` sets it before first paint. `globals.css` has `html.dark` + `html.dark[data-theme=…]` blocks that flip each theme's brand scale and pastels; card/button shadows now use `--raise`, surfaces use `--surface`.
+- Tested in the browser (light + dark, desktop + phone): folder create/add, class quiz (real AI), class guide (real AI), folder flashcards, live dark/light switching. `tsc`, `eslint`, `npm run build` pass.
+
+## Calmer UI pass (Dec 11 2026, same branch)
+- Student feedback: buttons/cards had "way too much depth". Thick 3px plum outlines + hard offset shadows are gone: cards/buttons use `--color-line` (soft outline that follows theme and dark mode) and `--soft-shadow`. Selected states use `border-brand-500`. Sidebar tints are lighter.
+- Sidebar: collapse button is a real chevron icon; collapsed view stacks logo + button (it used to squash the button); the sidebar is a render function instead of a component defined inside render (that caused the flicker); collapsed state is remembered.
+- Today page: "Pick up where you left off" is a list of rows (Resume / Open / Review) instead of 4 buttons; the exam card has one main button + text links, the fake 35% progress bar is gone, and exams can be removed. The tips card shows once.
+
 ## Map of the code
 - `src/lib/prompts.ts`: THE important file. Nursing item-writing rules (NCLEX Client Needs, clinical judgment model, stem patterns, prioritization/delegation logic, option and rationale rules) plus the instructions for extraction, guide, quiz, flashcards and tutor.
 - `src/lib/schemas.ts`: zod schemas for questions, guide and flashcards.
