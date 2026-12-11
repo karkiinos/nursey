@@ -144,6 +144,9 @@ export async function deleteLecture(id: string) {
   await db.transaction("rw", [db.lectures, db.files, db.questions, db.cards, db.chats, db.learnProgress], async () => {
     await db.lectures.delete(id);
     await db.files.where({ lectureId: id }).delete();
+    // "Ask about this question" chats are stored under "quiz-q:<questionId>".
+    const questionIds = await db.questions.where({ lectureId: id }).primaryKeys();
+    await db.chats.where("lectureId").anyOf(questionIds.map((q) => `quiz-q:${q}`)).delete();
     await db.questions.where({ lectureId: id }).delete();
     await db.cards.where({ lectureId: id }).delete();
     await db.chats.where({ lectureId: id }).delete();
