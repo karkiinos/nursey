@@ -1,4 +1,5 @@
 "use client";
+import StudyBear from "@/components/StudyBear";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -73,16 +74,14 @@ export default function AuthCard({ initialMode }: { initialMode: "login" | "sign
   const isSignup = mode === "signup";
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center px-4 py-10">
-      <div className="card-cute w-full max-w-[440px] rounded-3xl p-7 sm:p-9">
+    <div className="auth-sky flex min-h-screen flex-col items-center justify-center px-4 py-10">
+      <Link href="/" className="study-logo mb-5">
+        <NurseyLogo size={34} />Nursely
+      </Link>
+      <div className="card-cute w-full max-w-[455px] rounded-[2rem] p-7 sm:p-9">
         <div className="text-center">
-          <Link href="/" className="inline-flex items-center justify-center gap-2 text-2xl font-bold text-brand-900">
-            <NurseyLogo size={34} />
-            <span className="font-display">
-              Nursely<span className="text-brand-500">.</span>
-            </span>
-          </Link>
-          <h1 className="font-display mt-5 text-2xl font-bold text-brand-900">
+          <StudyBear className="mx-auto mb-4 w-28" />
+          <h1 className="text-3xl font-bold tracking-[-0.05em] text-ink">
             {isSignup ? "Create your account" : "Welcome back"}
           </h1>
           <p className="mt-1.5 text-sm text-ink-soft">
@@ -94,7 +93,7 @@ export default function AuthCard({ initialMode }: { initialMode: "login" | "sign
 
         <form onSubmit={onSubmit} className="mt-6 space-y-4">
           <label className="block">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-ink-soft">Email</span>
+            <span className="text-sm font-semibold text-ink">Email</span>
             <input
               type="text"
               inputMode="email"
@@ -108,7 +107,7 @@ export default function AuthCard({ initialMode }: { initialMode: "login" | "sign
           </label>
 
           <label className="block">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-ink-soft">Password</span>
+            <span className="text-sm font-semibold text-ink">Password</span>
             <div className="relative mt-1.5">
               <input
                 type={showPw ? "text" : "password"}

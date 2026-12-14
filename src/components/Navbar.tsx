@@ -3,20 +3,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useStudentProfile } from "@/lib/plans";
 
+import { HeartPulse } from "lucide-react";
+
 export function NurseyLogo({ size = 32 }: { size?: number }) {
-  return (
-    <span
-      style={{ width: size, height: size }}
-      className="grid shrink-0 place-items-center rounded-[38%] border-[1.5px] border-line bg-brand-300 text-ink shadow-sm"
-      aria-hidden
-    >
-      <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M5 4v5a5 5 0 0 0 10 0V4" />
-        <path d="M10 14v2a4 4 0 0 0 8 0v-2" />
-        <path d="M18 11.5c.9-.9 2.3-.9 3 0 .6.8.4 2-.6 2.8L18 16.5l-2.4-2.2c-1-.8-1.2-2-.6-2.8.7-.9 2.1-.9 3 0Z" fill="currentColor" stroke="none" />
-      </svg>
-    </span>
-  );
+  return <HeartPulse className="app-heart" size={size} strokeWidth={1.65} fill="var(--color-brand-500)" color="white" aria-hidden />;
 }
 
 const APP_NAV = [
@@ -53,7 +43,7 @@ export default function Navbar() {
         >
           <NurseyLogo />
           <span className="font-display">
-            Nursely<span className="text-brand-500">.</span>
+            Nursely
           </span>
         </Link>
 

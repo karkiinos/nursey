@@ -1,5 +1,9 @@
 "use client";
+import StudyDialog from "@/components/StudyDialog";
+import StudyBear from "@/components/StudyBear";
 import { useRef, useState } from "react";
+import { FolderPlus, ArrowUpRight } from "lucide-react";
+import { StudyToy } from "@/components/StudyArt";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -11,11 +15,11 @@ import UpgradeModal from "@/components/UpgradeModal";
 const ACCEPT = ".pdf,.pptx,.ppsx,.docx,.txt,.md,image/*";
 
 const FEATURES_LIST = [
-  { icon: "📖", title: "Study Guides", desc: "Your lecture, organized to read in one sitting (meds, labs & red flags)" },
-  { icon: "✅", title: "Practice Quizzes", desc: "NCLEX-style MC & SATA questions from your own lecture" },
-  { icon: "🌸", title: "Learn", badge: "BETA", desc: "Your lecture, taught one clinical topic at a time" },
-  { icon: "🎀", title: "Flashcards", desc: "Key terms, meds, and lab ranges, auto-generated" },
-  { icon: "💬", title: "Ask My Notes", desc: "Chat with your slides like a clinical instructor" },
+  { icon: "notes" as const, title: "Study Guides", desc: "Your lecture, organized to read in one sitting (meds, labs & red flags)" },
+  { icon: "quiz" as const, title: "Practice Quizzes", desc: "NCLEX-style MC & SATA questions from your own lecture" },
+  { icon: "books" as const, title: "Learn", badge: "BETA", desc: "Your lecture, taught one clinical topic at a time" },
+  { icon: "cards" as const, title: "Flashcards", desc: "Key terms, meds, and lab ranges, auto-generated" },
+  { icon: "chat" as const, title: "Ask My Notes", desc: "Chat with your slides like a clinical instructor" },
 ];
 
 export default function LibraryPage() {
@@ -107,18 +111,18 @@ export default function LibraryPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-8">
       {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="page-intro flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-display text-4xl font-extrabold text-ink sm:text-4xl">Library</h1>
           <p className="mt-0.5 text-sm text-ink-soft">
-            Upload a lecture and get a nursing study guide, NCLEX quiz and flashcards from it.
+            {lectures.length ? "Your lectures, guides and practice materials." : "Turn your class materials into a study guide, quiz and flashcards."}
           </p>
         </div>
 
         {lectures.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" onClick={newFolder} className="rounded-full btn-soft px-3.5 py-2 text-xs font-bold text-ink">
-              📁 New folder
+              <FolderPlus className="mr-1 inline" size={17} /> New folder
             </button>
             <button
               type="button"
@@ -136,7 +140,8 @@ export default function LibraryPage() {
 
       {lectures.length === 0 ? (
         /* Signature Centered Empty Dropzone + Feature List */
-        <div className="mx-auto max-w-xl space-y-6 pt-2">
+        <div className="library-setup">
+          <div>
           <div
             onDragOver={(e) => {
               e.preventDefault();
@@ -148,16 +153,14 @@ export default function LibraryPage() {
               setDrag(false);
               handleFiles(e.dataTransfer.files);
             }}
-            className={`rounded-3xl border-2 border-dashed px-6 py-12 text-center transition ${
+            className={`library-drop rounded-3xl border-2 border-dashed px-6 py-10 text-center transition ${
               drag ? "border-brand-500 bg-brand-50" : "border-brand-200/90 bg-white/75"
             }`}
           >
-            <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-brand-50 text-2xl text-brand-600">
-              ☁️
-            </div>
+            <StudyBear reading className="mx-auto w-40" />
             <h2 className="font-display mt-4 text-2xl font-extrabold text-ink">Upload your first lecture</h2>
             <p className="mt-1.5 text-xs text-ink-soft">
-              PDF, PowerPoint, Word, Keynote, Pages, photos or text · up to 50 MB
+              Drop a PDF, PowerPoint, Word file, photo or text file here.
             </p>
             <button
               type="button"
@@ -180,25 +183,24 @@ export default function LibraryPage() {
             />
           </div>
 
-          <div className="space-y-2 text-center text-xs font-bold text-brand-700">
+          <div className="mt-5 flex flex-wrap justify-center gap-4 text-sm font-semibold text-brand-700">
             <div>
               <button type="button" onClick={() => setPasteOpen(true)} className="hover:underline">
-                Paste text instead (no slides or images)
+                Paste text instead
               </button>
             </div>
             <div>
               <button type="button" disabled={seeding} onClick={loadSample} className="hover:underline disabled:opacity-50">
-                {seeding ? "Loading Cardiac Pharm sample…" : "No file handy? Try a sample"}
+                {seeding ? "Loading Cardiac Pharm sample…" : "Try a sample lecture"}
               </button>
             </div>
           </div>
 
-          <ul className="mx-auto max-w-md space-y-4 pt-4">
+          </div>
+          <ul className="space-y-5">
             {FEATURES_LIST.map((f) => (
               <li key={f.title} className="flex items-start gap-3.5">
-                <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white text-base shadow-xs ring-1 ring-brand-100">
-                  {f.icon}
-                </span>
+                <StudyToy name={f.icon} size={48} />
                 <div>
                   <div className="flex items-center gap-2 text-sm font-extrabold text-ink">
                     <span>{f.title}</span>
@@ -239,14 +241,14 @@ export default function LibraryPage() {
           {folders.length > 0 && (
             <section>
               <div className="mb-3 flex items-center gap-2">
-                <span className="font-display text-lg font-bold text-ink">📁 Class folders</span>
+                <span className="font-display text-lg font-bold text-ink">Class folders</span>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 {folders.map((f) => {
                   const list = inFolder(f.id);
                   return (
-                    <Link key={f.id} href={`/folder/${f.id}`} className="card-cute pastel-butter group rounded-3xl p-5">
-                      <div className="font-display text-lg font-bold leading-snug text-ink">{f.name}</div>
+                    <Link key={f.id} href={`/folder/${f.id}`} className="card-cute group rounded-3xl p-5">
+                      <div className="font-display text-lg font-bold leading-snug text-ink"><StudyToy name="books" size={36} /> {f.name}</div>
                       <div className="mt-1 text-xs font-bold text-ink-soft">
                         {list.length} lecture{list.length === 1 ? "" : "s"} · class quiz, guide &amp; flashcards
                       </div>
@@ -266,7 +268,7 @@ export default function LibraryPage() {
               onClick={newFolder}
               className="w-full rounded-3xl border-2 border-dashed border-brand-200 bg-white/60 px-5 py-4 text-left text-xs text-ink-soft hover:border-brand-400"
             >
-              <strong className="text-brand-950">📁 Group lectures into a class folder</strong> · then quiz, make a study guide or flashcards from the whole class at once
+              <strong className="text-brand-950">Group lectures into a class folder</strong> · then quiz, make a study guide or flashcards from the whole class at once
             </button>
           )}
 
@@ -282,10 +284,12 @@ export default function LibraryPage() {
                 </span>
                 <span className="text-xs text-ink-mute">{list.length} lecture{list.length === 1 ? "" : "s"}</span>
               </div>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="card-cute divide-y divide-line rounded-3xl">
                 {list.map((l) => (
-                  <div key={l.id} className="card-cute group flex flex-col rounded-3xl p-5">
-                    <Link href={`/lecture/${l.id}`} className="flex-1">
+                  <div key={l.id} className="library-item group rounded-3xl p-5">
+                    <Link href={`/lecture/${l.id}`} className="flex min-w-0 flex-1 items-center gap-3">
+                      <StudyToy name="notes" size={45} />
+                      <div className="min-w-0 flex-1">
                       <div className="flex items-start justify-between gap-2">
                         <div className="font-bold leading-snug text-brand-950 group-hover:text-brand-700">{l.title}</div>
                         {l.previewMode && (
@@ -301,19 +305,21 @@ export default function LibraryPage() {
                           <span className="font-semibold text-rose-600">⚠ {l.statusText}</span>
                         ) : (
                           <>
-                            🩺 {qCounts?.[l.id] || 0} NCLEX Qs · {new Date(l.createdAt).toLocaleDateString()}
+                            {qCounts?.[l.id] || 0} NCLEX questions · {new Date(l.createdAt).toLocaleDateString()}
                           </>
                         )}
                       </div>
+                      </div>
+                      <ArrowUpRight size={18} className="shrink-0 text-brand-600" />
                     </Link>
                     {folders.length > 0 && (
                       <select
                         aria-label={`Move ${l.title} to a folder`}
                         value=""
                         onChange={(e) => moveLecture(l.id, e.target.value)}
-                        className="mt-3 w-full !rounded-full px-3 py-1 text-xs font-bold text-ink-soft"
+                        className="!rounded-full px-3 py-2 text-xs font-bold text-ink-soft"
                       >
-                        <option value="" disabled>📁 Move to folder…</option>
+                        <option value="" disabled>Move to folder…</option>
                         {folders.map((f) => (
                           <option key={f.id} value={f.id}>{f.name}</option>
                         ))}
@@ -370,15 +376,14 @@ export default function LibraryPage() {
 
       {/* Paste Text Modal */}
       {pasteOpen && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4 backdrop-blur-xs" onClick={() => setPasteOpen(false)}>
+        <StudyDialog label="Paste lecture notes" onClose={() => setPasteOpen(false)}>
           <form
             onSubmit={submitPaste}
-            onClick={(e) => e.stopPropagation()}
             className="card-cute w-full max-w-lg space-y-4 rounded-3xl p-6"
           >
             <div className="flex items-center justify-between">
               <h2 className="font-display text-xl font-extrabold text-ink">Paste lecture notes</h2>
-              <button type="button" onClick={() => setPasteOpen(false)} className="text-ink-mute hover:text-brand-900">✕</button>
+              <button type="button" onClick={() => setPasteOpen(false)} className="text-ink-mute hover:text-brand-900" aria-label="Close">✕</button>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <input
@@ -411,7 +416,7 @@ export default function LibraryPage() {
               </button>
             </div>
           </form>
-        </div>
+        </StudyDialog>
       )}
 
       {upgradeOpen && <UpgradeModal feature="more_lectures" onClose={() => setUpgradeOpen(false)} />}

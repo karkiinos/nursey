@@ -1,4 +1,5 @@
 "use client";
+import { localDay } from "@/lib/dates";
 import Dexie, { type EntityTable } from "dexie";
 import type { Guide, GenQuestion, GenCard } from "./schemas";
 import { SAMPLE_CARDS, SAMPLE_GUIDE, SAMPLE_LECTURE_NOTES, SAMPLE_QUESTIONS } from "./demo";
@@ -265,7 +266,7 @@ export async function seedSampleLecture(): Promise<string> {
 
   const examCount = await db.exams.count();
   if (examCount === 0) {
-    const inSixDays = new Date(Date.now() + 6 * 86_400_000).toISOString().slice(0, 10);
+    const inSixDays = localDay(6);
     await db.exams.add({
       id: uid(),
       title: "Pharmacology Exam 2 — Cardiac & Renal",

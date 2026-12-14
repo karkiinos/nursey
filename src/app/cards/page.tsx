@@ -16,14 +16,14 @@ export default function AllCards() {
 
   return (
     <SourceProvider>
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-extrabold text-brand-900">🎀 Nursing Flashcards</h1>
+      <div className="page-intro mx-auto flex max-w-2xl flex-wrap items-end justify-between gap-3">
+        <div className="max-w-sm">
+          <h1>Flashcards</h1>
           <p className="text-sm text-ink-soft">
-            Meds, lab ranges, and clinical red flags from every lecture — scheduled with spaced repetition so nothing slips before exam day.
+            Review meds, lab ranges and clinical red flags with spaced repetition.
           </p>
         </div>
-        <label className="block w-full sm:w-72">
+        {!!lectures?.length && <label className="block w-full sm:w-72">
           <span className="text-xs font-bold text-ink-soft">Show cards from</span>
           <select value={scope} onChange={(e) => setScope(e.target.value)} className="mt-1 w-full px-3 py-2 text-sm font-bold">
             <option value="">All lectures</option>
@@ -42,7 +42,7 @@ export default function AllCards() {
               </optgroup>
             )}
           </select>
-        </label>
+        </label>}
       </div>
       <Flashcards key={scope} lectureId={lectureId} lectureIds={folderLectureIds} />
     </SourceProvider>

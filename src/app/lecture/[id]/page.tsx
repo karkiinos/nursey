@@ -1,4 +1,6 @@
 "use client";
+import StudyBear from "@/components/StudyBear";
+import { BookOpen, Brain, ListChecks, Layers, MessagesSquare, Network, NotebookPen, Paperclip } from "lucide-react";
 import { Component, Suspense, use, useEffect, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -13,14 +15,14 @@ import LearnMode from "@/components/LearnMode";
 import { QuizSetup, Topics, Tutor, MyNotes, Sources } from "@/components/LectureTabs";
 
 const TABS = [
-  ["guide", "Study guide"],
-  ["learn", "Learn ✨"],
-  ["quiz", "Quiz"],
-  ["cards", "Flashcards"],
-  ["ask", "Ask my notes"],
-  ["topics", "Topic map"],
-  ["notes", "My notes"],
-  ["sources", "Sources & photos"],
+  ["guide", "Study guide", BookOpen],
+  ["learn", "Learn", Brain],
+  ["quiz", "Quiz", ListChecks],
+  ["cards", "Flashcards", Layers],
+  ["ask", "Ask my notes", MessagesSquare],
+  ["topics", "Topic map", Network],
+  ["notes", "My notes", NotebookPen],
+  ["sources", "Sources", Paperclip],
 ] as const;
 type Tab = (typeof TABS)[number][0];
 
@@ -90,6 +92,7 @@ function Lecture({ id }: { id: string }) {
   if (lecture.status !== "ready") {
     return (
       <div className="card-cute mx-auto max-w-xl rounded-[2rem] p-6 text-center sm:p-9">
+        <StudyBear reading className="mx-auto mb-5 w-32" />
         <h1 className="text-2xl text-ink">{lecture.title}</h1>
         {lecture.status === "processing" ? (
           <>
@@ -126,14 +129,32 @@ function Lecture({ id }: { id: string }) {
 
   return (
     <SourceProvider>
-      <div className="page-band mb-6">
+      <div className="page-band lesson-title">
+        <StudyBear reading />
+        {editing ? (
+          <input
+            autoFocus
+            defaultValue={lecture.title}
+            onBlur={async (e) => {
+              await db.lectures.update(id, { title: e.target.value || lecture.title });
+              setEditing(false);
+            }}
+            onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+            className="mt-1 w-full rounded-xl border border-brand-300 bg-white px-3 py-1 text-2xl font-extrabold text-brand-900"
+          />
+        ) : (
+          <h1 className="mb-3 text-3xl leading-tight text-ink sm:text-4xl" onDoubleClick={() => setEditing(true)}>
+            {lecture.title}
+          </h1>
+        )}
+
         <div className="flex flex-wrap items-center gap-2">
           <span className={`rounded-full border-[1.5px] border-line px-3 py-0.5 text-xs font-extrabold ${courseBadgeClass(lecture.course)}`}>
             {lecture.course}
           </span>
           {lecture.previewMode && (
             <span className="rounded-full border-[1.5px] border-line bg-white px-3 py-0.5 text-xs font-extrabold text-ink">
-              ✨ Sample Lecture
+              Sample lecture
             </span>
           )}
           {!!folders?.length && (
@@ -150,23 +171,6 @@ function Lecture({ id }: { id: string }) {
             </select>
           )}
         </div>
-
-        {editing ? (
-          <input
-            autoFocus
-            defaultValue={lecture.title}
-            onBlur={async (e) => {
-              await db.lectures.update(id, { title: e.target.value || lecture.title });
-              setEditing(false);
-            }}
-            onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-            className="mt-1 w-full rounded-xl border border-brand-300 bg-white px-3 py-1 text-2xl font-extrabold text-brand-900"
-          />
-        ) : (
-          <h1 className="mt-2 text-3xl leading-tight text-ink sm:text-4xl" onDoubleClick={() => setEditing(true)}>
-            {lecture.title}
-          </h1>
-        )}
 
         <div className="mt-2 flex gap-3 text-xs font-bold text-ink/70">
           <button onClick={() => setEditing(true)} className="hover:text-brand-700">Rename</button>
@@ -194,21 +198,13 @@ function Lecture({ id }: { id: string }) {
       </div>
 
       <div className="mb-5">
-        <div className="card-cute flex flex-wrap gap-1.5 rounded-[1.6rem] p-2">
-          {TABS.map(([k, label]) => (
-            <button
-              key={k}
-              onClick={() => setTab(k)}
-              className={`whitespace-nowrap rounded-full border-[1.5px] px-3.5 py-1.5 font-display text-sm font-semibold transition sm:px-4 sm:text-[15px] ${
-                tab === k
-                  ? "border-brand-500 bg-brand-300 text-ink shadow-sm"
-                  : "border-transparent text-ink-soft hover:bg-brand-50 hover:text-ink"
-              }`}
-            >
-              {label}
+        <nav className="card-cute study-tabs" aria-label="Lecture tools">
+          {TABS.map(([k, label, Icon]) => (
+            <button key={k} onClick={() => setTab(k)} aria-pressed={tab === k}>
+              <Icon size={21} strokeWidth={1.85} />{label}
             </button>
           ))}
-        </div>
+        </nav>
       </div>
 
       <TabBoundary resetKey={tab}>

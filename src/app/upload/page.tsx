@@ -1,4 +1,6 @@
 "use client";
+import { Camera, Upload as UploadIcon } from "lucide-react";
+import { StudyToy } from "@/components/StudyArt";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -47,9 +49,10 @@ function Upload() {
   const add = (list: FileList | null) => {
     if (!list) return;
     setError("");
-    const big = Array.from(list).find((f) => f.size > 30 * 1024 * 1024);
+    const selected = Array.from(list);
+    const big = selected.find((f) => f.size > 30 * 1024 * 1024);
     if (big) return setError(`${big.name} is over 30 MB. Split it or export a smaller PDF.`);
-    setFiles((f) => [...f, ...Array.from(list)]);
+    setFiles((f) => [...f, ...selected]);
   };
 
   const start = async () => {
@@ -70,15 +73,9 @@ function Upload() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
-      <div>
-        <span className="inline-flex items-center gap-1 rounded-full bg-brand-100 px-3 py-0.5 text-xs font-bold text-brand-700">
-          {isPro ? "✨ Future RN Pro · Unlimited lectures" : `🌸 Starter Plan · ${lectureCount}/${limits.maxLectures} free lecture used`}
-        </span>
-        <h1 className="mt-2 text-2xl font-extrabold text-brand-900">Upload a nursing lecture</h1>
-        <p className="text-sm text-ink-soft">
-          Drop your professor&apos;s slides (PDF, PowerPoint), Word notes, or snap photos of handouts &amp; whiteboards.
-          Nursely builds an NCLEX-style quiz, nursing study guide, med/lab tables &amp; flashcards from them.
-        </p>
+      <div className="page-intro">
+        <h1>Upload a lecture</h1>
+        <p className="text-ink-soft">Turn your slides, notes or photos into a nursing study guide, NCLEX quiz and flashcards.</p>
       </div>
 
       {atLimit && (
@@ -108,16 +105,16 @@ function Upload() {
           drag ? "border-brand-500 bg-brand-50" : "border-brand-200"
         }`}
       >
-        <div className="text-3xl">🩺📚</div>
+        <StudyToy name="upload" size={88} />
         <div className="mt-3 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
-          <button onClick={() => pickRef.current?.click()} className="btn-pink w-full rounded-2xl px-6 py-3 text-sm font-bold sm:w-auto">
-            Choose lecture files
+          <button onClick={() => pickRef.current?.click()} className="btn-pink w-full rounded-full px-6 py-3 text-sm font-bold sm:w-auto">
+            <UploadIcon size={17} className="mr-2 inline" />Choose lecture files
           </button>
           <button
             onClick={() => camRef.current?.click()}
-            className="w-full rounded-2xl btn-soft px-5 py-3 text-sm font-bold text-ink sm:w-auto"
+            className="w-full rounded-full btn-soft px-5 py-3 text-sm font-bold text-ink sm:w-auto"
           >
-            📷 Snap whiteboard / handout
+            <Camera size={18} className="mr-2 inline" />Take a photo
           </button>
         </div>
         <p className="mt-3 text-xs text-ink-mute">or drag &amp; drop here · PDF, PPTX, DOCX, TXT, JPG, PNG, screenshots</p>
@@ -147,6 +144,7 @@ function Upload() {
         </ul>
       )}
 
+      <section className="card-cute space-y-5 rounded-3xl p-6">
       {/* Nursing Course Pills */}
       <div className="space-y-2">
         <div className="text-sm font-semibold text-brand-900">Pick your nursing course</div>
@@ -205,14 +203,18 @@ function Upload() {
         </label>
       )}
 
+      <p className="text-xs text-ink-soft">
+        {isPro ? "Future RN Pro" : `Starter plan · ${lectureCount} of ${limits.maxLectures} free lectures used`}
+      </p>
+      </section>
       {error && <p className="rounded-xl bg-rose-50 px-4 py-2 text-sm text-rose-700">{error}</p>}
 
       <button
         disabled={!files.length || busy}
         onClick={start}
-        className="btn-pink w-full rounded-2xl py-3.5 text-sm font-bold disabled:opacity-40"
+        className="btn-pink w-full rounded-full py-3.5 text-sm font-bold disabled:opacity-40"
       >
-        {busy ? "Preparing your nursing studio…" : "Build my study guide, NCLEX quiz & flashcards ✨"}
+        {busy ? "Preparing your nursing studio…" : "Build my study materials"}
       </button>
       <p className="text-center text-xs text-ink-mute">
         Reading your lecture, meds, and diagrams takes about 1–2 minutes. Keep this tab open while Nursely builds your study studio.

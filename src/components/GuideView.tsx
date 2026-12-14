@@ -1,4 +1,7 @@
 "use client";
+import StudyBear from "@/components/StudyBear";
+import { Headphones, SkipBack, SkipForward, Pause } from "lucide-react";
+import { StudyToy, type ToyName } from "./StudyArt";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Lecture } from "@/lib/db";
 import { buildGuide, isWritingFullGuide, writeFullGuide } from "@/lib/client";
@@ -9,51 +12,35 @@ import UpgradeModal from "./UpgradeModal";
 
 type Para = { id: string; heading?: string; text: string; node: React.ReactNode };
 
-const SECTION_ICONS: Record<string, string> = {
-  "Clinical big picture": "🎀",
-  "Expected vs. report immediately": "⚖️",
-  "Compare & contrast": "📊",
-  "High-yield exam points": "✨",
-  "Nursing process & bedside care": "🩺",
-  Medications: "💊",
-  "Labs & clinical thresholds": "🧪",
-  "Core definitions": "📖",
-  "Priorities & red flags": "🚩",
-  "How your professor will test this": "🎯",
-  "Memory hooks": "💡",
+const SECTION_ICONS: Record<string, ToyName> = {
+  "Clinical big picture": "notes",
+  "Expected vs. report immediately": "quiz",
+  "Compare & contrast": "cards",
+  "High-yield exam points": "target",
+  "Nursing process & bedside care": "notes",
+  "Medications": "books",
+  "Labs & clinical thresholds": "quiz",
+  "Core definitions": "books",
+  "Priorities & red flags": "target",
+  "How your professor will test this": "quiz",
+  "Memory hooks": "chat",
 };
 
 export default function GuideView({ lecture }: { lecture: Lecture }) {
   const [mode, setMode] = useState<"quick" | "full">("quick");
-  return (
-    <div className="space-y-5">
-      <div className="card-cute flex gap-1.5 rounded-full p-1.5" role="tablist" aria-label="Study guide length">
-        {(
-          [
-            ["quick", "⚡ Quick review", "high-yield cram sheet"],
-            ["full", "📚 Full guide", "every slide, explained"],
-          ] as const
-        ).map(([k, label, sub]) => (
-          <button
-            key={k}
-            role="tab"
-            aria-selected={mode === k}
-            onClick={() => setMode(k)}
-            className={`flex-1 rounded-full border-[1.5px] px-3 py-2 text-center transition ${
-              mode === k ? "border-brand-500 bg-brand-300 shadow-sm" : "border-transparent hover:bg-brand-50"
-            }`}
-          >
-            <span className="block font-display text-[15px] font-semibold text-ink">{label}</span>
-            <span className="block text-[11px] font-bold text-ink-soft">{sub}</span>
-          </button>
-        ))}
-      </div>
-      {mode === "quick" ? <QuickGuide lecture={lecture} /> : <FullGuide lecture={lecture} />}
+  const switcher = (
+    <div className="guide-choice" role="group" aria-label="Study guide length">
+      <button aria-pressed={mode === "quick"} onClick={() => setMode("quick")}>Quick review</button>
+      <button aria-pressed={mode === "full"} onClick={() => setMode("full")}>Full guide</button>
     </div>
+  );
+  return mode === "quick" ? (
+    <QuickGuide lecture={lecture} switcher={switcher} />
+  ) : (
+    <div className="space-y-5">{switcher}<FullGuide lecture={lecture} /></div>
   );
 }
 
-/** The long-form guide: every slide explained, written on demand and streamed in. */
 function FullGuide({ lecture }: { lecture: Lecture }) {
   const status = lecture.fullGuideStatus;
   const text = lecture.fullGuide || "";
@@ -66,7 +53,7 @@ function FullGuide({ lecture }: { lecture: Lecture }) {
   if (!text && !writing) {
     return (
       <div className="card-cute pastel-lav rounded-[1.75rem] p-6 text-center sm:p-8">
-        <div className="text-4xl">📚</div>
+        <StudyBear reading className="mx-auto mb-4 w-36" />
         <h2 className="mt-2 text-2xl text-ink">Your full study guide</h2>
         <p className="mx-auto mt-2 max-w-md text-sm text-ink-soft">
           Every slide in order, explained in plain language, with nursing focus, exam tips, tables and a self-check at the end. Takes about 2–3 minutes; it writes
@@ -119,7 +106,7 @@ function FullGuide({ lecture }: { lecture: Lecture }) {
   );
 }
 
-function QuickGuide({ lecture }: { lecture: Lecture }) {
+function QuickGuide({ lecture, switcher }: { lecture: Lecture; switcher: React.ReactNode }) {
   const g = lecture.guide;
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -141,7 +128,7 @@ function QuickGuide({ lecture }: { lecture: Lecture }) {
       p(
         "ov",
         g.overview,
-        <p className="text-[15px] leading-relaxed font-semibold text-ink">
+        <p className="text-base leading-relaxed font-medium text-ink">
           <Cited text={g.overview} lectureId={L} />
         </p>,
       ),
@@ -151,22 +138,22 @@ function QuickGuide({ lecture }: { lecture: Lecture }) {
         p(
           "aag",
           `The why: ${g.at_a_glance.core_mechanism}. Do not miss this: ${g.at_a_glance.biggest_killer}. Number one bedside rule: ${g.at_a_glance.top_nursing_rule}.`,
-          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+          <div className="guide-tips mt-5 grid gap-3">
             <div className="tile tile-lilac border-2 border-line">
-              <div className="text-[11px] font-black uppercase tracking-[0.12em] text-ink-soft">🧠 The “Why”</div>
-              <p className="mt-1.5 text-sm leading-snug font-semibold text-ink">
+              <div className="text-sm font-bold text-ink-soft">Why it matters</div>
+              <p className="mt-1.5 text-sm leading-relaxed font-medium text-ink">
                 <Cited text={g.at_a_glance.core_mechanism} lectureId={L} />
               </p>
             </div>
             <div className="tile tile-peach border-2 border-line">
-              <div className="text-[11px] font-black uppercase tracking-[0.12em] text-brand-700">🚨 Don&apos;t miss this</div>
-              <p className="mt-1.5 text-sm leading-snug font-semibold text-ink">
+              <div className="text-sm font-bold text-brand-700">Don&apos;t miss this</div>
+              <p className="mt-1.5 text-sm leading-relaxed font-medium text-ink">
                 <Cited text={g.at_a_glance.biggest_killer} lectureId={L} />
               </p>
             </div>
             <div className="tile tile-butter border-2 border-line">
-              <div className="text-[11px] font-black uppercase tracking-[0.12em] text-ink-soft">🩺 #1 Bedside rule</div>
-              <p className="mt-1.5 text-sm leading-snug font-semibold text-ink">
+              <div className="text-sm font-bold text-ink-soft">Bedside rule</div>
+              <p className="mt-1.5 text-sm leading-relaxed font-medium text-ink">
                 <Cited text={g.at_a_glance.top_nursing_rule} lectureId={L} />
               </p>
             </div>
@@ -446,7 +433,7 @@ function QuickGuide({ lecture }: { lecture: Lecture }) {
   if (!g) {
     return (
       <div className="card-cute rounded-3xl p-6 text-center">
-        <p className="text-ink-soft">No study guide yet.</p>
+        {switcher}<p className="text-ink-soft">No study guide yet.</p>
         {busy ? (
           <div className="mx-auto mt-4 max-w-md">
             <GuideProgress />
@@ -463,11 +450,14 @@ function QuickGuide({ lecture }: { lecture: Lecture }) {
 
   return (
     <div className="space-y-5">
-      <Listen sections={sections} />
-      {sections.map((s, i) => (
-        <section key={s.title} className={`card-cute rounded-[1.75rem] p-5 sm:p-7 ${SECTION_FIELDS[i % SECTION_FIELDS.length]}`}>
-          <h2 className="mb-4 flex items-center gap-2.5 text-xl text-ink">
-            <span className="icon-bubble text-base">{SECTION_ICONS[s.title] || "💗"}</span>
+      <div className="guide-tools">
+        {switcher}
+        <Listen sections={sections} />
+      </div>
+      {sections.map((s) => (
+        <section key={s.title} className="guide-section card-cute rounded-[1.75rem] p-5 sm:p-7">
+          <h2 className="mb-4 flex items-center gap-2.5 text-2xl text-ink">
+            <StudyToy name={SECTION_ICONS[s.title] || "notes"} size={40} />
             <span>{s.title}</span>
           </h2>
           <ul className={`space-y-2.5 ${s.unbulleted ? "" : "list-disc pl-5 marker:text-brand-500"}`}>
@@ -494,9 +484,6 @@ function QuickGuide({ lecture }: { lecture: Lecture }) {
     </div>
   );
 }
-
-// Colour-blocked section fields, cycling like the bands in the Nursely brief.
-const SECTION_FIELDS = ["bg-white", "pastel-lav", "pastel-peach", "pastel-mint", "pastel-rose", "pastel-sky"];
 
 function GuideProgress() {
   const [startedAt] = useState(() => Date.now());
@@ -604,12 +591,14 @@ function Listen({ sections }: { sections: { title: string; paras: Para[] }[] }) 
 
   return (
     <>
-      <div className="card-cute sticky top-14 z-20 flex flex-wrap items-center gap-2 rounded-2xl bg-white p-3 md:top-3">
-        <button onClick={toggle} className="btn-pink shrink-0 rounded-full px-4 py-1.5 text-sm font-extrabold">
-          {playing ? "⏸ Pause" : isPro ? "🎧 Listen" : "🔒 Listen (Pro)"}
+      <div className="listen-controls">
+        <button onClick={toggle} className="btn-soft inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-xs">
+          {playing ? <Pause size={17} /> : <Headphones size={17} />}
+          {playing ? "Pause" : isPro ? "Listen" : "Listen (Pro)"}
         </button>
-        <button onClick={() => skip(-1)} className="shrink-0 rounded-lg px-2 py-1 hover:bg-blush" aria-label="Previous">⏮</button>
-        <button onClick={() => skip(1)} className="shrink-0 rounded-lg px-2 py-1 hover:bg-blush" aria-label="Next">⏭</button>
+        {isPro && <>
+        <button onClick={() => skip(-1)} aria-label="Previous"><SkipBack size={16} /></button>
+        <button onClick={() => skip(1)} aria-label="Next"><SkipForward size={16} /></button>
         <select
           value={voice}
           onChange={(e) => setVoice(e.target.value)}
@@ -634,6 +623,7 @@ function Listen({ sections }: { sections: { title: string; paras: Para[] }[] }) 
             </option>
           ))}
         </select>
+        </>}
       </div>
       {upgradeOpen && <UpgradeModal feature="listen_mode" onClose={() => setUpgradeOpen(false)} />}
     </>

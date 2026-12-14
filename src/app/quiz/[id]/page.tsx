@@ -1,4 +1,5 @@
 "use client";
+import StudyBear from "@/components/StudyBear";
 import { use, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -92,18 +93,18 @@ function Quiz({ id }: { id: string }) {
           Q {idx + 1} / {questions.length}
         </span>
       </div>
-      <div className="mb-6 h-4 overflow-hidden rounded-full border-[1.5px] border-line bg-white">
-        <div className="h-full rounded-full bg-brand-300 transition-all" style={{ width: `${((idx + (checked ? 1 : 0)) / questions.length) * 100}%` }} />
+      <div className="mb-6 h-2 overflow-hidden rounded-full bg-white">
+        <div className="h-full rounded-full bg-brand-500 transition-all" style={{ width: `${((idx + (checked ? 1 : 0)) / questions.length) * 100}%` }} />
       </div>
 
       <div className="card-cute rounded-[2rem] p-5 sm:p-7">
         <div className="mb-4 flex flex-wrap gap-2 text-xs">
           <span className="rounded-full border-[1.5px] border-line bg-brand-200 px-3 py-1 font-black tracking-wide text-ink">
-            {q.type === "sata" ? "SELECT ALL THAT APPLY" : "MULTIPLE CHOICE"}
+            {q.type === "sata" ? "Select all that apply" : "Multiple choice"}
           </span>
           <span className="rounded-full border-[1.5px] border-line bg-lilac px-3 py-1 font-extrabold text-ink">{q.topic}</span>
         </div>
-        <p className="pastel-rose rounded-[1.4rem] px-5 py-4 text-[1.1rem] font-bold leading-relaxed text-ink">{q.stem}</p>
+        <p className="text-xl font-semibold leading-relaxed tracking-tight text-ink">{q.stem}</p>
         {q.type === "sata" && !/select all/i.test(q.stem) && <p className="mt-2 text-sm font-extrabold text-brand-700">Select all that apply.</p>}
 
         <div className="mt-4 space-y-2.5">
@@ -119,7 +120,7 @@ function Quiz({ id }: { id: string }) {
             }
             return (
               <div key={i}>
-                <button onClick={() => toggle(i)} className={`flex w-full items-start gap-3 rounded-[1.2rem] border-[1.5px] px-4 py-3.5 text-left font-semibold text-ink transition ${style}`}>
+                <button aria-pressed={picked} onClick={() => toggle(i)} className={`flex w-full items-start gap-3 rounded-[1.2rem] border-[1.5px] px-4 py-3.5 text-left font-semibold text-ink transition ${style}`}>
                   <span className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center border-[1.5px] border-line text-xs font-black ${q.type === "sata" ? "rounded-md" : "rounded-full"} ${checked && o.correct ? "bg-mint-deep text-white" : picked ? "bg-ink text-white" : "bg-white text-ink"}`}>
                     {q.type === "sata" ? (picked || (checked && o.correct) ? "✓" : "") : LETTERS[i]}
                   </span>
@@ -211,7 +212,7 @@ function BuildingQuiz({ attempt }: { attempt: Attempt }) {
         ) : (
           <>
             <div className="mb-6 text-center">
-              <div className="text-4xl">📝</div>
+              <StudyBear reading className="mx-auto mb-4 w-32" />
               <h1 className="mt-2 text-2xl text-ink">Writing your {build.count}-question quiz</h1>
               <p className="mt-1 text-sm text-ink-soft">
                 Every question comes from your slides. You can leave this page; it keeps building and your quiz will be waiting under{" "}
@@ -294,7 +295,7 @@ function Results({ attemptId, questions, onRetakeMissed }: { attemptId: string; 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       <div className="card-cute rounded-3xl p-7 text-center">
-        <div className="text-3xl">{pct >= 80 ? "🎉💗" : "🩺✨"}</div>
+        <StudyBear className="mx-auto mb-4 w-32" />
         <div className="mt-1 text-sm text-ink-soft">{attempt.title}</div>
         <div className="mt-1 text-5xl font-extrabold text-brand-700">{pct}%</div>
         <div className="mt-1 text-sm text-ink-soft">{right} of {answered.length} correct</div>

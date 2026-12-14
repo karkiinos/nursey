@@ -8,7 +8,8 @@ import { PRICING, useStudentProfile, type BillingCycle, type StudentProfile, typ
 const PROGRAMS: StudentProfile["program"][] = ["BSN", "ADN", "ABSN", "LPN/LVN", "MSN"];
 
 const THEME_SWATCHES: { id: ThemeLook; label: string; bg: string; ring: string }[] = [
-  { id: "blush", label: "Blush Rose", bg: "linear-gradient(135deg, #ffe0ec 50%, #db2777 50%)", ring: "ring-pink-400" },
+  { id: "sky", label: "Baby blue", bg: "linear-gradient(135deg, #cce8ff 50%, #2069ec 50%)", ring: "ring-blue-400" },
+  { id: "blush", label: "Soft pink", bg: "linear-gradient(135deg, #ffe0ec 50%, #db2777 50%)", ring: "ring-pink-400" },
   { id: "lavender", label: "Lavender Cloud", bg: "linear-gradient(135deg, #f3e8ff 50%, #9333ea 50%)", ring: "ring-purple-400" },
   { id: "peach", label: "Peach Cream", bg: "linear-gradient(135deg, #ffe4dc 50%, #e11d48 50%)", ring: "ring-rose-400" },
   { id: "mint", label: "Scrub Mint", bg: "linear-gradient(135deg, #d1fae5 50%, #0f766e 50%)", ring: "ring-teal-500" },
@@ -49,13 +50,13 @@ export default function SettingsPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-5">
       {/* Top Header Card */}
-      <div className="card-cute rounded-3xl px-6 py-5">
+      <div className="page-intro">
         <h1 className="font-display text-2xl font-extrabold text-ink sm:text-3xl">Settings</h1>
-        <p className="mt-0.5 text-sm text-ink-soft">Manage your account, subscription, and cute pastel themes</p>
+        <p className="mt-0.5 text-sm text-ink-soft">Manage your profile, colours and subscription.</p>
       </div>
 
       {/* 2-Column Settings Body */}
-      <div className="grid items-start gap-5 lg:grid-cols-[18.5rem_1fr]">
+      <div className="grid items-start gap-5 lg:grid-cols-[18.5rem_minmax(0,1fr)]">
         {/* Left Column: Account Card + Appearance Card */}
         <div className="space-y-5">
           {/* Account Card */}
@@ -112,7 +113,7 @@ export default function SettingsPage() {
                 <div className="py-3">
                   <div className="text-[10px] font-extrabold uppercase tracking-wider text-ink-mute">Account status</div>
                   <div className="mt-0.5 leading-relaxed text-ink-soft">
-                    Signed in · Your lectures and progress are saved on this device.
+                    {profile.signedIn ? "Signed in" : "Guest"} · Your lectures and progress are saved on this device.
                   </div>
                 </div>
               </div>
@@ -129,7 +130,14 @@ export default function SettingsPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setEditingProfile(true)}
+                  onClick={() => {
+                    setName(profile.name);
+                    setEmail(profile.email);
+                    setSchool(profile.school);
+                    setProgram(profile.program);
+                    setGradYear(profile.gradYear);
+                    setEditingProfile(true);
+                  }}
                   className="rounded-full border border-brand-100 bg-brand-50/70 px-3.5 py-2 text-xs font-semibold text-brand-700 hover:bg-brand-100"
                 >
                   Edit info
@@ -151,6 +159,7 @@ export default function SettingsPage() {
               <button
                 type="button"
                 role="switch"
+                aria-label="Match my device"
                 aria-checked={profile.matchDevice}
                 onClick={() => update({ matchDevice: !profile.matchDevice })}
                 className={`relative h-6 w-11 shrink-0 rounded-full transition ${
@@ -166,15 +175,16 @@ export default function SettingsPage() {
             </div>
 
             <div className="mt-4">
-              <div className="text-xs font-bold text-ink-soft">Light looks</div>
-              <div className="mt-2.5 flex items-center gap-3">
+              <div className="text-xs font-bold text-ink-soft">Colour theme</div>
+              <div className="mt-2.5 flex flex-wrap items-center gap-3">
                 {THEME_SWATCHES.map((s) => {
-                  const active = (profile.theme || "blush") === s.id;
+                  const active = (profile.theme || "sky") === s.id;
                   return (
                     <button
                       key={s.id}
                       type="button"
                       onClick={() => update({ theme: s.id })}
+                      aria-pressed={active}
                       title={s.label}
                       aria-label={s.label}
                       className={`h-9 w-9 rounded-full border-2 border-white shadow-sm transition ${
@@ -186,7 +196,7 @@ export default function SettingsPage() {
                 })}
               </div>
               <div className="mt-2 text-[11px] font-semibold text-brand-700">
-                Active: {THEME_SWATCHES.find((s) => s.id === (profile.theme || "blush"))?.label}
+                Active: {THEME_SWATCHES.find((s) => s.id === (profile.theme || "sky"))?.label}
               </div>
             </div>
           </section>

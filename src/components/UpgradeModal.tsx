@@ -1,4 +1,5 @@
 "use client";
+import StudyDialog from "@/components/StudyDialog";
 import { useState } from "react";
 import Link from "next/link";
 import { GATE_COPY, PRICING, useStudentProfile, type BillingCycle, type GateFeature } from "@/lib/plans";
@@ -20,13 +21,10 @@ export default function UpgradeModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4 backdrop-blur-xs" onClick={onClose}>
-      <div
-        className="w-full max-w-md card-cute overflow-hidden rounded-3xl bg-white"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="bg-lilac border-b-2 border-line p-6 text-center">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1 text-xs font-bold uppercase tracking-wide text-brand-700 shadow-xs">
+    <StudyDialog label={copy.title} onClose={onClose}>
+      <div className="w-full max-w-md card-cute overflow-hidden rounded-3xl bg-white">
+        <div className="bg-brand-50 border-b border-line p-6 text-center">
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1 text-xs font-bold text-brand-700 shadow-xs">
             ✨ {copy.badge}
           </div>
           <h2 className="mt-3 text-xl font-extrabold text-brand-900">{copy.title}</h2>
@@ -86,6 +84,6 @@ export default function UpgradeModal({
           </div>
         </div>
       </div>
-    </div>
+    </StudyDialog>
   );
 }

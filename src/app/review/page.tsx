@@ -1,5 +1,7 @@
 "use client";
+import StudyBear from "@/components/StudyBear";
 import { useState } from "react";
+import { StudyToy } from "@/components/StudyArt";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -43,10 +45,11 @@ export default function ExamReview() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <div>
+      <div className="page-intro">
         <div className="flex items-center gap-2.5">
-          <h1 className="font-display text-4xl font-extrabold text-ink sm:text-4xl">Exam Review</h1>
-          <span className="rounded-md bg-brand-700 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white">
+          <StudyToy name="target" size={48} />
+          <h1 className="font-display text-4xl font-extrabold text-ink sm:text-4xl">Exam review</h1>
+          <span className="rounded-full bg-brand-700 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white">
             PRO
           </span>
         </div>
@@ -59,24 +62,24 @@ export default function ExamReview() {
         /* Signature Visual Preview Card for Free Users */
         <div className="space-y-4">
           <div className="card-cute rounded-3xl p-6 sm:p-7">
-            <div className="text-xs font-bold text-ink-soft">Example: Med-Surg II, Exam 2</div>
+            <StudyBear reading className="float-right ml-3 w-20 sm:w-24" />
             <h2 className="font-display mt-1 text-2xl font-extrabold text-ink">
               55 questions from 3 lectures
             </h2>
             <p className="mt-1 text-xs text-ink-soft">
-              Built from your own lecture quizzes, so it&apos;s ready in seconds.
+              An example review for Med-Surg II, Exam 2.
             </p>
 
-            <div className="mt-5 space-y-4">
+            <div className="clear-both space-y-6 pt-6">
               {EXAMPLE_BARS.map((bar) => (
                 <div key={bar.name}>
                   <div className="mb-1.5 flex items-center justify-between text-xs">
                     <span className="font-extrabold text-ink">{bar.name}</span>
                     <span className="text-ink-soft">{bar.right} of {bar.total} right</span>
                   </div>
-                  <div className="h-1.5 overflow-hidden rounded-full bg-brand-100">
+                  <div className="h-2.5 overflow-hidden rounded-full bg-brand-100">
                     <div
-                      className="h-full rounded-full bg-brand-600"
+                      className="h-full rounded-full bg-brand-500"
                       style={{ width: `${Math.round((bar.right / bar.total) * 100)}%` }}
                     />
                   </div>
@@ -125,7 +128,7 @@ export default function ExamReview() {
                 <label key={l.id} className="flex cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 hover:bg-brand-50/70">
                   <input
                     type="checkbox"
-                    className="h-4 w-4 accent-[#3b2240]"
+                    className="h-4 w-4 accent-brand-600"
                     checked={picked.includes(l.id)}
                     onChange={() => setPicked(picked.includes(l.id) ? picked.filter((p) => p !== l.id) : [...picked, l.id])}
                   />

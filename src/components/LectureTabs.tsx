@@ -1,4 +1,5 @@
 "use client";
+import StudyBear from "@/components/StudyBear";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -54,10 +55,10 @@ export function QuizSetup({ lecture }: { lecture: Lecture }) {
   return (
     <div className="space-y-4">
       {!!inProgress?.length && <InProgressQuizzes attempts={inProgress} />}
-    <div className="grid gap-4 md:grid-cols-[1fr_18rem]">
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_17rem]">
       <div className="card-cute space-y-5 rounded-3xl p-5">
         <div className="flex items-center justify-between text-xs font-semibold text-ink-soft">
-          <span>🩺 NCLEX-Style Quiz Builder</span>
+          <h2 className="text-xl text-ink">NCLEX quiz</h2>
           <span>{qTotal} / {limits.maxQuestionsPerLecture} bank Qs</span>
         </div>
 
@@ -97,7 +98,7 @@ export function QuizSetup({ lecture }: { lecture: Lecture }) {
             <span>Select-all-that-apply (SATA)</span>
             <span className="rounded-full bg-brand-100 px-2.5 py-0.5 text-xs font-bold text-brand-700">{sata} SATA</span>
           </div>
-          <input type="range" min={0} max={count} value={sata} onChange={(e) => setSata(Number(e.target.value))} className="w-full accent-[#3b2240]" />
+          <input type="range" min={0} max={count} value={sata} onChange={(e) => setSata(Number(e.target.value))} className="w-full accent-brand-600" />
         </div>
 
         {allTopics.length > 1 && (
@@ -381,7 +382,7 @@ export function Tutor({ lecture }: { lecture: Lecture }) {
         <div className="flex-1 space-y-3 overflow-y-auto p-4">
           {!msgs?.length && streaming === null && (
             <div className="py-6 text-center">
-              <div className="text-3xl">💗🩺</div>
+              <StudyBear reading className="mx-auto mb-4 w-28" />
               <p className="mt-2 font-bold text-brand-900">Ask anything about this lecture</p>
               <p className="text-sm text-ink-soft">Grounded strictly in your professor&apos;s slides, with slide citations.</p>
               <div className="mt-4 flex flex-wrap justify-center gap-2">

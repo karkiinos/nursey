@@ -1,9 +1,10 @@
 "use client";
+import { localDay } from "@/lib/dates";
 import { useEffect, useState } from "react";
 
 export type PlanId = "free" | "pro";
 export type BillingCycle = "monthly" | "yearly";
-export type ThemeLook = "blush" | "lavender" | "peach" | "mint";
+export type ThemeLook = "sky" | "blush" | "lavender" | "peach" | "mint";
 
 export interface StudentProfile {
   name: string;
@@ -114,7 +115,7 @@ const DEFAULT_PROFILE: StudentProfile = {
   billingCycle: "yearly",
   signedIn: false,
   memberSince: new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
-  theme: "blush",
+  theme: "sky",
   matchDevice: false,
   clinicalDays: [],
   studyDates: [],
@@ -145,13 +146,13 @@ export function updateProfile(patch: Partial<StudentProfile>): StudentProfile {
 
 export function recordStudyActivity() {
   const p = readProfile();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDay();
   const studyDates = p.studyDates.includes(today) ? p.studyDates : [...p.studyDates.slice(-30), today];
   if (p.lastStudyDate === today) {
     if (studyDates.length !== p.studyDates.length) updateProfile({ studyDates });
     return;
   }
-  const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+  const yesterday = localDay(-1);
   const streakDays = p.lastStudyDate === yesterday ? p.streakDays + 1 : 1;
   updateProfile({ streakDays, lastStudyDate: today, studyDates });
 }

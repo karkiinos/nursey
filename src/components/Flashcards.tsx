@@ -1,4 +1,8 @@
 "use client";
+import StudyBear from "@/components/StudyBear";
+import Link from "next/link";
+import { RotateCw } from "lucide-react";
+import { StudyToy } from "./StudyArt";
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, type Card } from "@/lib/db";
@@ -53,6 +57,26 @@ export default function Flashcards({ lectureId, lectureIds }: { lectureId?: stri
     setBusy(false);
   };
 
+  if (!cards.length) {
+    return (
+      <section className="card-cute mx-auto max-w-2xl rounded-3xl px-6 py-12 text-center">
+        <StudyBear reading className="mx-auto mb-4 w-44" />
+        <h2 className="text-2xl">No flashcards yet</h2>
+        <p className="mt-2 text-sm text-ink-soft">
+          {canMake ? "Create a deck from your lecture material." : "Choose a lecture in your library to start a deck."}
+        </p>
+        {canMake ? (
+          <button onClick={more} disabled={busy} className="btn-pink mt-5 rounded-full px-6 py-3 text-sm">
+            {busy ? "Making cards…" : "Create flashcards"}
+          </button>
+        ) : (
+          <Link href="/library" className="btn-pink mt-5 inline-block rounded-full px-6 py-3 text-sm">Open library</Link>
+        )}
+        {err && <p role="alert" className="mt-3 text-sm text-rose-600">{err}</p>}
+      </section>
+    );
+  }
+
   const iv = card ? previewIntervals(card) : null;
 
   return (
@@ -101,42 +125,35 @@ export default function Flashcards({ lectureId, lectureIds }: { lectureId?: stri
         </div>
       ) : !card || !queue.length ? (
         <div className="card-cute rounded-3xl p-8 text-center">
-          <div className="text-4xl">🎉💗</div>
+          <StudyBear className="mx-auto w-36" />
           <p className="mt-2 font-extrabold text-brand-900">All caught up, Future RN!</p>
           <p className="text-sm text-ink-soft">
-            {cards.length ? "Come back later for due cards, or tap Cram all to review everything before exam day." : "No flashcards yet."}
+            Come back later for due cards, or tap Cram all to review everything before exam day.
           </p>
         </div>
       ) : (
         <>
-          {/* A div, not a <button>: the slide citation inside is itself a button. */}
-          <div
-            role="button"
-            tabIndex={0}
-            aria-pressed={flipped}
-            onClick={() => setFlipped(!flipped)}
-            onKeyDown={(e) => {
-              if (e.target !== e.currentTarget) return;
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                setFlipped(!flipped);
-              }
-            }}
-            className={`card-cute flex min-h-64 w-full cursor-pointer flex-col items-center justify-center rounded-[2rem] p-8 text-center ${flipped ? "pastel-mint" : "pastel-lav"}`}
-          >
-            <div className="mb-3 rounded-full border-[1.5px] border-line bg-white px-3 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-ink">
+          <div className="card-cute review-card relative flex w-full flex-col items-center justify-center rounded-[2rem] px-6 py-9 text-center">
+            <button
+              className="absolute inset-0 rounded-[inherit]"
+              aria-label={flipped ? "Hide answer" : "Flip card"}
+              aria-pressed={flipped}
+              onClick={() => setFlipped(!flipped)}
+            />
+            <StudyToy name={flipped ? "quiz" : "cards"} size={65} />
+            <div className="mb-4 mt-3 rounded-full bg-brand-100 px-3 py-1 text-xs font-semibold text-brand-700">
               {card.topic}
             </div>
-            <div className="font-display text-xl font-semibold leading-snug text-ink">{card.front}</div>
+            <div className="max-w-xl font-display text-2xl font-semibold leading-snug text-ink">{card.front}</div>
             {flipped ? (
-              <div className="mt-5 w-full rounded-[1.2rem] bg-white px-5 py-4 text-[15px] leading-relaxed text-ink">
+              <div className="mt-5 w-full rounded-[1.2rem] bg-brand-50 px-5 py-4 text-[15px] leading-relaxed text-ink">
                 {card.back}
-                <div className="mt-2 text-xs text-ink-mute" onClick={(e) => e.stopPropagation()}>
+                <div className="relative mx-auto mt-2 w-fit text-xs text-ink-mute">
                   <Cited text={card.source} lectureId={card.lectureId} />
                 </div>
               </div>
             ) : (
-              <div className="mt-6 text-xs font-semibold text-brand-500">Tap card to flip ✨</div>
+              <div className="mt-7 flex items-center gap-2 text-sm font-semibold text-brand-700"><RotateCw size={16} /> Tap card to flip</div>
             )}
           </div>
           {flipped && iv && (

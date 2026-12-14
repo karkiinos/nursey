@@ -60,7 +60,7 @@ function FolderView({ id }: { id: string }) {
           />
         ) : (
           <h1 className="mt-1 text-3xl leading-tight text-ink sm:text-4xl" onDoubleClick={() => setEditing(true)}>
-            📁 {folder.name}
+            {folder.name}
           </h1>
         )}
         <div className="mt-2 flex flex-wrap gap-3 text-xs font-bold text-ink/70">
@@ -88,7 +88,7 @@ function FolderView({ id }: { id: string }) {
       <section className="card-cute mb-6 rounded-3xl p-4 sm:p-5">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-display text-lg font-bold text-ink">Lectures in this class</h2>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button onClick={() => setAdding(!adding)} className="btn-soft rounded-full px-3.5 py-1.5 text-xs font-bold">
               {adding ? "Done" : "+ Add lectures"}
             </button>
@@ -131,7 +131,7 @@ function FolderView({ id }: { id: string }) {
               onClick={() => setTab(k)}
               className={`whitespace-nowrap rounded-full border-[1.5px] px-3.5 py-1.5 font-display text-sm font-semibold transition sm:px-4 sm:text-[15px] ${
                 tab === k
-                  ? "border-brand-500 bg-brand-300 text-ink shadow-sm"
+                  ? "border-transparent bg-brand-100 text-brand-700"
                   : "border-transparent text-ink-soft hover:bg-brand-50 hover:text-ink"
               }`}
             >
@@ -214,7 +214,7 @@ function ClassQuiz({ folder, lectures }: { folder: Folder; lectures: Lecture[] }
           <label key={l.id} className="flex cursor-pointer items-center gap-3 rounded-xl px-2.5 py-1.5 hover:bg-white">
             <input
               type="checkbox"
-              className="h-4 w-4 accent-[#3b2240]"
+              className="h-4 w-4 accent-brand-600"
               checked={!skipped.includes(l.id)}
               onChange={() => setSkipped(skipped.includes(l.id) ? skipped.filter((p) => p !== l.id) : [...skipped, l.id])}
             />

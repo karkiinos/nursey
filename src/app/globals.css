@@ -1,29 +1,15 @@
 @import "tailwindcss";
 
-/* ──────────────────────────────────────────────────────────────
-   Nursely design system: "made in Canva with love"
-   Plum ink + bubblegum pink canvas, soft pastel color blocks,
-   chunky outlined chips and raised (offset-shadow) cards.
-   ────────────────────────────────────────────────────────────── */
-
 @theme inline {
-  --font-sans: var(--font-body), "Nunito", ui-rounded, "Segoe UI", system-ui, sans-serif;
-  --font-serif: var(--font-heading-face), "Poppins", "Segoe UI", system-ui, sans-serif;
-}
-
-:root {
-  --font-heading: var(--font-heading-face), "Poppins", "Segoe UI", system-ui, sans-serif;
+  --font-sans: "DM Sans Variable", Arial, sans-serif;
+  --font-serif: "DM Sans Variable", Arial, sans-serif;
 }
 
 @theme {
-  /* Plum ink: text, outlines, raised shadows */
-  --color-ink: #3b2240;
-  --color-ink-soft: #6b4a6e;
-  --color-ink-mute: #8c6f8c;
-  /* Soft outline for cards, buttons and dividers (calmer than full ink) */
-  --color-line: color-mix(in srgb, var(--color-ink) 16%, var(--surface, #fff));
-
-  /* Pastel blocks */
+  --color-ink: #102b50;
+  --color-ink-soft: #405877;
+  --color-ink-mute: #607692;
+  --color-line: color-mix(in srgb, var(--color-ink) 11%, var(--surface, #fff));
   --color-blush: #fff1f5;
   --color-cream: #fffaf6;
   --color-mint: #d3f2e3;
@@ -34,18 +20,17 @@
   --color-peach: #ffe0d1;
   --color-sky: #dbeefb;
 
-  /* Brand (pinks → plum) */
-  --color-brand-50: #fff3f7;
-  --color-brand-100: #ffe3ec;
-  --color-brand-200: #fcc9d9;
-  --color-brand-300: #f6a3bf;
-  --color-brand-400: #ee7ea5;
-  --color-brand-500: #e2608f;
-  --color-brand-600: #c9457a;
-  --color-brand-700: #a83466;
-  --color-brand-800: #6e2d5c;
-  --color-brand-900: #4a2547;
-  --color-brand-950: #3b2240;
+  --color-brand-50: #f1f7ff;
+  --color-brand-100: #e1efff;
+  --color-brand-200: #c1ddff;
+  --color-brand-300: #97c5ff;
+  --color-brand-400: #5799fe;
+  --color-brand-500: #2069ec;
+  --color-brand-600: #155ee2;
+  --color-brand-700: #1856bd;
+  --color-brand-800: #1d4689;
+  --color-brand-900: #133565;
+  --color-brand-950: #102b50;
 
   --color-lavender-50: #f7f4fe;
   --color-lavender-100: #ece6fb;
@@ -54,25 +39,49 @@
   --color-lavender-700: #5f43b0;
 }
 
-:root,
+:root {
+  --font-heading: "DM Sans Variable", Arial, sans-serif;
+  --bg-canvas: #f5f9ff;
+  --surface: #fff;
+  --band: #cee8ff;
+  --band-alt: #e4efff;
+  --ink: var(--color-ink);
+  --raise: var(--color-ink);
+  --sky-hue: 0deg;
+  --action: #155deb;
+  --soft-shadow: 0 2px 5px #203f7310, 0 12px 34px -14px #244b821a;
+  --soft-shadow-hover: 0 3px 6px #203f7310, 0 12px 30px -10px #244b8233;
+}
+
 html[data-theme="blush"] {
-  --bg-canvas: #fffaf6;
-  --band: #f7b6c8;
-  --band-alt: #e4dafa;
-  --sidebar-bg: #fde8ef;
-  --accent-from: #3b2240;
-  --accent-to: #3b2240;
-  --ink: #3b2240;
-  --raise: #3b2240;
-  --soft-shadow: 0 1px 2px rgb(59 34 64 / 0.05), 0 6px 18px -10px rgb(59 34 64 / 0.18);
-  --soft-shadow-hover: 0 2px 4px rgb(59 34 64 / 0.06), 0 10px 24px -12px rgb(59 34 64 / 0.24);
+  --bg-canvas: #fff6fa;
+  --band: #ffdae9;
+  --band-alt: #fce2f1;
+  --color-ink: #44233f;
+  --color-ink-soft: #71506a;
+  --color-ink-mute: #88637b;
+  --color-brand-50: #fff3f8;
+  --color-brand-100: #ffe4f0;
+  --color-brand-200: #ffc9e0;
+  --color-brand-300: #ffa6c8;
+  --color-brand-400: #fc81b0;
+  --color-brand-500: #e74887;
+  --color-brand-600: #c92d70;
+  --color-brand-700: #ad245f;
+  --color-brand-800: #862453;
+  --color-brand-900: #602248;
+  --color-brand-950: #44233f;
+  --action: #c82968;
+  --sky-hue: 125deg;
+  --soft-shadow: 0 2px 5px #731f4010, 0 12px 34px -14px #8d23501a;
 }
 
 html[data-theme="lavender"] {
+  --sky-hue: 56deg;
+  --action: #7049cc;
   --bg-canvas: #fbf9ff;
   --band: #d9cdf6;
   --band-alt: #fbd3df;
-  --sidebar-bg: #efe9fc;
   --color-brand-50: #f8f5ff;
   --color-brand-100: #eee8fd;
   --color-brand-200: #dcd1f7;
@@ -87,10 +96,11 @@ html[data-theme="lavender"] {
 }
 
 html[data-theme="peach"] {
+  --sky-hue: 169deg;
+  --action: #bd4234;
   --bg-canvas: #fffaf5;
   --band: #ffd6b8;
   --band-alt: #d3f3e5;
-  --sidebar-bg: #ffecdf;
   --color-brand-50: #fff6f2;
   --color-brand-100: #ffe7dd;
   --color-brand-200: #ffcdb9;
@@ -105,10 +115,11 @@ html[data-theme="peach"] {
 }
 
 html[data-theme="mint"] {
+  --sky-hue: -54deg;
+  --action: #187956;
   --bg-canvas: #f7fdf9;
   --band: #bfe8d6;
   --band-alt: #ffe3cf;
-  --sidebar-bg: #e3f5ec;
   --color-brand-50: #f0fbf5;
   --color-brand-100: #dcf5e8;
   --color-brand-200: #bde9d4;
@@ -164,7 +175,6 @@ html.dark {
   --bg-canvas: #1a131b;
   --band: #5a2c47;
   --band-alt: #3a2f55;
-  --sidebar-bg: #251a26;
   --color-brand-50: #2c1d29;
   --color-brand-100: #3d2537;
   --color-brand-200: #5a3150;
@@ -181,7 +191,6 @@ html.dark {
 html.dark[data-theme="lavender"] {
   --band: #3f3466;
   --band-alt: #5a2c47;
-  --sidebar-bg: #251a26;
   --color-brand-50: #221d33;
   --color-brand-100: #2d2648;
   --color-brand-200: #40346a;
@@ -198,7 +207,6 @@ html.dark[data-theme="lavender"] {
 html.dark[data-theme="peach"] {
   --band: #5c3324;
   --band-alt: #1f3d32;
-  --sidebar-bg: #251a26;
   --color-brand-50: #2e1d18;
   --color-brand-100: #40261d;
   --color-brand-200: #5e3427;
@@ -215,7 +223,6 @@ html.dark[data-theme="peach"] {
 html.dark[data-theme="mint"] {
   --band: #1f4a3c;
   --band-alt: #42291f;
-  --sidebar-bg: #251a26;
   --color-brand-50: #15261f;
   --color-brand-100: #1b3329;
   --color-brand-200: #224537;
@@ -229,11 +236,29 @@ html.dark[data-theme="mint"] {
   --color-brand-950: #e0f7ec;
 }
 
-html.dark body {
-  background-image:
-    radial-gradient(38rem 28rem at 100% 0%, color-mix(in srgb, var(--band) 35%, transparent), transparent 70%),
-    radial-gradient(30rem 24rem at 0% 100%, color-mix(in srgb, #1f3d32 55%, transparent), transparent 70%);
+html.dark[data-theme="sky"] {
+  --surface: #182941;
+  --color-white: #182941;
+  --color-ink: #eff6ff;
+  --color-ink-soft: #bfd0ed;
+  --color-ink-mute: #9db3d3;
+  --ink: #eff6ff;
+  --bg-canvas: #101d31;
+  --band: #20385f;
+  --band-alt: #253951;
+  --color-brand-50: #18283f;
+  --color-brand-100: #1d3657;
+  --color-brand-200: #284571;
+  --color-brand-300: #375887;
+  --color-brand-400: #527fc0;
+  --color-brand-500: #689eff;
+  --color-brand-600: #86baff;
+  --color-brand-700: #9bcaff;
+  --color-brand-800: #bedcff;
+  --color-brand-900: #d6e8ff;
+  --color-brand-950: #eff6ff;
 }
+
 html.dark .pastel-rose,
 html.dark .tile-blush { background: #3a2534; }
 html.dark .pastel-lav { background: #2e2645; }
@@ -253,15 +278,8 @@ html {
   -webkit-text-size-adjust: 100%;
 }
 
-/* Cream page with soft pastel "blobs" in the corners: calm enough to study on,
-   still clearly cute. Colour blocking comes from the sidebar band, the page
-   header band and the pastel section cards. */
 body {
-  background-color: var(--bg-canvas);
-  background-image:
-    radial-gradient(38rem 28rem at 100% 0%, color-mix(in srgb, var(--band) 45%, transparent), transparent 70%),
-    radial-gradient(30rem 24rem at 0% 100%, color-mix(in srgb, #d3f3e5 55%, transparent), transparent 70%);
-  background-attachment: fixed;
+  background: var(--bg-canvas);
   color: var(--color-ink);
   font-weight: 500;
   line-height: 1.6;
@@ -273,7 +291,7 @@ body {
   h3,
   .font-display {
     font-family: var(--font-heading);
-    letter-spacing: -0.01em;
+    letter-spacing: -0.035em;
   }
 
   h1,
@@ -291,16 +309,15 @@ body {
 }
 
 :focus-visible {
-  outline: 3px solid #ffe36e;
+  outline: 3px solid var(--color-brand-500);
   outline-offset: 2px;
   border-radius: 12px;
 }
 
 @layer components {
-  /* Raised "sticker" card: white, chunky plum outline, solid offset shadow */
   .card-cute {
-    background: var(--surface, #fff);
-    border: 1.5px solid var(--color-line);
+    background: var(--surface);
+    border: 1px solid var(--color-line);
     box-shadow: var(--soft-shadow);
   }
   a.card-cute,
@@ -330,13 +347,8 @@ body {
   .pastel-butter { background: #fff7cc; }
   .pastel-sky { background: #e3f1fc; }
 
-  /* Page header band: a full-width colour block behind the page title */
   .page-band {
-    background: var(--band-alt);
-    border: 1.5px solid var(--color-line);
-    border-radius: 1.75rem;
-    box-shadow: var(--soft-shadow);
-    padding: 1.4rem 1.6rem;
+    padding-block: .5rem;
   }
 
   /* Flat soft tile (no outline), used for color blocking */
@@ -351,21 +363,19 @@ body {
   .tile-peach { background: var(--color-peach); }
   .tile-sky { background: var(--color-sky); }
 
-  /* Primary button: soft bubblegum pill */
   .btn-pink {
-    background: var(--color-brand-300);
-    color: var(--ink, #3b2240);
-    border: 1.5px solid color-mix(in srgb, var(--color-brand-500) 45%, transparent);
-    box-shadow: 0 1px 2px rgb(59 34 64 / 0.08);
-    font-family: var(--font-heading);
-    font-weight: 600;
-    letter-spacing: 0.01em;
-    transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.15s ease;
+    background: linear-gradient(color-mix(in srgb, var(--action), white 10%), var(--action));
+    color: #fff;
+    border: 1px solid var(--action);
+    box-shadow: inset 0 2px 1px #ffffff40, 0 5px 12px -4px color-mix(in srgb, var(--action) 43%, transparent);
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    transition: transform .2s, box-shadow .2s, filter .2s;
   }
   .btn-pink:hover:not(:disabled) {
-    transform: translateY(-1px);
-    background: var(--color-brand-200);
-    box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--color-brand-500) 55%, transparent);
+    transform: translateY(-2px);
+    filter: brightness(1.06);
+    box-shadow: inset 0 2px 1px #ffffff42, 0 8px 16px -5px color-mix(in srgb, var(--action) 52%, transparent);
   }
   .btn-pink:active:not(:disabled) {
     transform: translateY(0);
@@ -415,7 +425,7 @@ body {
     padding: 0.1rem 0.6rem;
     font-weight: 800;
     font-size: 0.75rem;
-    background: #f7b6c8;
+    background: var(--color-brand-100);
     color: var(--ink, #3b2240);
   }
 
@@ -474,7 +484,7 @@ select,
 textarea {
   border-radius: 1rem;
   border-width: 1.5px;
-  border-color: color-mix(in srgb, var(--color-ink) 30%, var(--surface, white));
+  border-color: color-mix(in srgb, var(--color-ink) 17%, var(--surface, white));
   background-color: var(--surface, #fff);
   color: var(--color-ink);
 }
@@ -483,7 +493,7 @@ select:focus,
 textarea:focus {
   border-color: var(--color-brand-400) !important;
   outline: none;
-  box-shadow: 0 0 0 4px #ffe36e88;
+  box-shadow: 0 0 0 4px var(--color-brand-100);
 }
 
 }

@@ -1,4 +1,6 @@
 "use client";
+import StudyDialog from "@/components/StudyDialog";
+import StudyBear from "@/components/StudyBear";
 import { useStudentProfile } from "@/lib/plans";
 
 // One-tap "where did you hear about us" question, shown once after sign-up.
@@ -22,13 +24,13 @@ export default function HeardFromModal() {
   const answer = (v: string) => update({ heardFrom: v });
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-ink/40 px-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="heard-from-title">
+    <StudyDialog label="Where did you hear about Nursely?" onClose={() => answer("skipped")}>
       <div className="card-cute w-full max-w-md rounded-[1.75rem] bg-white p-7">
-        <span className="text-xs font-black uppercase tracking-[0.14em] text-brand-600">Quick question</span>
-        <h2 id="heard-from-title" className="mt-2 text-3xl text-ink">
+        <StudyBear className="mx-auto mb-3 w-24" />
+        <h2 id="heard-from-title" className="mt-2 text-center text-2xl text-ink">
           Where did you hear about Nursely?
         </h2>
-        <div className="mt-5 flex flex-wrap gap-2">
+        <div className="mt-5 flex flex-wrap justify-center gap-2">
           {HEARD_FROM_OPTIONS.map((o) => (
             <button
               key={o}
@@ -44,6 +46,6 @@ export default function HeardFromModal() {
           Skip
         </button>
       </div>
-    </div>
+    </StudyDialog>
   );
 }
