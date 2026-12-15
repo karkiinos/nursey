@@ -43,7 +43,32 @@ async function toBase64(blob: Blob): Promise<string> {
 }
 
 async function setStatus(id: string, statusText: string) {
-  await db.lectures.update(id, { statusText });
+  await db.lectures.update(id, { statusText, stepAt: Date.now() });
+}
+
+// One worker per lecture, in this tab or any other, so a student never spends their AI allowance twice on the same quiz.
+const workingHere = new Set<string>();
+const lockName = (id: string) => `nursely-lecture-${id}`;
+
+async function workOn(id: string, job: () => Promise<void>) {
+  if (workingHere.has(id)) return;
+  workingHere.add(id);
+  try {
+    if (navigator.locks) {
+      await navigator.locks.request(lockName(id), { ifAvailable: true }, async (lock) => {
+        if (lock) await job();
+      });
+    } else await job();
+  } finally {
+    workingHere.delete(id);
+  }
+}
+
+/** False when a lecture says "processing" but its page was closed, so nothing is actually working on it. */
+export async function isLectureRunning(id: string) {
+  if (workingHere.has(id)) return true;
+  const held = navigator.locks ? (await navigator.locks.query()).held : undefined;
+  return !!held?.some((l) => l.name === lockName(id));
 }
 
 /** Full pipeline for a new lecture: store files -> transcribe -> study guide -> first quiz + flashcards. */
@@ -61,14 +86,19 @@ export async function createLecture(files: File[], course: string, title?: strin
     createdAt: Date.now(),
     status: "processing",
     statusText: "Reading your nursing lecture (slides, tables & photos)…",
+    stepAt: Date.now(),
     notes: "",
     photoCount,
   });
   for (const p of prepared) {
     await db.files.add({ id: uid(), lectureId: id, name: p.name, mime: p.mime, blob: p.blob, kind: p.photo ? "photo" : "document", addedAt: Date.now() });
   }
-  processLecture(id, prepared, title).catch(async (e: Error) => {
-    await db.lectures.update(id, { status: "error", statusText: e.message });
+  void workOn(id, async () => {
+    try {
+      await processLecture(id, prepared, title);
+    } catch (e) {
+      await db.lectures.update(id, { status: "error", statusText: (e as Error).message });
+    }
   });
   return id;
 }
@@ -87,20 +117,25 @@ async function processLecture(id: string, prepared: { blob: Blob; name: string; 
   }
   await setStatus(id, "Writing your NCLEX-style quiz and flashcards…");
   const [qCount, cCount] = await Promise.all([db.questions.where({ lectureId: id }).count(), db.cards.where({ lectureId: id }).count()]);
-  await Promise.all([qCount ? null : generateQuestions(id, 10, 3), cCount ? null : generateCards(id, 25)]);
+  // Let both finish even if one fails, so a retry only redoes the part that is missing.
+  const results = await Promise.allSettled([qCount ? null : generateQuestions(id, 10, 3), cCount ? null : generateCards(id, 25)]);
+  const failed = results.find((r) => r.status === "rejected");
+  if (failed) throw failed.reason;
   await db.lectures.update(id, { status: "ready", statusText: undefined });
 }
 
 /** Resume a lecture whose processing failed or was interrupted (e.g. the tab was closed). */
 export async function retryLecture(id: string) {
-  const lec = (await db.lectures.get(id))!;
-  await db.lectures.update(id, { status: "processing", statusText: lec.notes ? "Picking up where it stopped…" : "Reading your lecture…" });
-  const files = (await db.files.where({ lectureId: id }).toArray()).sort((a, b) => a.addedAt - b.addedAt);
-  try {
-    await processLecture(id, files, lec.title);
-  } catch (e) {
-    await db.lectures.update(id, { status: "error", statusText: (e as Error).message });
-  }
+  await workOn(id, async () => {
+    const lec = (await db.lectures.get(id))!;
+    await db.lectures.update(id, { status: "processing", statusText: lec.notes ? "Picking up where it stopped…" : "Reading your lecture…", stepAt: Date.now() });
+    const files = (await db.files.where({ lectureId: id }).toArray()).sort((a, b) => a.addedAt - b.addedAt);
+    try {
+      await processLecture(id, files, lec.title);
+    } catch (e) {
+      await db.lectures.update(id, { status: "error", statusText: (e as Error).message });
+    }
+  });
 }
 
 export async function buildGuide(id: string) {

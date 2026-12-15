@@ -1,5 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
+import { StudyToy, type ToyName } from "./StudyArt";
+
+/** A loading message, optionally with a little picture that pops up beside it. */
+export type LoadingMessage = string | { toy: ToyName; text: string };
 
 /**
  * A progress bar for AI work whose length we can only estimate. It eases
@@ -15,7 +19,7 @@ export function EstimatedProgress({
 }: {
   startedAt: number;
   estimateMs: number;
-  messages: string[];
+  messages: LoadingMessage[];
   title?: string;
   compact?: boolean;
 }) {
@@ -26,18 +30,26 @@ export function EstimatedProgress({
   }, []);
   const elapsed = Math.max(0, now - startedAt);
   const pct = Math.min(95, 95 * (1 - Math.exp((-1.7 * elapsed) / estimateMs)));
-  const msg = messages[Math.floor(elapsed / 7000) % messages.length];
+  const current = messages[Math.floor(elapsed / (typeof messages[0] === "string" ? 7000 : 4000)) % messages.length];
+  const msg = typeof current === "string" ? current : current.text;
+  const toy = typeof current === "string" ? null : current.toy;
   const secs = Math.floor(elapsed / 1000);
   const left = Math.max(0, Math.round((estimateMs - elapsed) / 1000));
 
   return (
     <div className={compact ? "" : "text-center"} role="status" aria-live="polite">
       {title && <div className="mb-3 font-display text-xl font-semibold text-ink">{title}</div>}
+      {toy && (
+        <div key={msg} className={`pop-in mb-4 flex items-center gap-3 rounded-3xl bg-brand-50 text-left font-bold text-ink ${compact ? "px-3 py-2 text-sm" : "mx-auto w-fit py-3 pl-3 pr-6"}`}>
+          <StudyToy name={toy} size={compact ? 44 : 68} />
+          {msg}
+        </div>
+      )}
       <div className="h-5 overflow-hidden rounded-full border-[1.5px] border-line bg-white" aria-hidden>
         <div className="progress-fill h-full rounded-full transition-[width] duration-500 ease-out" style={{ width: `${Math.max(6, pct)}%` }} />
       </div>
       <div className={`mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm ${compact ? "" : "justify-center"}`}>
-        <span key={msg} className="fade-in font-bold text-ink">{msg}</span>
+        {!toy && <span key={msg} className="fade-in font-bold text-ink">{msg}</span>}
         <span className="text-xs font-semibold text-ink-mute">
           {secs}s{left > 5 ? ` · about ${left >= 60 ? `${Math.round(left / 60)} min` : `${left}s`} left` : " · almost there"}
         </span>
@@ -72,11 +84,28 @@ export function StepProgress({ steps, current, stepStartedAt, estimatesMs }: { s
   );
 }
 
-const STEP_MESSAGES = [
-  ["Reading every slide…", "Reading tables and diagrams…", "Catching what your professor emphasized…"],
-  ["Pulling out the high-yield facts…", "Building expected vs. red-flag findings…", "Writing memory hooks…", "Checking every point against your slides…"],
-  ["Writing NCLEX-style questions…", "Writing a rationale for every option…", "Making flashcards from your slides…", "Double-checking answers against your slides…"],
+const STEP_MESSAGES: LoadingMessage[][] = [
+  [
+    { toy: "upload", text: "Opening your lecture…" },
+    { toy: "notes", text: "Reading every slide…" },
+    { toy: "books", text: "Reading tables and diagrams…" },
+    { toy: "target", text: "Looking for what your professor emphasized…" },
+  ],
+  [
+    { toy: "notes", text: "Creating your study guide…" },
+    { toy: "target", text: "Pulling out the high-yield facts…" },
+    { toy: "books", text: "Sorting expected findings from red flags…" },
+    { toy: "notes", text: "Writing memory hooks…" },
+  ],
+  [
+    { toy: "cards", text: "Making your flashcards…" },
+    { toy: "quiz", text: "Writing NCLEX-style questions…" },
+    { toy: "target", text: "Thinking up tricky wrong answers…" },
+    { toy: "notes", text: "Explaining every answer choice…" },
+    { toy: "books", text: "Double-checking answers against your slides…" },
+  ],
 ];
+export const FINISHING_MESSAGES = STEP_MESSAGES[2];
 
 export const QUIZ_MESSAGES = [
   "Picking facts from your slides…",

@@ -14,6 +14,8 @@ export interface Lecture {
   createdAt: number;
   status: "processing" | "ready" | "error";
   statusText?: string;
+  /** When the current processing step began (keeps the progress bar honest after leaving the page). */
+  stepAt?: number;
   notes: string; // transcribed Markdown with [Slide N] markers - the single source of truth
   guide?: Guide;
   myNotes?: string; // her own notes

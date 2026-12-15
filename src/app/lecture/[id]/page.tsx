@@ -1,14 +1,15 @@
 "use client";
 import StudyBear from "@/components/StudyBear";
 import { BookOpen, Brain, ListChecks, Layers, MessagesSquare, Network, NotebookPen, Paperclip } from "lucide-react";
-import { Component, Suspense, use, useEffect, useState, type ReactNode } from "react";
+import { Component, Suspense, use, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, deleteLecture, moveLecture } from "@/lib/db";
-import { retryLecture } from "@/lib/client";
+import { db, deleteLecture, moveLecture, type Lecture as LectureRow } from "@/lib/db";
+import { isLectureRunning, retryLecture } from "@/lib/client";
 import { courseBadgeClass } from "@/lib/plans";
 import { SourceProvider } from "@/components/Source";
-import { StepProgress } from "@/components/Progress";
+import { EstimatedProgress, FINISHING_MESSAGES, StepProgress } from "@/components/Progress";
+import { StudyToy } from "@/components/StudyArt";
 import GuideView from "@/components/GuideView";
 import Flashcards from "@/components/Flashcards";
 import LearnMode from "@/components/LearnMode";
@@ -54,17 +55,79 @@ class TabBoundary extends Component<{ children: ReactNode; resetKey: string }, {
   }
 }
 
+const QUIZ_ESTIMATE_MS = 140000;
+
+/** Is anything really working on this lecture? Only says no after two checks in a row, so a job that is just starting isn't called stopped. */
+function useRunning(id: string, processing: boolean) {
+  const [running, setRunning] = useState(true);
+  useEffect(() => {
+    setRunning(true);
+    if (!processing) return;
+    let misses = 0;
+    const t = setInterval(async () => {
+      misses = (await isLectureRunning(id)) ? 0 : misses + 1;
+      setRunning(misses < 2);
+    }, 1200);
+    return () => clearInterval(t);
+  }, [id, processing]);
+  return running;
+}
+
+/** Sits above the open study guide while the quiz and flashcards are still being written. */
+function FinishingBanner({ lecture, running, openQuiz }: { lecture: LectureRow; running: boolean; openQuiz: () => void }) {
+  const [openedAt] = useState(() => Date.now());
+  const wasWorking = useRef(false);
+  const [justFinished, setJustFinished] = useState(false);
+  useEffect(() => {
+    if (lecture.status === "processing") wasWorking.current = true;
+    else if (lecture.status === "ready" && wasWorking.current) {
+      wasWorking.current = false;
+      setJustFinished(true);
+    }
+  }, [lecture.status]);
+
+  if (lecture.status === "ready") {
+    if (!justFinished) return null;
+    return (
+      <div role="status" className="card-cute pop-in mb-5 flex flex-wrap items-center gap-3 rounded-3xl p-4">
+        <StudyToy name="quiz" size={52} />
+        <p className="min-w-0 flex-1 font-bold text-ink">Your quiz and flashcards are ready!</p>
+        <button onClick={() => { setJustFinished(false); openQuiz(); }} className="btn-pink rounded-full px-5 py-2 text-sm font-bold">Go to quiz</button>
+        <button onClick={() => setJustFinished(false)} className="px-2 text-sm font-bold text-ink-mute">Dismiss</button>
+      </div>
+    );
+  }
+  if (lecture.status === "processing" && running) {
+    return (
+      <div className="card-cute mb-5 rounded-3xl p-5">
+        <p className="mb-3 text-sm font-bold text-ink">Your study guide is ready. Start reading while we finish your quiz and flashcards.</p>
+        <EstimatedProgress compact startedAt={lecture.stepAt ?? openedAt} estimateMs={QUIZ_ESTIMATE_MS} messages={FINISHING_MESSAGES} />
+        <p className="mt-2 text-xs text-ink-mute">Keep Nursely open until it&apos;s done. You can use the rest of the app.</p>
+      </div>
+    );
+  }
+  return (
+    <div role="alert" className="card-cute mb-5 flex flex-wrap items-center gap-3 rounded-3xl p-5">
+      <p className="min-w-0 flex-1 text-sm font-semibold text-ink">
+        {lecture.status === "error"
+          ? `Your quiz or flashcards didn't finish. ${lecture.statusText || ""}`
+          : "Your quiz and flashcards stopped because Nursely was closed."}
+      </p>
+      <button onClick={() => retryLecture(lecture.id)} className="btn-pink rounded-full px-5 py-2 text-sm font-bold">Finish them</button>
+    </div>
+  );
+}
+
 /** Which pipeline step the status text describes, and how long that step has been running. */
-function ProcessingProgress({ statusText }: { statusText: string }) {
+function ProcessingProgress({ statusText, stepAt }: { statusText: string; stepAt?: number }) {
   const step = /quiz|flashcard/i.test(statusText) ? 2 : /guide/i.test(statusText) ? 1 : 0;
-  const [stepStartedAt, setStepStartedAt] = useState(() => Date.now());
-  useEffect(() => setStepStartedAt(Date.now()), [step]);
+  const [openedAt] = useState(() => Date.now());
   return (
     <StepProgress
       steps={["Reading slides", "Study guide", "Quiz & flashcards"]}
       current={step}
-      stepStartedAt={stepStartedAt}
-      estimatesMs={[30000, 70000, 110000]}
+      stepStartedAt={stepAt ?? openedAt}
+      estimatesMs={[30000, 45000, QUIZ_ESTIMATE_MS]}
     />
   );
 }
@@ -85,11 +148,16 @@ function Lecture({ id }: { id: string }) {
   const lecture = useLiveQuery(() => db.lectures.get(id), [id]);
   const folders = useLiveQuery(() => db.folders.orderBy("createdAt").toArray(), []);
   const [editing, setEditing] = useState(false);
+  const processing = lecture?.status === "processing";
+  const running = useRunning(id, processing);
+  const questionCount = useLiveQuery(() => db.questions.where({ lectureId: id }).count(), [id]) ?? 0;
+  const cardCount = useLiveQuery(() => db.cards.where({ lectureId: id }).count(), [id]) ?? 0;
 
   if (lecture === undefined) return null;
   if (!lecture) return <p className="text-center text-ink-soft">Lecture not found.</p>;
 
-  if (lecture.status !== "ready") {
+  // The study guide opens as soon as it exists; the quiz and flashcards finish behind it.
+  if (lecture.status !== "ready" && !lecture.guide) {
     return (
       <div className="card-cute mx-auto max-w-xl rounded-[2rem] p-6 text-center sm:p-9">
         <StudyBear reading className="mx-auto mb-5 w-32" />
@@ -97,12 +165,14 @@ function Lecture({ id }: { id: string }) {
         {lecture.status === "processing" ? (
           <>
             <div className="mt-6">
-              <ProcessingProgress statusText={lecture.statusText || ""} />
+              <ProcessingProgress statusText={lecture.statusText || ""} stepAt={lecture.stepAt} />
             </div>
-            <p className="mt-5 text-sm text-ink-soft">Keep Nursely open while it preps your study guide &amp; NCLEX questions. You can look at other pages in the app meanwhile.</p>
-            <button onClick={() => retryLecture(id)} className="mt-6 text-xs text-ink-mute underline hover:text-brand-700">
-              Stuck? Restart processing
-            </button>
+            <p className="mt-5 text-sm text-ink-soft">Your study guide opens first, usually in about a minute. Keep Nursely open; you can look at other pages in the app meanwhile.</p>
+            {!running && (
+              <button onClick={() => retryLecture(id)} className="btn-pink mt-5 rounded-full px-5 py-2 text-sm font-bold">
+                This stopped when Nursely was closed. Pick it back up
+              </button>
+            )}
           </>
         ) : (
           <>
@@ -126,6 +196,10 @@ function Lecture({ id }: { id: string }) {
       </div>
     );
   }
+
+  // Until these exist, their tabs say "on the way" instead of offering to make (and pay for) a second set.
+  const onTheWay =
+    processing && running && ((["quiz", "learn", "topics"].includes(tab) && !questionCount) || (tab === "cards" && !cardCount));
 
   return (
     <SourceProvider>
@@ -202,6 +276,16 @@ function Lecture({ id }: { id: string }) {
         </nav>
       </div>
 
+      <FinishingBanner lecture={lecture} running={running} openQuiz={() => setTab("quiz")} />
+
+      {onTheWay ? (
+        <section className="card-cute rounded-3xl px-6 py-10 text-center">
+          <StudyBear reading className="mx-auto mb-4 w-32" />
+          <h2 className="text-2xl">{tab === "cards" ? "Your flashcards are on the way" : "Your questions are on the way"}</h2>
+          <p className="mt-2 text-sm text-ink-soft">This opens by itself as soon as they&apos;re written. Your study guide is ready now.</p>
+          <button onClick={() => setTab("guide")} className="btn-pink mt-5 rounded-full px-6 py-2.5 text-sm font-bold">Read the study guide</button>
+        </section>
+      ) : (
       <TabBoundary resetKey={tab}>
         {tab === "guide" && <GuideView lecture={lecture} />}
         {tab === "learn" && <LearnMode lecture={lecture} />}
@@ -212,6 +296,7 @@ function Lecture({ id }: { id: string }) {
         {tab === "notes" && <MyNotes lecture={lecture} />}
         {tab === "sources" && <Sources lecture={lecture} />}
       </TabBoundary>
+      )}
     </SourceProvider>
   );
 }

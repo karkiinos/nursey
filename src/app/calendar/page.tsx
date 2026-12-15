@@ -54,6 +54,7 @@ export default function TodayPage() {
   const exams = useLiveQuery(() => db.exams.orderBy("examDate").toArray(), []);
   const lectures = useLiveQuery(async () => (await db.lectures.orderBy("createdAt").reverse().toArray()).filter((l) => l.status === "ready"), []);
 
+  const lectureCount = useLiveQuery(() => db.lectures.count(), []);
   const [coachStep, setCoachStepState] = useState<1 | 2 | 0>(0);
   // Show the 2-step tip once, not on every visit.
   useEffect(() => {
@@ -161,7 +162,7 @@ export default function TodayPage() {
 
       <div className="daily-plan">
         <div className="min-w-0 space-y-6">
-          {!lectures.length && (
+          {lectureCount === 0 && (
             <section className="card-cute start-lecture">
               <StudyToy name="upload" size={89} />
               <h2>Start with a lecture</h2>
