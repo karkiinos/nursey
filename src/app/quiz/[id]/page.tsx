@@ -10,6 +10,7 @@ import { recordStudyActivity, useStudentProfile } from "@/lib/plans";
 import { encodeSharedQuiz } from "@/lib/share";
 import { Cited, SourceProvider } from "@/components/Source";
 import UpgradeModal from "@/components/UpgradeModal";
+import QuestionTutor from "@/components/QuestionTutor";
 import { EstimatedProgress, QUIZ_MESSAGES } from "@/components/Progress";
 
 const LETTERS = "ABCDEFGH";
@@ -83,7 +84,8 @@ function Quiz({ id }: { id: string }) {
   const right = isCorrect(q, sel);
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <div className="mx-auto max-w-2xl pb-20 lg:grid lg:max-w-none lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-6 lg:pb-0">
+      <div className="min-w-0">
       <div className="mb-3 flex items-center gap-3 text-sm text-ink-soft">
         <Link href={attempt.folderId ? `/folder/${attempt.folderId}` : `/lecture/${q.lectureId}`} className="font-bold hover:text-ink">
           ← {attempt.title}
@@ -173,6 +175,8 @@ function Quiz({ id }: { id: string }) {
           </div>
         </div>
       </div>
+      </div>
+      <QuestionTutor key={q.id} question={q} picked={checked ? sel : null} />
     </div>
   );
 }
