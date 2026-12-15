@@ -5,6 +5,7 @@ rules_version = '2';
 // users/{uid}            one account per student: plan, Stripe ids, this month's AI usage.
 // stripeCustomers/{id}   Stripe customer id -> { uid }, used by the Stripe webhook.
 //
+// config/accessCode      which accounts are using the owner's testing code.
 // feedback/{id}          messages from the "Send feedback" button; read them in the Firebase console.
 //
 // Only the server writes (it uses the Admin SDK, which skips these rules), so nobody can

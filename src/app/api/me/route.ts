@@ -1,4 +1,4 @@
-import { COST_CAP_MICROS, currentUser, getProfile, usageNow, type Plan } from "@/lib/account";
+import { COST_CAP_MICROS, currentUser, getProfile, planOf, usageNow } from "@/lib/account";
 import { adminAuth, firebaseConfigured } from "@/lib/firebase/admin";
 
 export const dynamic = "force-dynamic";
@@ -9,7 +9,7 @@ export async function GET() {
   const user = await currentUser();
   if (!user) return Response.json({ configured: true, signedIn: false });
   const [p, record] = await Promise.all([getProfile(user.uid, user.email), adminAuth().getUser(user.uid)]);
-  const plan: Plan = p.plan === "pro" ? "pro" : "free";
+  const plan = planOf(p);
   const usage = usageNow(p.usage, plan);
   return Response.json({
     configured: true,
@@ -17,6 +17,7 @@ export async function GET() {
     email: user.email ?? "",
     memberSince: record.metadata.creationTime ? new Date(record.metadata.creationTime).toISOString() : null,
     plan,
+    unlimited: Boolean(p.unlimited),
     billingCycle: p.billingCycle ?? null,
     status: p.subscriptionStatus ?? null,
     paymentProblem: p.subscriptionStatus === "past_due" || p.subscriptionStatus === "unpaid",

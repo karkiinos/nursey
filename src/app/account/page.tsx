@@ -49,6 +49,28 @@ export default function SettingsPage() {
       .then(() => setWelcome("done"));
   }, []);
 
+  const [code, setCode] = useState("");
+  const [codeBusy, setCodeBusy] = useState(false);
+  const [codeError, setCodeError] = useState("");
+  const sendCode = async (method: "POST" | "DELETE") => {
+    setCodeBusy(true);
+    setCodeError("");
+    try {
+      const res = await fetch("/api/access-code", {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: method === "POST" ? JSON.stringify({ code }) : undefined,
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(data.error || "Something went wrong. Please try again.");
+      setCode("");
+      await refreshAccount();
+    } catch (e) {
+      setCodeError((e as Error).message);
+    }
+    setCodeBusy(false);
+  };
+
   const billing = async (action: () => Promise<string | null>) => {
     setBillingBusy(true);
     setBillingError("");
@@ -226,6 +248,41 @@ export default function SettingsPage() {
               </div>
             </div>
           </section>
+
+          <section className="card-cute rounded-3xl p-6">
+            <h2 className="font-display text-lg font-extrabold text-ink">{account.unlimited ? "Unlimited is on" : "Have a code?"}</h2>
+            {account.unlimited ? (
+              <>
+                <p className="mt-1 text-xs text-ink-soft">Everything is unlocked on this account, with no limits.</p>
+                <button type="button" disabled={codeBusy} onClick={() => sendCode("DELETE")} className="btn-soft mt-3 rounded-full px-4 py-2 text-xs font-bold text-ink disabled:opacity-50">
+                  {codeBusy ? "Turning off…" : "Turn off"}
+                </button>
+              </>
+            ) : (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void sendCode("POST");
+                }}
+                className="mt-3 flex gap-2"
+              >
+                <input
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  aria-label="Code"
+                  placeholder="Enter code"
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  spellCheck={false}
+                  className="min-w-0 flex-1 rounded-xl border border-brand-200 bg-white px-3 py-2 text-sm"
+                />
+                <button type="submit" disabled={codeBusy || !code.trim()} className="btn-pink rounded-full px-4 py-2 text-xs font-bold disabled:opacity-50">
+                  {codeBusy ? "Checking…" : "Apply"}
+                </button>
+              </form>
+            )}
+            {codeError && <p role="alert" className="mt-2 text-xs font-semibold text-rose-600">{codeError}</p>}
+          </section>
         </div>
 
         {/* Right Column: Subscription Card */}
@@ -241,7 +298,7 @@ export default function SettingsPage() {
               </div>
             </div>
 
-            {isPro ? (
+            {account.unlimited && !account.hasBilling ? null : isPro ? (
               <button
                 type="button"
                 disabled={billingBusy}
@@ -302,10 +359,10 @@ export default function SettingsPage() {
                 <div className="mt-3">
                   <div className="flex justify-between text-[11px] text-ink-soft">
                     <span>This month&apos;s AI allowance</span>
-                    <span>{account.usage?.allowancePercent ?? 0}% used · resets on the 1st</span>
+                    <span>{account.unlimited ? "No limit" : `${account.usage?.allowancePercent ?? 0}% used · resets on the 1st`}</span>
                   </div>
                   <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-brand-50">
-                    <div className="h-full rounded-full bg-brand-500" style={{ width: `${account.usage?.allowancePercent ?? 0}%` }} />
+                    <div className="h-full rounded-full bg-brand-500" style={{ width: `${account.unlimited ? 0 : account.usage?.allowancePercent ?? 0}%` }} />
                   </div>
                 </div>
               </div>

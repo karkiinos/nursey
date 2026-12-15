@@ -175,6 +175,8 @@ export interface AccountState {
   currentPeriodEnd: string | null;
   cancelAtPeriodEnd: boolean;
   hasBilling: boolean;
+  /** The owner's testing code is on: no limits. */
+  unlimited: boolean;
   usage: { period: string; lectures: number; tutorMessages: number; generations: number; allowancePercent?: number } | null;
 }
 
@@ -191,6 +193,7 @@ const EMPTY_ACCOUNT: AccountState = {
   currentPeriodEnd: null,
   cancelAtPeriodEnd: false,
   hasBilling: false,
+  unlimited: false,
   usage: null,
 };
 

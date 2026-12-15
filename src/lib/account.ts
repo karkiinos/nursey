@@ -27,6 +27,10 @@ export interface Profile {
   usage: { period: string; lectures: number; tutorMessages: number; generations: number; costMicros?: number };
   /** AI requests in the current 15-minute window (see BURST_MAX). */
   burst?: { start: number; count: number };
+  /** Set by the owner's testing code (api/access-code): Pro features with no usage limits or spending cap. */
+  unlimited?: boolean;
+  /** Wrong testing codes entered. */
+  codeTries?: number;
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }
@@ -86,7 +90,7 @@ export function usageNow(usage: Profile["usage"] | undefined, plan: Plan): Profi
   return { ...usage, period, costMicros: usage.costMicros ?? 0 };
 }
 
-const planOf = (p: Profile): Plan => (p.plan === "pro" ? "pro" : "free");
+export const planOf = (p: Profile): Plan => (p.plan === "pro" || p.unlimited ? "pro" : "free");
 
 function newProfile(email: string | null): Profile {
   const now = Timestamp.now();
@@ -181,11 +185,11 @@ async function spendQuota(
     const plan = planOf(p);
     const usage = usageNow(p.usage, plan);
     const field = USAGE_FIELD[kind];
-    if (usage.costMicros >= COST_CAP_MICROS[plan]) return { ok: false, plan, reason: "cost" };
-    if (usage[field] >= SERVER_LIMITS[plan][kind]) return { ok: false, plan, reason: "count" };
+    if (!p.unlimited && usage.costMicros >= COST_CAP_MICROS[plan]) return { ok: false, plan, reason: "cost" };
+    if (!p.unlimited && usage[field] >= SERVER_LIMITS[plan][kind]) return { ok: false, plan, reason: "count" };
     const now = Date.now();
     const burst = p.burst && now - p.burst.start < BURST_WINDOW_MS ? { ...p.burst } : { start: now, count: 0 };
-    if (burst.count >= BURST_MAX) return { ok: false, plan, reason: "burst" };
+    if (!p.unlimited && burst.count >= BURST_MAX) return { ok: false, plan, reason: "burst" };
     burst.count += 1;
     usage[field] += 1;
     if (snap.exists) tx.update(ref, { usage, burst, updatedAt: FieldValue.serverTimestamp() });
