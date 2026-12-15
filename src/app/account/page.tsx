@@ -205,7 +205,7 @@ export default function SettingsPage() {
 
             <div className="mt-4">
               <div className="text-xs font-bold text-ink-soft">Colour theme</div>
-              <div className="mt-2.5 flex flex-wrap items-center gap-3">
+              <div className="mt-2.5 flex flex-wrap gap-2">
                 {THEME_SWATCHES.map((s) => {
                   const active = (profile.theme || "sky") === s.id;
                   return (
@@ -214,18 +214,15 @@ export default function SettingsPage() {
                       type="button"
                       onClick={() => update({ theme: s.id })}
                       aria-pressed={active}
-                      title={s.label}
-                      aria-label={s.label}
-                      className={`h-9 w-9 rounded-full border-2 border-white shadow-sm transition ${
-                        active ? `ring-2 ${s.ring} scale-110` : "opacity-80 hover:opacity-100"
+                      className={`flex items-center gap-2 rounded-full border border-brand-100 bg-white py-1.5 pl-1.5 pr-3 text-xs font-bold text-ink transition ${
+                        active ? `ring-2 ${s.ring}` : "hover:bg-brand-50"
                       }`}
-                      style={{ background: s.bg }}
-                    />
+                    >
+                      <span className="h-6 w-6 rounded-full" style={{ background: s.bg }} />
+                      {s.label}
+                    </button>
                   );
                 })}
-              </div>
-              <div className="mt-2 text-[11px] font-semibold text-brand-700">
-                Active: {THEME_SWATCHES.find((s) => s.id === (profile.theme || "sky"))?.label}
               </div>
             </div>
           </section>

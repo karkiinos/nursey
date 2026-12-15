@@ -2,11 +2,11 @@
 import { localDay } from "@/lib/dates";
 import { useEffect, useState } from "react";
 import { ArrowRight, CalendarDays, Check, Plus, X } from "lucide-react";
-import { StudyBuddy, StudyToy, type ToyName } from "@/components/StudyArt";
+import { StudyBuddy, StudyToy } from "@/components/StudyArt";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, seedSampleLecture, uid } from "@/lib/db";
+import { db, uid } from "@/lib/db";
 import { startExamReview } from "@/lib/study";
 import { courseBadgeClass, NURSING_COURSES, useStudentProfile } from "@/lib/plans";
 import UpgradeModal from "@/components/UpgradeModal";
@@ -24,16 +24,35 @@ function getCurrentWeekDates() {
   return Array.from({ length: 7 }, (_, i) => localDay(mondayOffset + i, now));
 }
 
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+/** Finds a date like "Oct 14", "October 14, 2027", "14 Oct", "10/14" or "2027-10-14". With no year, the next one coming up. */
+function findDate(line: string): string | null {
+  const month = "(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*";
+  let y = 0, m = 0, d = 0;
+  let x = line.match(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/);
+  if (x) [y, m, d] = [+x[1], +x[2], +x[3]];
+  else if ((x = line.match(new RegExp(`\\b${month}\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b(?:,?\\s+(\\d{4}))?`, "i"))))
+    [m, d, y] = [MONTHS.indexOf(x[1].toLowerCase()) + 1, +x[2], +(x[3] || 0)];
+  else if ((x = line.match(new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+${month}\\b\\.?(?:,?\\s+(\\d{4}))?`, "i"))))
+    [d, m, y] = [+x[1], MONTHS.indexOf(x[2].toLowerCase()) + 1, +(x[3] || 0)];
+  else if ((x = line.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{4}|\d{2}))?\b/)))
+    [m, d, y] = [+x[1], +x[2], x[3] ? (+x[3] < 100 ? 2000 + +x[3] : +x[3]) : 0];
+  else return null;
+  const iso = (year: number) => `${year}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  if (!y) {
+    y = new Date().getFullYear();
+    if (iso(y) < localDay()) y += 1;
+  }
+  const check = new Date(y, m - 1, d);
+  return check.getMonth() === m - 1 && check.getDate() === d ? iso(y) : null;
+}
+
 export default function TodayPage() {
   const router = useRouter();
   const { profile, isPro, update, hydrated } = useStudentProfile();
   const exams = useLiveQuery(() => db.exams.orderBy("examDate").toArray(), []);
   const lectures = useLiveQuery(async () => (await db.lectures.orderBy("createdAt").reverse().toArray()).filter((l) => l.status === "ready"), []);
-  const dueCards = useLiveQuery(() => db.cards.where("due").below(Date.now()).count(), []) ?? 0;
-  const openQuiz = useLiveQuery(
-    async () => (await db.attempts.toArray()).filter((a) => !a.finishedAt).sort((a, b) => b.startedAt - a.startedAt)[0] ?? null,
-    [],
-  );
 
   const [coachStep, setCoachStepState] = useState<1 | 2 | 0>(0);
   // Show the 2-step tip once, not on every visit.
@@ -48,6 +67,7 @@ export default function TodayPage() {
   const [showSyllabus, setShowSyllabus] = useState(false);
   const [showClinical, setShowClinical] = useState(false);
   const [syllabusText, setSyllabusText] = useState("");
+  const [syllabusError, setSyllabusError] = useState("");
   const [title, setTitle] = useState("");
   const [course, setCourse] = useState<string>("Med-Surg");
   const [examDate, setExamDate] = useState(() => localDay(7));
@@ -55,7 +75,6 @@ export default function TodayPage() {
   const [notes, setNotes] = useState("");
   const [lectureIds, setLectureIds] = useState<string[]>([]);
   const [busyId, setBusyId] = useState("");
-  const [seeding, setSeeding] = useState(false);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
 
   if (!hydrated || !lectures || !exams) return null;
@@ -90,30 +109,17 @@ export default function TodayPage() {
 
   const importSyllabus = async (e: React.FormEvent) => {
     e.preventDefault();
-    const lines = syllabusText
+    const found = syllabusText
       .split(/\n+/)
-      .map((l) => l.trim())
-      .filter(Boolean);
-    const baseDays = [6, 20, 34];
-    const items = lines.length
-      ? lines.slice(0, 4).map((line, i) => ({
-          title: line.slice(0, 70),
-          days: baseDays[i] || 14 + i * 10,
-        }))
-      : [
-          { title: "Exam 1 — Foundations & Fluid Balance", days: 6 },
-          { title: "Exam 2 — Cardiac & Respiratory Pharm", days: 20 },
-        ];
-    for (const item of items) {
-      await db.exams.add({
-        id: uid(),
-        title: item.title,
-        course,
-        examDate: localDay(item.days),
-        lectureIds: lectures?.length ? [lectures[0].id] : [],
-        targetScore: 85,
-        createdAt: Date.now(),
-      });
+      .map((l) => ({ title: l.trim().slice(0, 70), examDate: findDate(l) }))
+      .filter((x): x is { title: string; examDate: string } => Boolean(x.title && x.examDate));
+    if (!found.length) {
+      setSyllabusError("No dates found. Put each exam on its own line with its date, like: Exam 1 - Cardiac (Oct 14)");
+      return;
+    }
+    setSyllabusError("");
+    for (const item of found) {
+      await db.exams.add({ id: uid(), ...item, course, lectureIds: [], targetScore: 85, createdAt: Date.now() });
     }
     setSyllabusText("");
     setShowSyllabus(false);
@@ -143,12 +149,6 @@ export default function TodayPage() {
     }
   };
 
-  const trySample = async () => {
-    setSeeding(true);
-    const id = await seedSampleLecture();
-    router.push(`/lecture/${id}`);
-  };
-
   return (
     <div className="today">
       <header className="welcome">
@@ -161,8 +161,7 @@ export default function TodayPage() {
 
       <div className="daily-plan">
         <div className="min-w-0 space-y-6">
-          {/* Pick up where you left off: one row per thing, one action each */}
-          {!lectures?.length ? (
+          {!lectures.length && (
             <section className="card-cute start-lecture">
               <StudyToy name="upload" size={89} />
               <h2>Start with a lecture</h2>
@@ -171,41 +170,7 @@ export default function TodayPage() {
                 <Link href="/upload" className="btn-pink inline-flex items-center gap-2 rounded-full px-5 py-3 text-sm">
                   Upload a lecture <ArrowRight size={17} />
                 </Link>
-                <button type="button" disabled={seeding} onClick={trySample} className="btn-soft rounded-full px-5 py-3 text-sm">
-                  {seeding ? "Loading sample…" : "Try a sample"}
-                </button>
               </div>
-            </section>
-          ) : (
-            <section className="card-cute">
-              <h2>Pick up where you left off</h2>
-              <ul className="mt-2 divide-y divide-line">
-                {openQuiz && (
-                  <TodayRow
-                    icon="quiz"
-                    title={openQuiz.title}
-                    sub={openQuiz.build ? "Quiz · still being written" : `Quiz · ${Object.keys(openQuiz.answers).length} of ${openQuiz.questionIds.length} answered`}
-                    href={`/quiz/${openQuiz.id}`}
-                    action="Resume"
-                  />
-                )}
-                <TodayRow
-                  icon="notes"
-                  title={lectures[0].title}
-                  sub="Latest lecture · study guide, quizzes & flashcards"
-                  href={`/lecture/${lectures[0].id}`}
-                  action="Open"
-                />
-                {dueCards > 0 && (
-                  <TodayRow
-                    icon="cards"
-                    title={`${dueCards} flashcard${dueCards === 1 ? "" : "s"} due`}
-                    sub="A few minutes of spaced review"
-                    href="/cards"
-                    action="Review"
-                  />
-                )}
-              </ul>
             </section>
           )}
 
@@ -334,7 +299,7 @@ export default function TodayPage() {
                 <button type="button" onClick={() => setShowSyllabus(false)} className="text-xs text-ink-mute">Close</button>
               </div>
               <p className="text-xs text-ink-soft">
-                Paste your exam schedule lines (or leave blank to load sample Med-Surg exam dates). Doesn&apos;t count against your free upload!
+                Paste your exam schedule, one exam per line with its date. Doesn&apos;t count against your free upload.
               </p>
               <select
                 value={course}
@@ -349,8 +314,9 @@ export default function TodayPage() {
                 placeholder={"Exam 1 — Fluid & Electrolytes (Oct 14)\nExam 2 — Cardiac & Diuretics (Oct 28)"}
                 className="h-24 w-full rounded-2xl border border-brand-200 bg-white p-3 text-sm"
               />
+              {syllabusError && <p role="alert" className="text-xs font-semibold text-rose-600">{syllabusError}</p>}
               <button type="submit" className="btn-pink rounded-full px-5 py-2 text-xs font-bold">
-                Extract exam dates ✨
+                Add exam dates
               </button>
             </form>
           )}
@@ -487,20 +453,5 @@ export default function TodayPage() {
 
       {upgradeOpen && <UpgradeModal feature="exam_review" onClose={() => setUpgradeOpen(false)} />}
     </div>
-  );
-}
-
-function TodayRow({ icon, title, sub, href, action }: { icon: ToyName; title: string; sub: string; href: string; action: string }) {
-  return (
-    <li>
-      <Link href={href} className="group flex items-center gap-3 py-3">
-        <StudyToy name={icon} />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-bold text-ink">{title}</span>
-          <span className="block truncate text-xs text-ink-mute">{sub}</span>
-        </span>
-        <span className="shrink-0 text-sm font-bold text-brand-700 group-hover:underline">{action} →</span>
-      </Link>
-    </li>
   );
 }

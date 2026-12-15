@@ -152,11 +152,6 @@ function Lecture({ id }: { id: string }) {
           <span className={`rounded-full border-[1.5px] border-line px-3 py-0.5 text-xs font-extrabold ${courseBadgeClass(lecture.course)}`}>
             {lecture.course}
           </span>
-          {lecture.previewMode && (
-            <span className="rounded-full border-[1.5px] border-line bg-white px-3 py-0.5 text-xs font-extrabold text-ink">
-              Sample lecture
-            </span>
-          )}
           {!!folders?.length && (
             <select
               aria-label="Class folder"

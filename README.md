@@ -40,7 +40,6 @@ Nursly is engineered from the ground up around how nursing faculty actually writ
 - **Cumulative Exam Review:** Combine multiple lectures into a single mixed practice exam.
 - **Cohort Quiz Share Links:** Share a quiz link with classmates while keeping everyone's scores private.
 - **Free Dosage Calculation Practice:** Built-in nursing dosage math practice (`/dosage`).
-- **Built-in Sample Lecture & Preview Mode:** Explore the full app end-to-end with a medically grounded Cardiac Pharmacology (Diuretics & Heart Failure) sample lecture even before connecting an AI API key.
 
 ---
 
@@ -56,7 +55,6 @@ Nursly is engineered from the ground up around how nursing faculty actually writ
   - `src/lib/convert.ts` — PDF, image, PPTX (JSZip + speaker notes/images), and DOCX (mammoth) extraction
   - `src/app/api/{extract,guide,quiz,flashcards,chat}/route.ts` — Server-side AI endpoints
   - `src/components/GuideView.tsx` — Clinical cram-sheet study guide renderer & read-aloud player
-  - `src/lib/demo.ts` — Built-in Cardiac Pharmacology sample lecture & Preview Mode fallback
   - `RESEARCH.md` — Detailed nursing exam & study guide pedagogy notes
   - `HANDOFF.md` — Session handoff notes for continuing development
 
@@ -69,7 +67,7 @@ Nursly is engineered from the ground up around how nursing faculty actually writ
    ```bash
    npm install
    ```
-3. *(Optional for live AI generation)* Get an Anthropic API key at https://console.anthropic.com, copy `.env.example` to `.env.local`, and set `ANTHROPIC_API_KEY=`. Without a key, Nursly runs in Preview Mode with the full sample lecture.
+3. Get an Anthropic API key at https://console.anthropic.com, copy `.env.example` to `.env.local`, and set `ANTHROPIC_API_KEY=`. Without a key, the AI features show an error.
 4. Start the dev server:
    ```bash
    npm run dev

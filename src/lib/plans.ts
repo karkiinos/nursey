@@ -257,10 +257,10 @@ export function useStudentProfile() {
 
 /**
  * Free lectures used. The account's own count (from the server) survives deleting a lecture or switching
- * browsers; the local count covers pasted notes. The built-in sample lecture never counts.
+ * browsers; the local count covers pasted notes.
  */
-export function lecturesUsed(account: { usage: { lectures: number } | null }, lectures: { previewMode?: boolean }[]) {
-  return Math.max(account.usage?.lectures ?? 0, lectures.filter((l) => !l.previewMode).length);
+export function lecturesUsed(account: { usage: { lectures: number } | null }, lectures: unknown[]) {
+  return Math.max(account.usage?.lectures ?? 0, lectures.length);
 }
 
 export type GateFeature =

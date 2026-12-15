@@ -1,8 +1,6 @@
 "use client";
-import { localDay } from "@/lib/dates";
 import Dexie, { type EntityTable } from "dexie";
 import type { Guide, GenQuestion, GenCard } from "./schemas";
-import { SAMPLE_CARDS, SAMPLE_GUIDE, SAMPLE_LECTURE_NOTES, SAMPLE_QUESTIONS } from "./demo";
 
 // Stored locally in IndexedDB (Dexie) for instant offline-capable studying.
 // Ready to sync with a cloud backend (e.g. Firestore) once accounts & AI go live.
@@ -20,7 +18,6 @@ export interface Lecture {
   guide?: Guide;
   myNotes?: string; // her own notes
   photoCount: number;
-  previewMode?: boolean;
   /** Long-form study guide (Markdown) covering every slide; written on demand. */
   fullGuide?: string;
   fullGuideStatus?: "writing" | "done" | "error";
@@ -171,6 +168,23 @@ db.version(3).stores({
   folders: "id, createdAt",
 });
 
+// The old built-in sample lecture is gone. This deletes the copy (and its sample exam) from browsers that loaded it.
+db.version(4).upgrade(async (tx) => {
+  const ids: string[] = (await tx.table("lectures").toArray())
+    .filter((l) => l.title === "Cardiac Pharmacology: Diuretics & Heart Failure Safety" && l.notes?.startsWith("# Cardiac Pharmacology: Diuretics & Heart Failure Safety"))
+    .map((l) => l.id);
+  if (!ids.length) return;
+  const questionIds = await tx.table("questions").where("lectureId").anyOf(ids).primaryKeys();
+  await tx.table("chats").where("lectureId").anyOf([...ids, ...questionIds.map((q) => `quiz-q:${q}`)]).delete();
+  for (const t of ["files", "questions", "cards", "learnProgress"]) await tx.table(t).where("lectureId").anyOf(ids).delete();
+  await tx.table("attempts").filter((a) => a.lectureIds.every((id: string) => ids.includes(id))).delete();
+  await tx.table("exams").filter((e) => e.title === "Pharmacology Exam 2 — Cardiac & Renal" && e.lectureIds.every((id: string) => ids.includes(id))).delete();
+  await tx.table("exams").toCollection().modify((e) => {
+    e.lectureIds = e.lectureIds.filter((id: string) => !ids.includes(id));
+  });
+  await tx.table("lectures").bulkDelete(ids);
+});
+
 export const uid = () => crypto.randomUUID();
 
 export async function createFolder(name: string) {
@@ -205,84 +219,6 @@ export async function deleteLecture(id: string) {
     await db.chats.where({ lectureId: id }).delete();
     await db.learnProgress.where({ lectureId: id }).delete();
   });
-}
-
-/** Loads a complete, medically accurate sample nursing lecture for instant exploration. */
-export async function seedSampleLecture(): Promise<string> {
-  const existing = (await db.lectures.toArray()).find(
-    (l) => l.title === "Cardiac Pharmacology: Diuretics & Heart Failure Safety",
-  );
-  if (existing) {
-    // Auto-upgrade legacy sample lectures in IndexedDB to the new clinical guide & 10-question bank.
-    if (!existing.guide?.at_a_glance) {
-      const now = Date.now();
-      await db.lectures.update(existing.id, { notes: SAMPLE_LECTURE_NOTES, guide: SAMPLE_GUIDE });
-      await db.questions.where({ lectureId: existing.id }).delete();
-      await db.questions.bulkAdd(
-        SAMPLE_QUESTIONS.map((q) => ({ ...q, id: uid(), lectureId: existing.id, createdAt: now })),
-      );
-      await db.cards.where({ lectureId: existing.id }).delete();
-      await db.cards.bulkAdd(
-        SAMPLE_CARDS.map((c) => ({ ...c, id: uid(), lectureId: existing.id, ease: 2.5, interval: 0, reps: 0, lapses: 0, due: now, createdAt: now })),
-      );
-    }
-    return existing.id;
-  }
-
-  const id = uid();
-  const now = Date.now();
-  await db.lectures.add({
-    id,
-    title: "Cardiac Pharmacology: Diuretics & Heart Failure Safety",
-    course: "Pharmacology",
-    createdAt: now,
-    status: "ready",
-    notes: SAMPLE_LECTURE_NOTES,
-    guide: SAMPLE_GUIDE,
-    myNotes: "Prof emphasized: memorize K+ normal 3.5–5.0, Furosemide IV push max 20 mg/min, and spironolactone + salt substitutes trap for Exam 2!",
-    photoCount: 0,
-    previewMode: true,
-  });
-
-  await db.questions.bulkAdd(
-    SAMPLE_QUESTIONS.map((q, i) => ({
-      ...q,
-      id: uid(),
-      lectureId: id,
-      createdAt: now + i,
-    })),
-  );
-
-  await db.cards.bulkAdd(
-    SAMPLE_CARDS.map((c, i) => ({
-      ...c,
-      id: uid(),
-      lectureId: id,
-      createdAt: now + i,
-      due: now,
-      interval: 0,
-      ease: 2.5,
-      reps: 0,
-      lapses: 0,
-    })),
-  );
-
-  const examCount = await db.exams.count();
-  if (examCount === 0) {
-    const inSixDays = localDay(6);
-    await db.exams.add({
-      id: uid(),
-      title: "Pharmacology Exam 2 — Cardiac & Renal",
-      course: "Pharmacology",
-      examDate: inSixDays,
-      lectureIds: [id],
-      targetScore: 88,
-      notes: "Focus heavily on loop vs. K+-sparing diuretics, digoxin toxicity cues, and delegation.",
-      createdAt: now,
-    });
-  }
-
-  return id;
 }
 
 /** Per-question history: has she answered it, and did she get it right last time. */

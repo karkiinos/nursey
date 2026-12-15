@@ -139,7 +139,7 @@ export default function ExamReview() {
           ))}
           {!lectures.length && (
             <div className="card-cute rounded-3xl p-6 text-center text-sm text-ink-soft">
-              Upload or try a sample lecture in <Link href="/library" className="font-bold text-brand-700 underline">Library</Link> first.
+              Upload a lecture in <Link href="/library" className="font-bold text-brand-700 underline">Library</Link> first.
             </div>
           )}
 

@@ -7,7 +7,7 @@ import { StudyToy } from "@/components/StudyArt";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
-import { createFolder, db, moveLecture, seedSampleLecture } from "@/lib/db";
+import { createFolder, db, moveLecture } from "@/lib/db";
 import { createLecture } from "@/lib/client";
 import { lecturesUsed, courseBadgeClass, NURSING_COURSES, useStudentProfile } from "@/lib/plans";
 import UpgradeModal from "@/components/UpgradeModal";
@@ -36,7 +36,6 @@ export default function LibraryPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [drag, setDrag] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [seeding, setSeeding] = useState(false);
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasteTitle, setPasteTitle] = useState("");
   const [pasteCourse, setPasteCourse] = useState<string>("Med-Surg");
@@ -93,12 +92,6 @@ export default function LibraryPage() {
     setFolderName("");
     setFolderFormOpen(false);
     router.push(`/folder/${id}`);
-  };
-
-  const loadSample = async () => {
-    setSeeding(true);
-    const id = await seedSampleLecture();
-    router.push(`/lecture/${id}`);
   };
 
   // Lectures already in a folder live on the folder card; the rest stay grouped by course.
@@ -187,11 +180,6 @@ export default function LibraryPage() {
             <div>
               <button type="button" onClick={() => setPasteOpen(true)} className="hover:underline">
                 Paste text instead
-              </button>
-            </div>
-            <div>
-              <button type="button" disabled={seeding} onClick={loadSample} className="hover:underline disabled:opacity-50">
-                {seeding ? "Loading Cardiac Pharm sample…" : "Try a sample lecture"}
               </button>
             </div>
           </div>
@@ -292,11 +280,6 @@ export default function LibraryPage() {
                       <div className="min-w-0 flex-1">
                       <div className="flex items-start justify-between gap-2">
                         <div className="font-bold leading-snug text-brand-950 group-hover:text-brand-700">{l.title}</div>
-                        {l.previewMode && (
-                          <span className="shrink-0 rounded-full bg-lavender-100 px-2 py-0.5 text-[10px] font-bold text-lavender-700">
-                            Preview
-                          </span>
-                        )}
                       </div>
                       <div className="mt-2 text-xs text-ink-soft">
                         {l.status === "processing" ? (

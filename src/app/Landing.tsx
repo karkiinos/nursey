@@ -2,13 +2,10 @@
 import StudyBear from "@/components/StudyBear";
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { seedSampleLecture } from "@/lib/db";
 import StudyPreview from "@/components/StudyPreview";
 import { useStudentProfile } from "@/lib/plans";
 import {
   ArrowRight,
-  Play,
   Menu,
   X,
   Plus,
@@ -246,23 +243,7 @@ function Sky() {
 }
 
 export default function FrontPage() {
-  const router = useRouter();
   const [openFaq, setOpenFaq] = useState<number | null>(null);
-  const [seeding, setSeeding] = useState(false);
-  const [sampleError, setSampleError] = useState(false);
-
-  const trySample = async () => {
-    setSeeding(true);
-    setSampleError(false);
-    try {
-      const id = await seedSampleLecture();
-      router.push(`/lecture/${id}`);
-    } catch {
-      setSampleError(true);
-      setSeeding(false);
-    }
-  };
-
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     gsap.registerPlugin(ScrollTrigger);
@@ -354,14 +335,7 @@ export default function FrontPage() {
             <Link className="primary" href="/signup">
               Start free <ArrowRight size={20} />
             </Link>
-            <button className="secondary" disabled={seeding} onClick={trySample}>
-              <Play size={16} fill="currentColor" />
-              {seeding ? "Opening sample…" : "Try a sample lecture"}
-            </button>
           </div>
-          {sampleError && (
-            <p role="alert">Couldn’t open the sample. Allow site storage and try again.</p>
-          )}
           <div className="perks">
             <span>
               <CircleCheck /> First lecture free

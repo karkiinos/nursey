@@ -2,7 +2,6 @@
 import StudyDialog from "@/components/StudyDialog";
 import { useEffect, useState } from "react";
 import {
-  Heart,
   LogOut,
   Menu,
   MessageSquare,
@@ -36,7 +35,7 @@ const WORKSPACE_ROUTES = [
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const router = useRouter();
-  const { profile, hydrated, update } = useStudentProfile();
+  const { profile, hydrated } = useStudentProfile();
   const [collapsed, setCollapsedState] = useState(false);
   // Remember the sidebar choice between visits.
   useEffect(() => setCollapsedState(localStorage.getItem("nursely_sidebar_collapsed") === "1"), []);
@@ -170,28 +169,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             })}
           </nav>
           <div className="rail-bottom">
-            <div className="colour-choice" role="group" aria-label="Colour theme">
-              {(["sky", "blush"] as const).map((theme) => {
-                const label = theme === "sky" ? "Baby blue" : "Soft pink";
-                return (
-                  <button
-                    key={theme}
-                    title={label}
-                    aria-label={label}
-                    aria-pressed={theme === profile.theme}
-                    onClick={() => update({ theme })}
-                  >
-                    <Heart
-                      fill={theme === "sky" ? "#468ffe" : "#fa78aa"}
-                      strokeWidth={1}
-                      size={16}
-                      color={theme === "sky" ? "#468ffe" : "#fa78aa"}
-                    />
-                    {!narrow && label}
-                  </button>
-                );
-              })}
-            </div>
             <button
               aria-label="What's new"
               title="What's new"
@@ -299,7 +276,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 <li className="tile tile-lilac">
                   <div className="font-bold text-brand-900">🎨 Cute Pastel Themes</div>
                   <div className="text-xs">
-                    Pick Baby blue or Soft pink in the sidebar, or find more colours in Settings.
+                    Pick Baby blue, Soft pink and more in Settings, under Appearance.
                   </div>
                 </li>
                 <li className="tile tile-butter">
