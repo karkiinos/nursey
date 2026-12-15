@@ -33,6 +33,8 @@ export async function POST(req: Request) {
       subscription_data: { metadata: { user_id: user.uid } },
       metadata: { user_id: user.uid },
       allow_promotion_codes: true,
+      // Everyone pays in US dollars, whatever country they are in (no local-currency prices).
+      adaptive_pricing: { enabled: false },
       success_url: `${base}/account?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${base}/pricing?checkout=canceled`,
     });
