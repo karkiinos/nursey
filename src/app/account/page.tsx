@@ -296,12 +296,21 @@ export default function SettingsPage() {
               <div>
                 <div className="text-[10px] font-extrabold uppercase tracking-wider text-ink-mute">Your Pro plan includes</div>
                 <ul className="mt-2 space-y-1.5 text-ink">
-                  <li>✓ <strong>Unlimited lectures</strong> ({lectureCount}/{limits.maxLectures} uploaded this month)</li>
+                  <li>✓ <strong>Every lecture you upload</strong> ({lectureCount} this month)</li>
                   <li>✓ <strong>Up to 100 fresh NCLEX MC &amp; SATA questions</strong> per lecture with every-option rationales</li>
-                  <li>✓ <strong>Ask My Notes tutor</strong> ({tutorUsed}/{limits.maxTutorMessages} chats used this month)</li>
+                  <li>✓ <strong>Ask My Notes tutor</strong> ({tutorUsed} chats this month)</li>
                   <li>✓ <strong>Exam Review</strong> across up to 10 lectures &amp; <strong>Quiz My Gaps</strong></li>
                   <li>✓ <strong>Every topic in Learn</strong>, <strong>Listen</strong> audio read-aloud &amp; cohort share links</li>
                 </ul>
+                <div className="mt-3">
+                  <div className="flex justify-between text-[11px] text-ink-soft">
+                    <span>This month&apos;s AI allowance</span>
+                    <span>{account.usage?.allowancePercent ?? 0}% used · resets on the 1st</span>
+                  </div>
+                  <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-brand-50">
+                    <div className="h-full rounded-full bg-brand-500" style={{ width: `${account.usage?.allowancePercent ?? 0}%` }} />
+                  </div>
+                </div>
               </div>
             ) : (
               <>
@@ -318,7 +327,7 @@ export default function SettingsPage() {
                 <div>
                   <div className="text-[10px] font-extrabold uppercase tracking-wider text-ink-mute">Pro unlocks</div>
                   <ul className="mt-2 space-y-1.5 text-ink">
-                    <li>✓ <strong>Every lecture</strong> — up to 35 uploads/month fair use</li>
+                    <li>✓ <strong>Every lecture</strong> — generous monthly AI allowance</li>
                     <li>✓ <strong>Unlimited quizzes</strong>, every choice explained from your own slides</li>
                     <li>✓ <strong>My gaps</strong> — quizzes targeting just the topics you&apos;re shaky on</li>
                     <li>✓ <strong>Every topic in Learn</strong> — your lectures taught one topic at a time</li>

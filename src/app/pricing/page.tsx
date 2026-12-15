@@ -32,7 +32,7 @@ const FAQS = [
   },
   {
     q: "Are there any hidden usage caps on Pro?",
-    a: "We keep Pro generous enough for a full nursing semester: up to 35 lecture uploads per month, up to 100 fresh non-repeating NCLEX questions per lecture, and 300 Ask-My-Notes tutor messages per month.",
+    a: "Pro comes with a generous monthly AI allowance: enough for dozens of lecture uploads, over a thousand practice questions and plenty of tutor chats every month. If you ever use it all up, the AI pauses until the 1st. Everything you already made keeps working.",
   },
   {
     q: "Can I use Nursely on my iPhone or iPad?",
@@ -176,14 +176,14 @@ export default function PricingPage() {
           </p>
 
           <ul className="mt-6 flex-1 space-y-2.5 text-sm text-ink">
-            <li>💗 <strong>Unlimited lectures</strong> (up to 35/month fair use)</li>
+            <li>💗 <strong>Upload every lecture</strong> (generous monthly AI allowance)</li>
             <li>🩺 Up to <strong>100 fresh NCLEX MC &amp; SATA questions</strong> per lecture</li>
             <li>📚 <strong>Exam Review</strong> — combine up to 10 lectures into one cumulative test</li>
             <li>🎯 <strong>Quiz My Gaps</strong> &amp; <strong>Review Missed</strong> replay</li>
             <li>🌸 <strong>Learn Mode</strong> — step-by-step clinical mastery per topic</li>
             <li>🎧 <strong>Listen Mode</strong> — hands-free audio study guides for commutes</li>
             <li>🗓️ <strong>Exam Calendar</strong> + daily study plan &amp; countdowns</li>
-            <li>📸 Unlimited whiteboard photos, 300 tutor chats/mo &amp; <strong>Shareable Quiz Links</strong></li>
+            <li>📸 Unlimited whiteboard photos, tutor chats &amp; <strong>Shareable Quiz Links</strong></li>
           </ul>
 
           <div className="mt-7 space-y-2">

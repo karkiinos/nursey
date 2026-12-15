@@ -23,23 +23,35 @@ export interface Profile {
   subscriptionStatus: string | null;
   currentPeriodEnd: Timestamp | null;
   cancelAtPeriodEnd: boolean;
-  /** Monthly AI usage. Resets each calendar month (UTC). */
-  usage: { period: string; lectures: number; tutorMessages: number; generations: number };
+  /** Monthly AI usage. Resets each calendar month (UTC). costMicros = real Claude spend in millionths of a dollar. */
+  usage: { period: string; lectures: number; tutorMessages: number; generations: number; costMicros?: number };
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }
 
 /**
- * Monthly server-side caps, the ones that cost money (Claude calls).
+ * The hard monthly ceiling on what one student's AI use can cost, in real dollars (micros = $ / 1,000,000).
+ * Every Claude call's exact cost is added up (src/lib/aiCost.ts); once a student reaches their cap,
+ * the AI pauses for them until the 1st. This is what keeps Nursely's costs fixed, whatever the usage.
+ * Pro: $3.50 against a $12.99/mo or $99/yr price. Free: 15 cents.
+ */
+export const COST_CAP_MICROS: Record<Plan, number> = {
+  free: 150_000,
+  pro: 3_500_000,
+};
+
+/**
+ * Monthly count limits. On Free these set the offer (1 lecture, 5 tutor questions).
+ * On Pro they are only a runaway backstop: the dollar cap above is what normally applies.
  * Keep in step with PRICING in src/lib/plans.ts.
  * "generation" = every other AI call: study guides, quiz batches, flashcards, photo add-ons.
  */
 export const SERVER_LIMITS: Record<Plan, Record<QuotaKind, number>> = {
   free: { lecture: 1, tutor: 5, generation: 30 },
-  pro: { lecture: 35, tutor: 300, generation: 1000 },
+  pro: { lecture: 300, tutor: 2000, generation: 3000 },
 };
 
-const USAGE_FIELD: Record<QuotaKind, keyof Omit<Profile["usage"], "period">> = {
+const USAGE_FIELD: Record<QuotaKind, "lectures" | "tutorMessages" | "generations"> = {
   lecture: "lectures",
   tutor: "tutorMessages",
   generation: "generations",
@@ -64,7 +76,7 @@ function newProfile(email: string | null): Profile {
     subscriptionStatus: null,
     currentPeriodEnd: null,
     cancelAtPeriodEnd: false,
-    usage: { period: currentPeriod(), lectures: 0, tutorMessages: 0, generations: 0 },
+    usage: { period: currentPeriod(), lectures: 0, tutorMessages: 0, generations: 0, costMicros: 0 },
     createdAt: now,
     updatedAt: now,
   };
@@ -113,11 +125,11 @@ export function isProStatus(status: string | null | undefined) {
 const QUOTA_MESSAGES: Record<QuotaKind, Record<Plan, string>> = {
   lecture: {
     free: "Your free plan includes 1 lecture. Upgrade to Future RN Pro to upload every lecture this semester.",
-    pro: "You've reached this month's fair-use cap of 35 lectures. It resets on the 1st.",
+    pro: "You've reached this month's fair-use limit for uploads. It resets on the 1st.",
   },
   tutor: {
-    free: "You've used all 5 free tutor questions this month. Upgrade to Pro for 300 a month.",
-    pro: "You've used all 300 tutor questions this month. They reset on the 1st.",
+    free: "You've used all 5 free tutor questions this month. Upgrade to Pro to keep asking.",
+    pro: "You've reached this month's fair-use limit for tutor questions. It resets on the 1st.",
   },
   generation: {
     free: "You've reached the free plan's AI limit for this month. Upgrade to Pro to keep generating.",
@@ -125,17 +137,31 @@ const QUOTA_MESSAGES: Record<QuotaKind, Record<Plan, string>> = {
   },
 };
 
-/** Uses one unit of a monthly quota inside a transaction, so two requests at once can't both slip past the cap. */
-async function spendQuota(uid: string, email: string | null, kind: QuotaKind): Promise<{ ok: boolean; plan: Plan }> {
+const COST_CAP_MESSAGES: Record<Plan, string> = {
+  free: "You've used this month's free AI allowance. Upgrade to Future RN Pro to keep studying with AI.",
+  pro: "You've used this month's AI allowance. It resets on the 1st. Your lectures, guides, quizzes and flashcards all still work.",
+};
+
+/**
+ * Uses one unit of a monthly quota inside a transaction, so two requests at once can't both slip past the cap.
+ * Also refuses once the month's real AI spend has reached the plan's dollar cap.
+ */
+async function spendQuota(
+  uid: string,
+  email: string | null,
+  kind: QuotaKind,
+): Promise<{ ok: boolean; plan: Plan; reason?: "count" | "cost" }> {
   const ref = userDoc(uid);
   return adminDb().runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     const p = snap.exists ? (snap.data() as Profile) : newProfile(email);
     const plan: Plan = p.plan === "pro" ? "pro" : "free";
     const period = currentPeriod();
-    const usage = p.usage?.period === period ? { ...p.usage } : { period, lectures: 0, tutorMessages: 0, generations: 0 };
+    const usage =
+      p.usage?.period === period ? { costMicros: 0, ...p.usage } : { period, lectures: 0, tutorMessages: 0, generations: 0, costMicros: 0 };
     const field = USAGE_FIELD[kind];
-    if (usage[field] >= SERVER_LIMITS[plan][kind]) return { ok: false, plan };
+    if ((usage.costMicros ?? 0) >= COST_CAP_MICROS[plan]) return { ok: false, plan, reason: "cost" };
+    if (usage[field] >= SERVER_LIMITS[plan][kind]) return { ok: false, plan, reason: "count" };
     usage[field] += 1;
     if (snap.exists) tx.update(ref, { usage, updatedAt: FieldValue.serverTimestamp() });
     else tx.create(ref, { ...p, usage });
@@ -154,8 +180,11 @@ export async function guardAI(kind: QuotaKind): Promise<Response | null> {
     return Response.json({ error: "Please log in to use Nursely's AI features.", code: "login_required" }, { status: 401 });
   }
   try {
-    const { ok, plan } = await spendQuota(user.uid, user.email, kind);
-    if (!ok) return Response.json({ error: QUOTA_MESSAGES[kind][plan], code: "quota", kind }, { status: 402 });
+    const { ok, plan, reason } = await spendQuota(user.uid, user.email, kind);
+    if (!ok) {
+      const error = reason === "cost" ? COST_CAP_MESSAGES[plan] : QUOTA_MESSAGES[kind][plan];
+      return Response.json({ error, code: "quota", kind }, { status: 402 });
+    }
     return null;
   } catch (err) {
     console.error("quota check failed", err);
@@ -180,4 +209,26 @@ export async function refundAI(kind: QuotaKind) {
       tx.update(ref, { [`usage.${field}`]: usage[field] - 1, updatedAt: FieldValue.serverTimestamp() });
     })
     .catch((err) => console.error("refund failed", err));
+}
+
+/**
+ * Adds one Claude call's real cost to the student's monthly total. Called after every AI call
+ * (see meter() in src/lib/ai.ts). Never throws: a failed write must not break the student's request.
+ */
+export async function recordAICost(uid: string, micros: number) {
+  if (!firebaseConfigured() || micros <= 0) return;
+  const ref = userDoc(uid);
+  await adminDb()
+    .runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists) return;
+      const usage = (snap.data() as Profile).usage;
+      const period = currentPeriod();
+      if (usage?.period !== period) {
+        tx.update(ref, { usage: { period, lectures: 0, tutorMessages: 0, generations: 0, costMicros: micros } });
+      } else {
+        tx.update(ref, { "usage.costMicros": FieldValue.increment(micros) });
+      }
+    })
+    .catch((err) => console.error("recording AI cost failed", err));
 }

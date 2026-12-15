@@ -51,15 +51,15 @@ export const PRICING = {
   pro: {
     name: "Future RN Pro",
     tagline: "Everything you need to crush every nursing exam",
-    priceMonthly: 14.99,
+    priceMonthly: 12.99,
     priceYearlyTotal: 99,
     priceYearlyMonthly: 8.25,
-    savingsPercent: 45,
+    savingsPercent: 36,
     limits: {
-      maxLectures: 35, // fair-use monthly cap
+      maxLectures: 300, // backstop only: the real limit is the monthly AI allowance (COST_CAP_MICROS in account.ts)
       maxQuestionsPerLecture: 100,
       maxFlashcardsPerLecture: 150,
-      maxTutorMessages: 300,
+      maxTutorMessages: 2000,
       maxSharedQuizzes: 999,
       maxPhotosPerLecture: 30,
       examReview: true,
@@ -175,7 +175,7 @@ export interface AccountState {
   currentPeriodEnd: string | null;
   cancelAtPeriodEnd: boolean;
   hasBilling: boolean;
-  usage: { period: string; lectures: number; tutorMessages: number; generations: number } | null;
+  usage: { period: string; lectures: number; tutorMessages: number; generations: number; allowancePercent?: number } | null;
 }
 
 const EMPTY_ACCOUNT: AccountState = {

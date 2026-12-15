@@ -1,5 +1,5 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import { client, baseFor, lectureBlock, errorResponse } from "@/lib/ai";
+import { client, baseFor, lectureBlock, errorResponse, meter } from "@/lib/ai";
 import { TUTOR_INSTRUCTIONS } from "@/lib/prompts";
 import { checkRateLimit, MAX_NOTES_CHARS } from "@/lib/ratelimit";
 import { guardAI } from "@/lib/account";
@@ -34,12 +34,14 @@ export async function POST(req: Request) {
           }
         : { role: m.role, content: m.content },
     );
-    const stream = client.beta.messages.stream({
-      ...baseFor("chat"),
-      max_tokens: 16000,
-      output_config: { effort: "low" },
-      messages: history,
-    });
+    const stream = meter(
+      client.beta.messages.stream({
+        ...baseFor("chat"),
+        max_tokens: 16000,
+        output_config: { effort: "low" },
+        messages: history,
+      }),
+    );
     const encoder = new TextEncoder();
     const body = new ReadableStream({
       start(controller) {

@@ -56,6 +56,13 @@ Read this first, then README.md and RESEARCH.md.
   - Separately, the "Ask about this question" tutor beside quiz questions is done on branch `quiz-question-tutor` (commit 3e36ddb, in the folder `../nursey-quiz-tutor`). It isn't merged or pushed. Its files don't overlap with this branch, and it uses `/api/chat`, so it shares the tutor quota. Still untested: a real 401/402/429 from the server, and the tightened "hints only, never the answer" rule.
 - **Going live (not done yet)**: add the same env vars in Vercel (live keys), run `stripe-setup.mjs` with the live key, add a webhook endpoint in the Stripe dashboard for `https://<site>/api/stripe/webhook` with the events above, and add the site's domain in Firebase → Authentication → Settings → Authorized domains (Google login and email links fail on unlisted domains).
 
+## Pricing and the AI cost cap (Dec 14 2026)
+- **Prices:** Pro $12.99/mo or $99/yr (`PRICING` in `src/lib/plans.ts`, `scripts/stripe-setup.mjs`). The script now makes a new Stripe price and moves the lookup key when an amount changes; existing subscribers keep their old price.
+- **Hard monthly AI cap per student:** every Claude call goes through `meter()` in `src/lib/ai.ts`, which turns Claude's token counts into dollars (`src/lib/aiCost.ts`) and adds them to `users/{uid}.usage.costMicros`. `guardAI` refuses once a student reaches `COST_CAP_MICROS` (`src/lib/account.ts`): **Pro $3.50, Free $0.15** per calendar month (UTC). Count limits remain: Free 1 lecture / 5 tutor / 30 generations; Pro counts are only a runaway backstop. `/api/me` returns `usage.allowancePercent` (no dollar amounts); the account page shows it for Pro.
+- **Measured on Haiku 5.5 (sample Cardiac Pharm lecture, ~4K chars):** study guide 0.78¢, 20-question quiz 4.4¢ (2.8¢ writing + 1.6¢ checker), 25 flashcards 0.31¢. A full upload pack is about 6–7¢ with file reading; real lectures are longer but input is cheap, output is most of the cost.
+- **Worst case per Pro student:** $12.99 − Stripe ~68¢ − $3.50 = $8.81/mo kept; yearly $99 ≈ $8.25/mo − ~26¢ − $3.50 ≈ $4.49/mo kept.
+- If Anthropic changes prices, update the table in `src/lib/aiCost.ts`.
+
 ## Class folders + dark mode (Dec 11 2026, branch `class-folders`, built on `stripe-accounts`, NOT committed/pushed)
 - **Folders**: `db.folders` table (Dexie version 3) + `Lecture.folderId`. Helpers `createFolder`, `deleteFolder` (lectures stay, just unfiled), `moveLecture` in `db.ts`.
 - **Library** (`library/page.tsx`): "📁 New folder" opens an inline name box; folder cards on top; loose lectures stay grouped by course with a "Move to folder…" picker. Lecture page header has a folder dropdown; upload page has a folder picker and reads `?folder=<id>`.

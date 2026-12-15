@@ -1,4 +1,4 @@
-import { currentUser, getProfile } from "@/lib/account";
+import { COST_CAP_MICROS, currentUser, getProfile } from "@/lib/account";
 import { adminAuth, firebaseConfigured } from "@/lib/firebase/admin";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +26,11 @@ export async function GET() {
       lectures: p.usage.lectures,
       tutorMessages: p.usage.tutorMessages,
       generations: p.usage.generations,
+      // Share of this month's AI allowance used, 0-100. Dollar amounts are never sent to the browser.
+      allowancePercent:
+        p.usage.period === new Date().toISOString().slice(0, 7)
+          ? Math.min(100, Math.round(((p.usage.costMicros ?? 0) / COST_CAP_MICROS[p.plan === "pro" ? "pro" : "free"]) * 100))
+          : 0,
     },
   });
 }

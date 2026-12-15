@@ -21,7 +21,7 @@ const stripe = new Stripe(key);
 console.log(key.startsWith("sk_test_") ? "Using Stripe TEST mode" : "WARNING: using a LIVE Stripe key");
 
 const PRICES = [
-  { lookup_key: "nursely_pro_monthly", unit_amount: 1499, interval: "month", nickname: "Pro monthly" },
+  { lookup_key: "nursely_pro_monthly", unit_amount: 1299, interval: "month", nickname: "Pro monthly" },
   { lookup_key: "nursely_pro_yearly", unit_amount: 9900, interval: "year", nickname: "Pro yearly" },
 ];
 
@@ -46,13 +46,16 @@ console.log("Product:", product.id, product.name);
 const priceIds = [];
 for (const p of PRICES) {
   let price = existing.data.find((x) => x.lookup_key === p.lookup_key);
-  if (!price) {
+  // Stripe prices can't be edited. When the amount changed, make a new price and move the lookup key
+  // to it (transfer_lookup_key). Existing subscribers stay on their old price; new checkouts get the new one.
+  if (!price || price.unit_amount !== p.unit_amount || price.recurring?.interval !== p.interval) {
     price = await stripe.prices.create({
       product: product.id,
       currency: "usd",
       unit_amount: p.unit_amount,
       recurring: { interval: p.interval },
       lookup_key: p.lookup_key,
+      transfer_lookup_key: true,
       nickname: p.nickname,
     });
   }

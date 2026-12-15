@@ -2,7 +2,10 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import type { z } from "zod";
+import type { BetaMessageStream } from "@anthropic-ai/sdk/lib/BetaMessageStream";
 import { NURSING_SYSTEM } from "./prompts";
+import { currentUser, recordAICost } from "./account";
+import { costMicros } from "./aiCost";
 
 // Model routing, one setting per step. Everything defaults to Haiku 5.5: tested on a
 // real 25-page lecture (End of Life Care, Dec 2026) it matched Sonnet 5.5 on study
@@ -61,6 +64,23 @@ export function baseFor(task: Task) {
   return { model, ...fallback, system: SYSTEM_BLOCKS };
 }
 
+
+/**
+ * Adds this call's real cost to the signed-in student's monthly total once Claude finishes.
+ * Every Claude call goes through here, which is what makes the monthly dollar cap in account.ts hold.
+ * The student is looked up straight away, while the request's login cookie can still be read.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- any parsed-output type is fine here
+export function meter<S extends BetaMessageStream<any>>(stream: S): S {
+  const who = currentUser().catch(() => null);
+  stream.on("finalMessage", (msg) => {
+    void who.then((user) => {
+      if (user) return recordAICost(user.uid, costMicros(msg.model, msg.usage));
+    });
+  });
+  return stream;
+}
+
 export class AIError extends Error {}
 
 function check(msg: Anthropic.Beta.BetaMessage) {
@@ -86,12 +106,14 @@ export async function generateText(
   maxTokens = 64000,
   task: Task = "extract",
 ) {
-  const stream = client.beta.messages.stream({
-    ...baseFor(task),
-    max_tokens: maxTokens,
-    output_config: { effort },
-    messages: [{ role: "user", content }],
-  });
+  const stream = meter(
+    client.beta.messages.stream({
+      ...baseFor(task),
+      max_tokens: maxTokens,
+      output_config: { effort },
+      messages: [{ role: "user", content }],
+    }),
+  );
   const msg = await stream.finalMessage();
   check(msg);
   return textOf(msg);
@@ -106,12 +128,14 @@ export async function generateJSON<S extends z.ZodType>(
   task: Task,
   maxTokens = 64000,
 ): Promise<z.infer<S>> {
-  const stream = client.beta.messages.stream({
-    ...baseFor(task),
-    max_tokens: maxTokens,
-    output_config: { effort, format: betaZodOutputFormat(schema) },
-    messages: [{ role: "user", content: [lectureBlock(notes), { type: "text", text: instructions }] }],
-  });
+  const stream = meter(
+    client.beta.messages.stream({
+      ...baseFor(task),
+      max_tokens: maxTokens,
+      output_config: { effort, format: betaZodOutputFormat(schema) },
+      messages: [{ role: "user", content: [lectureBlock(notes), { type: "text", text: instructions }] }],
+    }),
+  );
   const msg = await stream.finalMessage();
   check(msg);
   return schema.parse(JSON.parse(textOf(msg)));
@@ -119,12 +143,14 @@ export async function generateJSON<S extends z.ZodType>(
 
 /** Streams long-form text written from the lecture (the full study guide). */
 export function streamFromLecture(notes: string, instructions: string, effort: Effort, maxTokens = 32000) {
-  return client.beta.messages.stream({
-    ...baseFor("fullguide"),
-    max_tokens: maxTokens,
-    output_config: { effort },
-    messages: [{ role: "user", content: [lectureBlock(notes), { type: "text", text: instructions }] }],
-  });
+  return meter(
+    client.beta.messages.stream({
+      ...baseFor("fullguide"),
+      max_tokens: maxTokens,
+      output_config: { effort },
+      messages: [{ role: "user", content: [lectureBlock(notes), { type: "text", text: instructions }] }],
+    }),
+  );
 }
 
 export function errorResponse(err: unknown) {
