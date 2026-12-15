@@ -76,10 +76,26 @@ export function baseFor(task: Task) {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- any parsed-output type is fine here
 export function meter<S extends BetaMessageStream<any>>(stream: S): S {
   const who = currentUser().catch(() => null);
+  let streamedChars = 0;
+  stream.on("text", (delta: string) => {
+    streamedChars += delta.length;
+  });
   const save = async () => {
     const msg = await stream.finalMessage().catch(() => null);
     const user = await who;
-    if (msg && user) await recordAICost(user.uid, costMicros(msg.model, msg.usage));
+    if (!user) return;
+    if (msg) {
+      await recordAICost(user.uid, costMicros(msg.model, msg.usage));
+      return;
+    }
+    // Cancelled or failed partway (e.g. the student closed the tab mid-answer). Anthropic still bills what it
+    // read and wrote, so charge the input from the start of the stream plus an estimate of the output sent
+    // (about 3 characters per token, which errs on the high side). Without this, cancelling a stream just
+    // before it ends would never count toward the cap.
+    const snap = stream.currentMessage;
+    if (!snap) return;
+    const output = Math.max(snap.usage?.output_tokens ?? 0, Math.ceil(streamedChars / 3));
+    await recordAICost(user.uid, costMicros(snap.model, { ...snap.usage, output_tokens: output }));
   };
   try {
     after(save);
@@ -91,6 +107,50 @@ export function meter<S extends BetaMessageStream<any>>(stream: S): S {
 }
 
 export class AIError extends Error {}
+
+/** What a student sees when a streamed answer breaks off. The real error goes to the server log only. */
+function streamErrorText(err: unknown) {
+  console.error("AI stream failed", err);
+  if (err instanceof Anthropic.RateLimitError) return "Too many requests right now. Wait a minute and try again.";
+  return "The AI stopped partway. Please try again.";
+}
+
+/**
+ * Sends a Claude stream to the browser as plain text. If the student leaves partway, the Claude call is stopped.
+ * Everything goes through write/close below because the SDK still fires "end" after a cancel or an error, and
+ * touching a closed response throws an unhandled error that can take the whole server process down.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- any parsed-output type is fine here
+export function streamResponse(stream: BetaMessageStream<any>, opts: { truncated?: string; error: (message: string) => string }) {
+  const encoder = new TextEncoder();
+  let open = true;
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      const write = (text: string) => {
+        if (open) controller.enqueue(encoder.encode(text));
+      };
+      const close = () => {
+        if (!open) return;
+        open = false;
+        controller.close();
+      };
+      stream.on("text", write);
+      stream.on("finalMessage", (m) => {
+        if (opts.truncated && m.stop_reason === "max_tokens") write(opts.truncated);
+      });
+      stream.on("error", (e) => {
+        write(opts.error(streamErrorText(e)));
+        close();
+      });
+      stream.on("end", close);
+    },
+    cancel() {
+      open = false;
+      stream.abort();
+    },
+  });
+  return new Response(body, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
+}
 
 function check(msg: Anthropic.Beta.BetaMessage) {
   if (msg.stop_reason === "refusal") {

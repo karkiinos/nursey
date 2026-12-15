@@ -506,6 +506,31 @@ function Src({ s, L }: { s: string; L: string }) {
   );
 }
 
+/**
+ * Splits text into sentence-sized pieces for speech. Chrome's online voices (e.g. "Google US English")
+ * stop after about 15 seconds of one utterance without saying they stopped.
+ */
+function speechChunks(text: string, max = 160): string[] {
+  const out: string[] = [];
+  let cur = "";
+  const add = (piece: string) => {
+    if (cur && cur.length + piece.length + 1 > max) {
+      out.push(cur);
+      cur = "";
+    }
+    cur = cur ? `${cur} ${piece}` : piece;
+  };
+  // Break after . ! ? ; : when a space follows (so "0.5 mg" stays whole).
+  for (const sentence of text.replace(/([.!?;:])\s+/g, "$1\n").split("\n")) {
+    const s = sentence.trim();
+    if (!s) continue;
+    if (s.length <= max) add(s);
+    else s.split(/\s+/).forEach(add);
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+
 /** Reads the guide aloud with the device's built-in voices, highlighting each paragraph. */
 function Listen({ sections }: { sections: { title: string; paras: Para[] }[] }) {
   const { isPro } = useStudentProfile();
@@ -513,12 +538,27 @@ function Listen({ sections }: { sections: { title: string; paras: Para[] }[] }) 
   const [voice, setVoice] = useState("");
   const [rate, setRate] = useState(1);
   const [playing, setPlaying] = useState(false);
+  const [speechError, setSpeechError] = useState("");
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const idx = useRef(0);
+  // Each start gets a new number; callbacks from a stopped run see a different number and do nothing.
+  const run = useRef(0);
+  // Holds the utterance being spoken (Chrome can drop its events if nothing references it).
+  const current = useRef<SpeechSynthesisUtterance | null>(null);
   const flat = useMemo(
-    () => sections.flatMap((s) => s.paras.map((p, i) => ({ ...p, say: (i === 0 ? s.title + ". " : "") + p.text }))),
+    () =>
+      sections.flatMap((s) =>
+        s.paras.map((p, i) => ({ ...p, parts: speechChunks((i === 0 ? s.title + ". " : "") + p.text) })),
+      ),
     [sections],
   );
+
+  /** Stops speaking and makes sure the stopped run doesn't carry on. */
+  const halt = () => {
+    run.current++;
+    current.current = null;
+    speechSynthesis.cancel();
+  };
 
   useEffect(() => {
     if (typeof speechSynthesis === "undefined") return;
@@ -529,8 +569,10 @@ function Listen({ sections }: { sections: { title: string; paras: Para[] }[] }) 
     };
     load();
     speechSynthesis.onvoiceschanged = load;
+    const runs = run;
     return () => {
       speechSynthesis.onvoiceschanged = null;
+      runs.current++; // so the cancel below doesn't start the next piece
       speechSynthesis.cancel();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -545,18 +587,30 @@ function Listen({ sections }: { sections: { title: string; paras: Para[] }[] }) 
     }
   };
 
-  const speak = (i: number) => {
+  /** Speaks piece `part` of paragraph `i`, then the next piece, for as long as run `id` is the current one. */
+  const speak = (i: number, part: number, id: number) => {
+    if (id !== run.current) return;
     if (i >= flat.length) {
       setPlaying(false);
       mark();
+      idx.current = 0;
       return;
     }
+    if (part >= flat[i].parts.length) return speak(i + 1, 0, id);
     idx.current = i;
-    const u = new SpeechSynthesisUtterance(flat[i].say);
+    const u = new SpeechSynthesisUtterance(flat[i].parts[part]);
     u.voice = voices.find((v) => v.name === voice) || null;
     u.rate = rate;
-    u.onend = () => speak(idx.current + 1);
-    mark(flat[i].id);
+    u.onend = () => speak(i, part + 1, id);
+    u.onerror = (e) => {
+      if (id !== run.current || e.error === "interrupted" || e.error === "canceled") return;
+      halt();
+      setPlaying(false);
+      mark();
+      setSpeechError("Reading aloud stopped. Tap Listen to carry on, or try another voice.");
+    };
+    current.current = u;
+    if (part === 0) mark(flat[i].id);
     speechSynthesis.speak(u);
   };
 
@@ -565,14 +619,14 @@ function Listen({ sections }: { sections: { title: string; paras: Para[] }[] }) 
       setUpgradeOpen(true);
       return;
     }
+    setSpeechError("");
+    halt();
     if (playing) {
-      speechSynthesis.cancel();
       setPlaying(false);
       mark();
     } else {
       setPlaying(true);
-      speechSynthesis.cancel();
-      speak(idx.current);
+      speak(idx.current, 0, run.current);
     }
   };
 
@@ -581,10 +635,13 @@ function Listen({ sections }: { sections: { title: string; paras: Para[] }[] }) 
       setUpgradeOpen(true);
       return;
     }
-    speechSynthesis.cancel();
+    halt();
     const n = Math.max(0, Math.min(flat.length - 1, idx.current + d));
-    if (playing) setTimeout(() => speak(n), 50);
-    else idx.current = n;
+    idx.current = n;
+    if (playing) {
+      const id = run.current;
+      setTimeout(() => speak(n, 0, id), 50);
+    }
   };
 
   if (typeof window !== "undefined" && typeof speechSynthesis === "undefined") return null;
@@ -625,6 +682,7 @@ function Listen({ sections }: { sections: { title: string; paras: Para[] }[] }) 
         </select>
         </>}
       </div>
+      {speechError && <p role="alert" className="mt-1 text-xs font-semibold text-rose-600">{speechError}</p>}
       {upgradeOpen && <UpgradeModal feature="listen_mode" onClose={() => setUpgradeOpen(false)} />}
     </>
   );

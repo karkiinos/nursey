@@ -42,6 +42,11 @@ function Quiz({ id }: { id: string }) {
     if (attempt && questions && idx === 0 && !checked) {
       const firstOpen = questions.findIndex((q) => !(q.id in attempt.answers));
       if (firstOpen > 0) setIdx(firstOpen);
+      // Every question checked but she left before "See results": finish it and show the results.
+      if (firstOpen === -1 && questions.length && !attempt.build && !attempt.finishedAt) {
+        void db.attempts.update(attempt.id, { finishedAt: Date.now() });
+        setShowReview(true);
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attempt?.id, questions?.length]);
@@ -177,7 +182,7 @@ function Quiz({ id }: { id: string }) {
         </div>
       </div>
       </div>
-      <QuestionTutor key={q.id} question={q} picked={checked ? sel : null} />
+      <QuestionTutor key={q.id} question={q} picked={checked ? sel : null} since={attempt.startedAt} />
     </div>
   );
 }
@@ -231,11 +236,21 @@ function BuildingQuiz({ attempt }: { attempt: Attempt }) {
   );
 }
 
-function Results({ attemptId, questions, onRetakeMissed }: { attemptId: string; questions: Question[]; onRetakeMissed: () => void }) {
+function Results({ attemptId, questions, onRetakeMissed }: { attemptId: string; questions: Question[]; onRetakeMissed: () => Promise<void> }) {
   const { profile, isPro } = useStudentProfile();
   const attempt = useLiveQuery(() => db.attempts.get(attemptId), [attemptId]);
   const [copiedUrl, setCopiedUrl] = useState("");
   const [upgradeOpen, setUpgradeOpen] = useState(false);
+  const [missedError, setMissedError] = useState("");
+  const retakeMissed = async () => {
+    setMissedError("");
+    try {
+      await onRetakeMissed();
+    } catch {
+      // e.g. every missed question was removed with "Bad question".
+      setMissedError("There's nothing left to review: the questions you missed were removed. Try a new quiz instead!");
+    }
+  };
 
   const byTopic = useMemo(() => {
     const m = new Map<string, { n: number; r: number }>();
@@ -305,7 +320,7 @@ function Results({ attemptId, questions, onRetakeMissed }: { attemptId: string; 
         <div className="mt-1 text-sm text-ink-soft">{right} of {answered.length} correct</div>
         <div className="mt-5 flex flex-wrap justify-center gap-2">
           {missed > 0 && (
-            <button onClick={onRetakeMissed} className="btn-pink rounded-2xl px-4 py-2 text-sm font-bold">
+            <button onClick={() => void retakeMissed()} className="btn-pink rounded-2xl px-4 py-2 text-sm font-bold">
               Review {missed} missed question{missed > 1 ? "s" : ""}
             </button>
           )}
@@ -326,6 +341,7 @@ function Results({ attemptId, questions, onRetakeMissed }: { attemptId: string; 
             {isPro ? "👯‍♀️ Share with classmates" : "🔒 Share quiz (Pro)"}
           </button>
         </div>
+        {missedError && <p role="alert" className="mt-3 text-sm font-semibold text-rose-600">{missedError}</p>}
 
         {copiedUrl && (
           <div className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-left text-xs text-emerald-900">

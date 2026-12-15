@@ -46,7 +46,8 @@ export default function LibraryPage() {
 
   if (!lectures || !folders) return null;
 
-  const atLimit = !isPro && lecturesUsed(account, lectures) >= limits.maxLectures;
+  // Wait for the account before blocking: until it loads, a Pro student would look Free.
+  const atLimit = account.loaded && !isPro && lecturesUsed(account, lectures) >= limits.maxLectures;
 
   const handleFiles = async (list: FileList | null) => {
     if (!list?.length) return;

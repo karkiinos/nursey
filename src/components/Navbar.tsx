@@ -27,7 +27,8 @@ export default function Navbar() {
     path === "/faq" ||
     path === "/dosage" ||
     path === "/terms" ||
-    path === "/privacy";
+    path === "/privacy" ||
+    path === "/share";
 
   const showPublicNav = isPublicPage && (!hydrated || !profile.signedIn);
 

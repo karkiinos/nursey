@@ -2,7 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { PRICING, useStudentProfile, type BillingCycle } from "@/lib/plans";
-import { openBillingPortal, startCheckout } from "@/lib/billing";
+import { openBillingPortal, startCheckout, useResetOnBackForward } from "@/lib/billing";
 
 const COMPARISON_ROWS = [
   ["Question style", "Generic recall trivia", "NCLEX-style clinical judgment (MC + SATA)"],
@@ -42,9 +42,13 @@ const FAQS = [
 
 export default function PricingPage() {
   const [cycle, setCycle] = useState<BillingCycle>("yearly");
-  const { isPro } = useStudentProfile();
+  const { isPro, account } = useStudentProfile();
+  // Until the account loads, a Pro student would look Free: don't show plan buttons or badges yet.
+  const loaded = account.loaded;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // Came back from Stripe with the Back button: the page is restored as it was, still "One moment…".
+  useResetOnBackForward(() => setBusy(false));
 
   const run = async (action: () => Promise<string | null>) => {
     setBusy(true);
@@ -103,7 +107,7 @@ export default function PricingPage() {
         <div className="card-cute flex flex-col rounded-3xl p-7">
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-extrabold text-brand-900">{PRICING.free.name}</h2>
-            {!isPro && (
+            {loaded && !isPro && (
               <span className="rounded-full bg-brand-100 px-2.5 py-0.5 text-xs font-bold text-brand-700">
                 Current plan
               </span>
@@ -129,7 +133,7 @@ export default function PricingPage() {
           </ul>
 
           <div className="mt-7">
-            {!isPro ? (
+            {!loaded || !isPro ? (
               <Link
                 href="/upload"
                 className="block w-full rounded-2xl border border-brand-300 bg-brand-50 py-3 text-center text-sm font-bold text-brand-700 hover:bg-brand-100"
@@ -155,7 +159,7 @@ export default function PricingPage() {
           </span>
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-extrabold text-brand-900">{PRICING.pro.name}</h2>
-            {isPro && (
+            {loaded && isPro && (
               <span className="rounded-full bg-lavender-100 px-2.5 py-0.5 text-xs font-bold text-lavender-700">
                 ✨ Active
               </span>
@@ -190,10 +194,10 @@ export default function PricingPage() {
             {error && <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">{error}</p>}
             <button
               onClick={isPro ? chooseFree : choosePro}
-              disabled={busy}
+              disabled={busy || !loaded}
               className="btn-pink w-full rounded-2xl py-3 text-sm font-bold disabled:opacity-50"
             >
-              {busy
+              {busy || !loaded
                 ? "One moment…"
                 : isPro
                 ? "✨ Future RN Pro Active · Manage billing"

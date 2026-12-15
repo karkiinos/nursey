@@ -1,4 +1,5 @@
 "use client";
+import { useEffect, useRef } from "react";
 import type { BillingCycle } from "./plans";
 import { refreshAccount } from "./plans";
 import { endServerSession, firebaseAuth, firebaseConfigured } from "./firebase/client";
@@ -31,6 +32,24 @@ export async function openBillingPortal(): Promise<string | null> {
     return null;
   }
   return data.error || "Couldn't open billing. Please try again.";
+}
+
+/**
+ * Runs `reset` when the browser restores this page from its back/forward cache (e.g. Back from Stripe),
+ * so buttons left on "One moment…" before leaving work again.
+ */
+export function useResetOnBackForward(reset: () => void) {
+  const latest = useRef(reset);
+  useEffect(() => {
+    latest.current = reset;
+  });
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => {
+      if (e.persisted) latest.current();
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
 }
 
 export async function signOut() {

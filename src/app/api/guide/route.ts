@@ -7,13 +7,14 @@ import { GuideSchema } from "@/lib/schemas";
 export const maxDuration = 300;
 
 export async function POST(req: Request) {
-  const denied = await guardAI("generation");
-  if (denied) return denied;
   try {
-    const { notes, course } = (await req.json()) as { notes: string; course?: string };
+    const { notes, course } = ((await req.json().catch(() => null)) ?? {}) as { notes?: unknown; course?: unknown };
     if (typeof notes !== "string" || !notes.trim() || notes.length > MAX_NOTES_CHARS) {
       return Response.json({ error: "Invalid lecture notes payload." }, { status: 400 });
     }
+    // Checked after the body, so a bad request never uses up the student's quota.
+    const { denied } = await guardAI("generation");
+    if (denied) return denied;
     const guide = await generateJSON(
       GuideSchema,
       notes,

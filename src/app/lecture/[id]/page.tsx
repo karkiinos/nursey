@@ -144,7 +144,8 @@ export default function LecturePage({ params }: { params: Promise<{ id: string }
 function Lecture({ id }: { id: string }) {
   const router = useRouter();
   const search = useSearchParams();
-  const [tab, setTab] = useState<Tab>((search.get("tab") as Tab) || "guide");
+  // An unknown ?tab= (old or mistyped link) opens the study guide instead of a blank page.
+  const [tab, setTab] = useState<Tab>(() => TABS.find(([k]) => k === search.get("tab"))?.[0] ?? "guide");
   const lecture = useLiveQuery(() => db.lectures.get(id), [id]);
   const folders = useLiveQuery(() => db.folders.orderBy("createdAt").toArray(), []);
   const [editing, setEditing] = useState(false);

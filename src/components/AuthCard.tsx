@@ -1,24 +1,47 @@
 "use client";
 import StudyBear from "@/components/StudyBear";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   createUserWithEmailAndPassword,
+  getRedirectResult,
   GoogleAuthProvider,
   sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
   signOut as firebaseSignOut,
 } from "firebase/auth";
 import { readProfile, refreshAccount, updateProfile } from "@/lib/plans";
 import { firebaseAuth, firebaseConfigured, startServerSession } from "@/lib/firebase/client";
 import { NurseyLogo } from "./Navbar";
 
+/** Where to go after logging in. Only ever a page on this site (never another website). */
 function nextPath() {
-  const n = new URLSearchParams(window.location.search).get("next") || "/calendar";
-  return n.startsWith("/") && !n.startsWith("//") ? n : "/calendar";
+  const n = new URLSearchParams(window.location.search).get("next");
+  if (!n) return "/calendar";
+  try {
+    const url = new URL(n, window.location.origin);
+    const path = url.pathname + url.search + url.hash;
+    // A path that starts with two slashes (or slash + backslash) would be read as another website.
+    if (url.origin === window.location.origin && !/^[/\\]{2}/.test(path)) return path;
+  } catch {
+    // Not a real address.
+  }
+  return "/calendar";
+}
+
+/** Set while Google sends the student away and back (redirect login), so the page knows to finish it. */
+const GOOGLE_REDIRECT_KEY = "nursely_google_redirect";
+
+/** Home-screen app on iPhone (and installed web apps): the Google popup can't open there. */
+function runningStandalone() {
+  return (
+    (navigator as Navigator & { standalone?: boolean }).standalone === true ||
+    window.matchMedia("(display-mode: standalone)").matches
+  );
 }
 
 /** Where Firebase's "confirm email" and "reset password" pages send the student afterwards. */
@@ -52,6 +75,7 @@ function friendlyError(err: unknown): string {
       return "That email already has an account with a password. Log in with your email instead.";
     case "auth/popup-closed-by-user":
     case "auth/cancelled-popup-request":
+    case "auth/redirect-cancelled-by-user":
       return "";
     default:
       return err instanceof Error ? err.message : String(err);
@@ -132,6 +156,34 @@ export default function AuthCard({ initialMode }: { initialMode: "login" | "sign
     }
   };
 
+  // Back from Google after a redirect login (home-screen app, or the popup was blocked): finish logging in.
+  useEffect(() => {
+    if (!firebaseConfigured) return;
+    try {
+      if (sessionStorage.getItem(GOOGLE_REDIRECT_KEY) !== "1") return;
+      sessionStorage.removeItem(GOOGLE_REDIRECT_KEY);
+    } catch {
+      return;
+    }
+    setBusy(true);
+    getRedirectResult(firebaseAuth())
+      .then((result) => (result ? finishAuth(result.user.email ?? "") : undefined))
+      .catch((err) => setError(friendlyError(err)))
+      .finally(() => setBusy(false));
+    // Runs once when the page opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /** Sends the student to Google in this same window; the effect above finishes when they come back. */
+  const googleRedirect = async (provider: GoogleAuthProvider) => {
+    try {
+      sessionStorage.setItem(GOOGLE_REDIRECT_KEY, "1");
+    } catch {
+      // Without storage the result is still read by Firebase; worst case they tap Google again.
+    }
+    await signInWithRedirect(firebaseAuth(), provider);
+  };
+
   // "Continue with Google": pick your Gmail and you're in. New students get an account on the spot.
   const onGoogle = async () => {
     setError("");
@@ -141,16 +193,29 @@ export default function AuthCard({ initialMode }: { initialMode: "login" | "sign
       return;
     }
     setBusy(true);
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
     try {
-      const provider = new GoogleAuthProvider();
-      provider.setCustomParameters({ prompt: "select_account" });
+      if (runningStandalone()) {
+        await googleRedirect(provider);
+        return; // The page is leaving for Google.
+      }
       const { user } = await signInWithPopup(firebaseAuth(), provider);
       await finishAuth(user.email ?? "");
     } catch (err) {
-      setError(friendlyError(err));
-    } finally {
-      setBusy(false);
+      const code = (err as { code?: string })?.code;
+      if (code === "auth/popup-blocked" || code === "auth/operation-not-supported-in-this-environment") {
+        try {
+          await googleRedirect(provider);
+          return;
+        } catch (redirectErr) {
+          setError(friendlyError(redirectErr));
+        }
+      } else {
+        setError(friendlyError(err));
+      }
     }
+    setBusy(false);
   };
 
   const onForgot = async () => {

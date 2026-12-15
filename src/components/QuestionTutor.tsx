@@ -45,12 +45,17 @@ function questionContext(q: Question, picked: number[] | null): string {
 /**
  * "Ask about this question": a tutor chat beside the quiz question.
  * Desktop (lg+): a side panel. Phones: a button that opens a slide-up drawer.
+ * `since` is when this quiz attempt started: only this attempt's chat is shown and sent, so a past
+ * "why was my answer wrong?" thread can't give the answer away when the question comes back in a retake.
  */
-export default function QuestionTutor({ question: q, picked }: { question: Question; picked: number[] | null }) {
+export default function QuestionTutor({ question: q, picked, since = 0 }: { question: Question; picked: number[] | null; since?: number }) {
   const { profile, limits, isPro, update } = useStudentProfile();
   const key = questionChatKey(q.id);
   const lecture = useLiveQuery(() => db.lectures.get(q.lectureId), [q.lectureId]);
-  const msgs = useLiveQuery(async () => (await db.chats.where("lectureId").equals(key).toArray()).sort((a, b) => a.at - b.at), [key]);
+  const msgs = useLiveQuery(
+    async () => (await db.chats.where("lectureId").equals(key).toArray()).filter((m) => m.at >= since).sort((a, b) => a.at - b.at),
+    [key, since],
+  );
   const [open, setOpen] = useState(false); // phone drawer only
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState<string | null>(null);
@@ -77,7 +82,7 @@ export default function QuestionTutor({ question: q, picked }: { question: Quest
     setError("");
     const userId = uid();
     await db.chats.add({ id: userId, lectureId: key, role: "user", content: text, at: Date.now() });
-    const history = await db.chats.where({ lectureId: key }).sortBy("at");
+    const history = (await db.chats.where({ lectureId: key }).sortBy("at")).filter((m) => m.at >= since);
     // The server keeps the last 20 turns; always start with a student turn and put the question context in it.
     let turns = history.slice(-19).map((m) => ({ role: m.role, content: m.content }));
     while (turns.length && turns[0].role !== "user") turns = turns.slice(1);
