@@ -6,6 +6,7 @@ import type { BetaMessageStream } from "@anthropic-ai/sdk/lib/BetaMessageStream"
 import { NURSING_SYSTEM } from "./prompts";
 import { currentUser, recordAICost } from "./account";
 import { costMicros } from "./aiCost";
+import { after } from "next/server";
 
 // Model routing, one setting per step. Everything defaults to Haiku 5.5: tested on a
 // real 25-page lecture (End of Life Care, Dec 2026) it matched Sonnet 5.5 on study
@@ -69,15 +70,23 @@ export function baseFor(task: Task) {
  * Adds this call's real cost to the signed-in student's monthly total once Claude finishes.
  * Every Claude call goes through here, which is what makes the monthly dollar cap in account.ts hold.
  * The student is looked up straight away, while the request's login cookie can still be read.
+ * after() keeps the server alive until the cost is saved: on Vercel a function is frozen as soon as
+ * its response is sent, so a plain "save it later" would silently never happen.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- any parsed-output type is fine here
 export function meter<S extends BetaMessageStream<any>>(stream: S): S {
   const who = currentUser().catch(() => null);
-  stream.on("finalMessage", (msg) => {
-    void who.then((user) => {
-      if (user) return recordAICost(user.uid, costMicros(msg.model, msg.usage));
-    });
-  });
+  const save = async () => {
+    const msg = await stream.finalMessage().catch(() => null);
+    const user = await who;
+    if (msg && user) await recordAICost(user.uid, costMicros(msg.model, msg.usage));
+  };
+  try {
+    after(save);
+  } catch {
+    // Not inside a web request (e.g. a local script): just save in the background.
+    void save();
+  }
   return stream;
 }
 
