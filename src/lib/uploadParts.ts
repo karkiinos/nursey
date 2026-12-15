@@ -24,6 +24,8 @@ const SLIDES_PER_PART = 30;
 const MAX_FILES_PER_PART = 15;
 const IMG_MAX = 1600;
 export const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
+/** All files in one upload together (each part is held in memory until it is sent). */
+export const MAX_TOTAL_UPLOAD_BYTES = 150 * 1024 * 1024;
 
 const SUPPORTED = /\.(pdf|pptx|ppsx|docx|txt|md|jpe?g|png|webp|gif|heic|heif)$/i;
 
@@ -31,6 +33,7 @@ const SUPPORTED = /\.(pdf|pptx|ppsx|docx|txt|md|jpe?g|png|webp|gif|heic|heif)$/i
 export function fileProblem(f: File): string | null {
   if (!f.size) return `${f.name} is empty.`;
   if (/\.(ppt|pps|doc)$/i.test(f.name)) return `${f.name} is an older Office file. Open it, choose Save As, pick PDF, and upload that.`;
+  if (/\.svg$/i.test(f.name) || f.type === "image/svg+xml") return `${f.name}: SVG pictures aren't supported. Save it as a PNG or JPG.`;
   if (!SUPPORTED.test(f.name) && !/^(image|text)\/|^application\/pdf$/.test(f.type))
     return `${f.name}: this file type isn't supported. Save it as a PDF and upload that.`;
   if (f.size > MAX_UPLOAD_BYTES) return `${f.name} is over 100 MB. Split it or save a smaller PDF.`;
@@ -49,17 +52,22 @@ async function canvasJpeg(canvas: HTMLCanvasElement, quality = 0.82): Promise<Ui
   return new Uint8Array(await blob.arrayBuffer());
 }
 
-/** Fallback for PDFs that can't be split (locked, damaged, or one huge page): photograph each page. */
-async function renderPdfPages(name: string, data: Uint8Array, from: number, to?: number): Promise<Piece[]> {
+type PdfJs = typeof import("pdfjs-dist/legacy/build/pdf.mjs");
+type PdfJsDoc = Awaited<ReturnType<PdfJs["getDocument"]>["promise"]>;
+
+async function openPdfJs(name: string, data: Uint8Array): Promise<PdfJsDoc> {
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
   pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/legacy/build/pdf.worker.min.mjs", import.meta.url).toString();
-  let doc;
   try {
-    doc = await pdfjs.getDocument({ data: data.slice() }).promise;
+    return await pdfjs.getDocument({ data: data.slice() }).promise;
   } catch (e) {
     if ((e as Error).name === "PasswordException") throw new Error(`${name} has a password. Save a copy without one and upload that.`);
     throw new Error(`${name} couldn't be opened. Try saving it as a PDF again.`);
   }
+}
+
+/** Fallback for PDFs that can't be split (locked, damaged, or one huge page): photograph each page. */
+async function renderPages(name: string, doc: PdfJsDoc, from: number, to?: number): Promise<Piece[]> {
   const out: Piece[] = [];
   const canvas = document.createElement("canvas");
   try {
@@ -75,18 +83,34 @@ async function renderPdfPages(name: string, data: Uint8Array, from: number, to?:
       page.cleanup();
     }
   } finally {
-    await doc.destroy();
+    canvas.width = canvas.height = 0; // frees the canvas memory right away (matters on phones)
   }
   return out;
 }
 
 async function splitPdf(name: string, data: Uint8Array): Promise<Piece[]> {
+  // The page-picture fallback opens the file with pdf.js once and reuses it (opening it per heavy page
+  // re-parsed a 100 MB file again and again and ran phones out of memory).
+  let jsDoc: Promise<PdfJsDoc> | null = null;
+  const renderPdfPages = async (from: number, to?: number) => renderPages(name, await (jsDoc ??= openPdfJs(name, data)), from, to);
+  try {
+    return await splitPdfWith(name, data, renderPdfPages);
+  } finally {
+    if (jsDoc) await (await (jsDoc as Promise<PdfJsDoc>).catch(() => null))?.destroy();
+  }
+}
+
+async function splitPdfWith(
+  name: string,
+  data: Uint8Array,
+  renderPdfPages: (from: number, to?: number) => Promise<Piece[]>,
+): Promise<Piece[]> {
   const { PDFDocument } = await import("pdf-lib");
   let src;
   try {
     src = await PDFDocument.load(data, { updateMetadata: false });
   } catch {
-    return renderPdfPages(name, data, 1);
+    return renderPdfPages(1);
   }
   const total = src.getPageCount();
   if (data.length <= PART_BYTES && total <= PAGES_PER_PART) return [{ name, mime: "application/pdf", bytes: data, start: 1 }];
@@ -99,7 +123,7 @@ async function splitPdf(name: string, data: Uint8Array): Promise<Piece[]> {
     if (bytes.length <= PART_BYTES) return [{ name, mime: "application/pdf", bytes, start: from }];
     // One heavy page, or a PDF whose pages all share the same pictures (splitting it never makes it smaller).
     const sharesEverything = to - from + 1 <= total / 2 && bytes.length > data.length * 0.8;
-    if (from === to || sharesEverything) return renderPdfPages(name, data, from, to);
+    if (from === to || sharesEverything) return renderPdfPages(from, to);
     const mid = Math.floor((from + to) / 2);
     return [...(await cut(from, mid)), ...(await cut(mid + 1, to))];
   };
@@ -109,7 +133,7 @@ async function splitPdf(name: string, data: Uint8Array): Promise<Piece[]> {
     const step = Math.max(1, Math.min(PAGES_PER_PART, Math.floor((PART_BYTES * 0.8 * total) / data.length)));
     for (let from = 1; from <= total; from += step) out.push(...(await cut(from, Math.min(total, from + step - 1))));
   } catch {
-    return renderPdfPages(name, data, 1);
+    return renderPdfPages(1);
   }
   return out;
 }
@@ -204,8 +228,20 @@ async function slimDocx(name: string, data: Uint8Array): Promise<Uint8Array> {
   return zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
 }
 
+/**
+ * One request's worth of an upload. The files are only turned into base64 when the part is sent (encode()),
+ * so a big upload isn't held in memory twice. sig fingerprints how the upload was split, so saved progress
+ * is only reused for the same split.
+ */
+export interface UploadPart {
+  encode(): PartFile[];
+  sig: string;
+  /** The part's first file (for messages such as "stopped before slide 31"). */
+  first: Omit<PartFile, "data">;
+}
+
 /** Turns an upload into requests that each fit under the limit, in lecture order. Same files in, same parts out. */
-export async function buildParts(files: { blob: Blob; name: string; mime: string }[], photoStart = 1): Promise<PartFile[][]> {
+export async function buildParts(files: { blob: Blob; name: string; mime: string }[], photoStart = 1): Promise<UploadPart[]> {
   const pieces: Piece[] = [];
   let photo = photoStart;
   for (const f of files) {
@@ -232,5 +268,12 @@ export async function buildParts(files: { blob: Blob; name: string; mime: string
       size = p.bytes.length;
     }
   }
-  return parts.map((part) => part.map(({ bytes, ...p }) => ({ ...p, data: toBase64(bytes) })));
+  return parts.map((part) => ({
+    encode: () => part.map(({ bytes, ...p }) => ({ ...p, data: toBase64(bytes) })),
+    sig: part.map((p) => `${p.name}:${p.start ?? ""}:${p.page ? "p" : ""}:${p.bytes.length}`).join("|"),
+    first: { name: part[0].name, mime: part[0].mime, start: part[0].start, page: part[0].page },
+  }));
 }
+
+/** Fingerprint of a whole split upload (see UploadPart.sig). */
+export const partsSig = (parts: UploadPart[]) => `${parts.length}#${parts.map((p) => p.sig).join("/")}`;

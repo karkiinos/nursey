@@ -3,7 +3,7 @@ import StudyDialog from "@/components/StudyDialog";
 import { useState } from "react";
 import Link from "next/link";
 import { GATE_COPY, PRICING, type BillingCycle, type GateFeature } from "@/lib/plans";
-import { startCheckout } from "@/lib/billing";
+import { startCheckout, useResetOnBackForward } from "@/lib/billing";
 
 export default function UpgradeModal({
   feature,
@@ -27,6 +27,8 @@ export default function UpgradeModal({
       setBusy(false);
     }
   };
+  // Came back from Stripe with the Back button: the page is restored as it was, still busy.
+  useResetOnBackForward(() => setBusy(false));
 
   return (
     <StudyDialog label={copy.title} onClose={onClose}>

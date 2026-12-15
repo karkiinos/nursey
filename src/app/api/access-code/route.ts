@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { FieldValue } from "firebase-admin/firestore";
 import { currentUser, getProfile, userDoc, type Profile } from "@/lib/account";
 import { adminDb, firebaseConfigured } from "@/lib/firebase/admin";
@@ -10,6 +11,13 @@ import { adminDb, firebaseConfigured } from "@/lib/firebase/admin";
 const MAX_ACCOUNTS = 3;
 const MAX_WRONG_TRIES = 10;
 const holdersDoc = () => adminDb().collection("config").doc("accessCode");
+
+/** Compares in constant time, so response timing says nothing about how much of a guess was right. */
+function sameCode(given: string, expected: string | undefined) {
+  if (!expected) return false;
+  const h = (s: string) => createHash("sha256").update(s).digest();
+  return timingSafeEqual(h(given), h(expected));
+}
 
 export async function POST(req: Request) {
   if (!firebaseConfigured()) return Response.json({ error: "Accounts aren't set up yet." }, { status: 503 });
@@ -27,7 +35,7 @@ export async function POST(req: Request) {
       const [snap, holders] = await Promise.all([tx.get(ref), tx.get(holdersDoc())]);
       const tries = (snap.data() as Profile).codeTries ?? 0;
       if (tries >= MAX_WRONG_TRIES) return "locked";
-      if (!expected || given !== expected) {
+      if (!sameCode(given, expected)) {
         tx.update(ref, { codeTries: tries + 1 });
         return "wrong";
       }

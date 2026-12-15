@@ -1,6 +1,6 @@
 "use client";
 import { db, uid, questionHistory, topicStats, type Attempt, type Card, type Question } from "./db";
-import { generateQuestions, shuffle } from "./client";
+import { generateQuestions, onlyOneTab, shuffle } from "./client";
 
 /**
  * Pick questions the way a good question bank does: never-answered first,
@@ -81,21 +81,28 @@ export function isBuildingQuiz(id: string) {
   return buildJobs.has(id);
 }
 
-/** Writes (or resumes writing) a quiz's questions. Safe to call twice. */
+/**
+ * Writes (or resumes writing) a quiz's questions. Safe to call twice, in one tab or several:
+ * only one build runs, so the student is never charged twice for the same quiz.
+ */
 export async function buildQuiz(id: string) {
   if (buildJobs.has(id)) return;
-  const a = await db.attempts.get(id);
-  if (!a?.build) return;
-  buildJobs.add(id);
-  const { error: _old, ...build } = a.build;
-  void _old;
-  await db.attempts.update(id, { build, startedAt: Date.now() });
+  buildJobs.add(id); // before any await, so two quick calls can't both get through
   try {
-    const qs = await pick(build.lectureId, build.count, build.sataCount, { focus: build.focus, topics: build.topics });
-    if (!qs.length) throw new Error("No questions available yet.");
-    await db.attempts.update(id, { questionIds: qs.map((q) => q.id), build: undefined, startedAt: Date.now() });
-  } catch (e) {
-    await db.attempts.update(id, { build: { ...build, error: (e as Error).message } });
+    await onlyOneTab(`nursely-quiz-${id}`, async () => {
+      const a = await db.attempts.get(id);
+      if (!a?.build) return;
+      const { error: _old, ...build } = a.build;
+      void _old;
+      await db.attempts.update(id, { build, startedAt: Date.now() });
+      try {
+        const qs = await pick(build.lectureId, build.count, build.sataCount, { focus: build.focus, topics: build.topics });
+        if (!qs.length) throw new Error("No questions available yet.");
+        await db.attempts.update(id, { questionIds: qs.map((q) => q.id), build: undefined, startedAt: Date.now() });
+      } catch (e) {
+        await db.attempts.update(id, { build: { ...build, error: (e as Error).message } });
+      }
+    });
   } finally {
     buildJobs.delete(id);
   }
@@ -128,6 +135,9 @@ export async function weakTopics(lectureId: string) {
 
 /** Exam review: one quiz spread across several lectures. */
 export async function startExamReview(lectureIds: string[], count: number, title: string, folderId?: string) {
+  // Skip lectures deleted since the exam was set up (otherwise the review fails after paying for the others).
+  lectureIds = (await db.lectures.bulkGet(lectureIds)).filter((l) => !!l).map((l) => l!.id);
+  if (!lectureIds.length) throw new Error("This exam has no lectures left. Link a lecture to it first.");
   const per = Math.ceil(count / lectureIds.length);
   const chosen: Question[] = [];
   for (const id of lectureIds) {
@@ -154,9 +164,10 @@ export function schedule(c: Card, g: Grade): Partial<Card> {
   let interval: number;
   let ease = c.ease;
   if (c.interval === 0) interval = g === "hard" ? 1 : g === "good" ? 1 : 4;
-  else if (g === "hard") interval = Math.max(1, Math.round(c.interval * 1.2));
-  else if (g === "good") interval = Math.round(c.interval * ease);
-  else interval = Math.round(c.interval * ease * 1.3);
+  // Always at least a day longer than last time: with a low ease, rounding used to keep a card at 1 day forever.
+  else if (g === "hard") interval = Math.max(c.interval + 1, Math.round(c.interval * 1.2));
+  else if (g === "good") interval = Math.max(c.interval + 1, Math.round(c.interval * ease));
+  else interval = Math.max(c.interval + 2, Math.round(c.interval * ease * 1.3));
   if (g === "hard") ease = Math.max(1.3, ease - 0.15);
   if (g === "easy") ease += 0.15;
   return { due: now + interval * DAY, interval, ease, reps: c.reps + 1 };

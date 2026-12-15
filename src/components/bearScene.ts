@@ -139,6 +139,11 @@ export async function createBearScene(
       materials.forEach((_, mat) => mat.dispose());
       meshes.forEach((geometry) => geometry.dispose());
       renderer.dispose();
+      // Gone from the page for good (not a reduced-motion pause or React's dev re-run, which reuse this
+      // canvas): hand the WebGL context back now. iOS only allows a few and frees them late.
+      setTimeout(() => {
+        if (!canvas.isConnected) renderer.forceContextLoss();
+      });
     },
   };
 }

@@ -1,10 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "@/lib/db";
 import { lecturesUsed, PRICING, refreshAccount, useStudentProfile, type BillingCycle, type StudentProfile, type ThemeLook } from "@/lib/plans";
-import { openBillingPortal, signOut, startCheckout } from "@/lib/billing";
+import { openBillingPortal, signOut, startCheckout, useResetOnBackForward } from "@/lib/billing";
+import { clearDeviceData } from "@/lib/deviceData";
+import LogoutDialog from "@/components/LogoutDialog";
 
 const PROGRAMS: StudentProfile["program"][] = ["BSN", "ADN", "ABSN", "LPN/LVN", "MSN"];
 
@@ -17,7 +19,6 @@ const THEME_SWATCHES: { id: ThemeLook; label: string; bg: string; ring: string }
 ];
 
 export default function SettingsPage() {
-  const router = useRouter();
   const { profile, account, limits, isPro, update } = useStudentProfile();
   const lectureCount = lecturesUsed(account, useLiveQuery(() => db.lectures.toArray(), []) ?? []);
 
@@ -80,6 +81,32 @@ export default function SettingsPage() {
       setBillingBusy(false);
     }
   };
+  // Came back from Stripe with the Back button: the page is restored as it was, still "Opening…".
+  useResetOnBackForward(() => setBillingBusy(false));
+
+  const [logoutOpen, setLogoutOpen] = useState(false);
+  const [deleteStep, setDeleteStep] = useState<"" | "confirm" | "busy">("");
+  const [deleteError, setDeleteError] = useState("");
+  const deleteAccount = async () => {
+    setDeleteStep("busy");
+    setDeleteError("");
+    const failed = (message: string) => {
+      setDeleteError(message);
+      setDeleteStep("confirm");
+    };
+    let res: Response;
+    try {
+      res = await fetch("/api/account", { method: "DELETE" });
+    } catch {
+      return failed("Couldn't reach Nursely. Check your connection and try again.");
+    }
+    const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+    if (!res.ok || !data.ok) return failed(data.error || "Couldn't delete your account. Please try again.");
+    // The account is gone: also clear this device and the login, then start fresh.
+    await clearDeviceData().catch(() => {});
+    await signOut();
+    window.location.assign("/");
+  };
 
   const tutorUsed = account.usage?.tutorMessages ?? profile.tutorMessagesUsed;
   const renewDate = account.currentPeriodEnd
@@ -97,12 +124,6 @@ export default function SettingsPage() {
       gradYear: gradYear.trim() || "2027",
     });
     setEditingProfile(false);
-  };
-
-  const logout = async () => {
-    await signOut();
-    router.push("/");
-    router.refresh();
   };
 
   return (
@@ -175,7 +196,7 @@ export default function SettingsPage() {
               <div className="mt-4 flex flex-wrap gap-2">
                 <button
                   type="button"
-                  onClick={logout}
+                  onClick={() => setLogoutOpen(true)}
                   className="rounded-full btn-soft px-4 py-2 text-xs font-bold text-ink"
                 >
                   Log out
@@ -283,6 +304,55 @@ export default function SettingsPage() {
             )}
             {codeError && <p role="alert" className="mt-2 text-xs font-semibold text-rose-600">{codeError}</p>}
           </section>
+
+          {account.signedIn && (
+            <section className="rounded-3xl border border-rose-200 bg-rose-50/60 p-6">
+              <h2 className="font-display text-lg font-extrabold text-rose-700">Delete my account</h2>
+              {deleteStep === "" ? (
+                <>
+                  <p className="mt-1 text-xs text-ink-soft">Removes your Nursely account and login for good.</p>
+                  <button
+                    type="button"
+                    onClick={() => setDeleteStep("confirm")}
+                    className="mt-3 rounded-full border border-rose-300 bg-white px-4 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100"
+                  >
+                    Delete my account
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p className="mt-1 text-xs leading-relaxed text-ink">
+                    Are you sure? This deletes your account right away and can&apos;t be undone. If you have Pro, it&apos;s
+                    cancelled immediately with no refund for the time left (see our{" "}
+                    <Link href="/terms" className="underline hover:text-rose-700">Terms</Link>). Your lectures on this device are
+                    removed too.
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={deleteStep === "busy"}
+                      onClick={() => void deleteAccount()}
+                      className="rounded-full bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-50"
+                    >
+                      {deleteStep === "busy" ? "Deleting…" : "Yes, delete my account"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={deleteStep === "busy"}
+                      onClick={() => {
+                        setDeleteStep("");
+                        setDeleteError("");
+                      }}
+                      className="rounded-full btn-soft px-4 py-2 text-xs font-bold text-ink disabled:opacity-50"
+                    >
+                      Keep my account
+                    </button>
+                  </div>
+                </>
+              )}
+              {deleteError && <p role="alert" className="mt-2 text-xs font-semibold text-rose-600">{deleteError}</p>}
+            </section>
+          )}
         </div>
 
         {/* Right Column: Subscription Card */}
@@ -298,7 +368,7 @@ export default function SettingsPage() {
               </div>
             </div>
 
-            {account.unlimited && !account.hasBilling ? null : isPro ? (
+            {!account.loaded || (account.unlimited && !account.hasBilling) ? null : isPro ? (
               <button
                 type="button"
                 disabled={billingBusy}
@@ -393,7 +463,7 @@ export default function SettingsPage() {
               </>
             )}
 
-            {!isPro && (
+            {account.loaded && !isPro && (
             <div>
               <div className="text-[10px] font-extrabold uppercase tracking-wider text-ink-mute">Select plan</div>
               <div className="mt-2.5 grid gap-3 sm:grid-cols-2">
@@ -444,6 +514,7 @@ export default function SettingsPage() {
           </div>
         </section>
       </div>
+      {logoutOpen && <LogoutDialog onClose={() => setLogoutOpen(false)} />}
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, uid, topicStats, type Attempt, type Lecture } from "@/lib/db";
+import { db, uid, topicStats, type Attempt, type Lecture, type StoredFile } from "@/lib/db";
 import { addPhotos } from "@/lib/client";
 import { startQuiz, startMissed, weakTopics } from "@/lib/study";
 import { useStudentProfile, type GateFeature } from "@/lib/plans";
@@ -180,6 +180,8 @@ export function QuizSetup({ lecture }: { lecture: Lecture }) {
             <div className="mb-2 font-bold text-brand-900">Past quizzes</div>
             <ul className="space-y-1.5 text-xs">
               {attempts.slice(0, 8).map((a) => {
+                // Same score as the results page: right out of the questions she answered.
+                const answered = Object.keys(a.correct).length;
                 const r = Object.values(a.correct).filter(Boolean).length;
                 return (
                   <li key={a.id}>
@@ -187,7 +189,7 @@ export function QuizSetup({ lecture }: { lecture: Lecture }) {
                       <span className="truncate">
                         {new Date(a.startedAt).toLocaleDateString()} · {a.kind === "missed" ? "Missed" : a.kind === "gaps" ? "Gaps" : "Quiz"}
                       </span>
-                      <span className="font-bold text-brand-700">{Math.round((r / a.questionIds.length) * 100)}%</span>
+                      <span className="font-bold text-brand-700">{answered ? Math.round((r / answered) * 100) : 0}%</span>
                     </Link>
                   </li>
                 );
@@ -436,14 +438,26 @@ function Bubble({ role, text }: { role: string; text: string }) {
 export function MyNotes({ lecture }: { lecture: Lecture }) {
   const [text, setText] = useState(lecture.myNotes || "");
   const [saved, setSaved] = useState(true);
+  // The newest text not yet saved (null = all saved), so leaving the tab mid-typing still saves it.
+  const unsaved = useRef<string | null>(null);
   useEffect(() => {
     if (saved) return;
     const t = setTimeout(async () => {
       await db.lectures.update(lecture.id, { myNotes: text });
-      setSaved(true);
+      // Only "Saved" if she didn't type more while this was saving.
+      if (unsaved.current === text) {
+        unsaved.current = null;
+        setSaved(true);
+      }
     }, 600);
     return () => clearTimeout(t);
   }, [text, saved, lecture.id]);
+  useEffect(() => {
+    const latest = unsaved;
+    return () => {
+      if (latest.current !== null) void db.lectures.update(lecture.id, { myNotes: latest.current });
+    };
+  }, [lecture.id]);
   return (
     <div className="card-cute rounded-3xl p-5">
       <div className="mb-2 flex justify-between text-sm">
@@ -452,7 +466,11 @@ export function MyNotes({ lecture }: { lecture: Lecture }) {
       </div>
       <textarea
         value={text}
-        onChange={(e) => { setText(e.target.value); setSaved(false); }}
+        onChange={(e) => {
+          unsaved.current = e.target.value;
+          setText(e.target.value);
+          setSaved(false);
+        }}
         placeholder="Type anything: what your professor hinted for the exam, mnemonics, clinical pearls…"
         className="h-[55vh] w-full resize-none rounded-2xl border border-brand-200 bg-white p-3.5 text-sm leading-relaxed"
       />
@@ -461,6 +479,13 @@ export function MyNotes({ lecture }: { lecture: Lecture }) {
 }
 
 // ---------------------------------------------------------------- Sources (files, photos, transcription)
+/**
+ * File types safe to open in a new tab. Anything else (an SVG, HTML…) could run script on Nursely's
+ * own address if opened, so it's downloaded instead.
+ */
+const OPEN_IN_TAB = new Set(["image/jpeg", "image/png", "image/gif", "image/webp", "application/pdf"]);
+const opensInTab = (f: StoredFile) => OPEN_IN_TAB.has(f.blob.type) && OPEN_IN_TAB.has(f.mime);
+
 export function Sources({ lecture }: { lecture: Lecture }) {
   const { limits, isPro } = useStudentProfile();
   const files = useLiveQuery(
@@ -512,7 +537,7 @@ export function Sources({ lecture }: { lecture: Lecture }) {
           <ul className="space-y-1 text-sm">
             {docs.map((f) => (
               <li key={f.id}>
-                <a href={urls[f.id]} target="_blank" rel="noreferrer" download={f.mime === "application/pdf" ? undefined : f.name} className="font-medium text-brand-700 underline">
+                <a href={urls[f.id]} target="_blank" rel="noreferrer" download={opensInTab(f) ? undefined : f.name} className="font-medium text-brand-700 underline">
                   {f.name}
                 </a>
               </li>
@@ -544,7 +569,14 @@ export function Sources({ lecture }: { lecture: Lecture }) {
         {err && <p className="mb-2 text-sm text-rose-600">{err}</p>}
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
           {photos.map((f, i) => (
-            <a key={f.id} href={urls[f.id]} target="_blank" rel="noreferrer" className="relative block">
+            <a
+              key={f.id}
+              href={urls[f.id]}
+              target="_blank"
+              rel="noreferrer"
+              download={opensInTab(f) ? undefined : f.name}
+              className="relative block"
+            >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={urls[f.id]} alt={f.name} className="aspect-square w-full rounded-xl object-cover" />
               <span className="absolute bottom-1 left-1 rounded-md bg-brand-900/75 px-1.5 text-[11px] text-white">Photo {i + 1}</span>

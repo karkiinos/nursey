@@ -81,13 +81,15 @@ Nursly is engineered from the ground up around how nursing faculty actually writ
 ## Deploying to Vercel (Use on iPhone)
 
 1. Import this repository into [Vercel](https://vercel.com).
-2. Add `ANTHROPIC_API_KEY` (and optional `APP_PASSWORD` to password-lock the app via `src/middleware.ts`) under **Settings → Environment Variables**.
+2. Add `ANTHROPIC_API_KEY`, the Firebase and Stripe values from `.env.example` (and optional `APP_PASSWORD` to password-lock the app via `src/middleware.ts`) under **Settings → Environment Variables**. In production the AI refuses to run without the Firebase values, because without accounts nothing can be limited.
 3. On iPhone, open the deployed URL in Safari → Share → **Add to Home Screen** to run Nursly full-screen like a native app.
 
-*Free Vercel plan notes:* Server requests are limited to ~4.5 MB (large slide decks work best locally or with blob storage) and each AI step must finish within 5 minutes. Data is stored per device in IndexedDB.
+*Vercel notes:* Server requests are limited to 4.5 MB, so the browser splits big uploads into parts (`src/lib/uploadParts.ts`), and each AI step must finish within 5 minutes. Lecture data is stored per device in IndexedDB.
 
 ---
 
 ## Estimated AI Cost
 
-Each lecture is extracted once, then the study guide, quizzes, flashcards, and tutor reuse the lecture from Anthropic's prompt cache. With the default model (`claude-opus-5-5`), expect roughly $0.15–$0.60 to process a typical lecture and a few cents per additional quiz. Set `NURSEY_MODEL=claude-sonnet-5-5` in `.env.local` to roughly halve that.
+Every step uses `claude-haiku-5-5` by default. Each lecture is read once, then the study guide, quizzes, flashcards, and tutor reuse it from Anthropic's prompt cache, so a typical lecture costs a few cents to process (see HANDOFF.md for measured numbers). Move one step, or everything, to a stronger model with `NURSELY_MODEL` / `NURSELY_MODEL_<STEP>` in `.env.local` (see `.env.example`); Sonnet costs roughly 15–20× more.
+
+Each student's AI spend is capped on the server (`COST_CAP_MICROS` in `src/lib/account.ts`): Free gets a one-time allowance, Pro a monthly one.

@@ -16,7 +16,12 @@ export async function middleware(req: NextRequest) {
   if (password) {
     const header = req.headers.get("authorization") || "";
     const [scheme, encoded] = header.split(" ");
-    const pass = scheme === "Basic" && encoded ? atob(encoded).split(":").slice(1).join(":") : null;
+    let pass: string | null = null;
+    try {
+      pass = scheme === "Basic" && encoded ? atob(encoded).split(":").slice(1).join(":") : null;
+    } catch {
+      pass = null; // not valid base64: treat as a wrong password instead of crashing
+    }
     if (pass !== password) {
       return new NextResponse("Password required", {
         status: 401,

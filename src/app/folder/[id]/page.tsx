@@ -31,7 +31,8 @@ export default function FolderPage({ params }: { params: Promise<{ id: string }>
 function FolderView({ id }: { id: string }) {
   const router = useRouter();
   const search = useSearchParams();
-  const [tab, setTab] = useState<Tab>((search.get("tab") as Tab) || "quiz");
+  // An unknown ?tab= (old or mistyped link) opens the class quiz instead of a blank page.
+  const [tab, setTab] = useState<Tab>(() => TABS.find(([k]) => k === search.get("tab"))?.[0] ?? "quiz");
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
   const folder = useLiveQuery(() => db.folders.get(id), [id]);

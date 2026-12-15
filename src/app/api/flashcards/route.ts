@@ -7,24 +7,27 @@ import { FlashcardsSchema } from "@/lib/schemas";
 export const maxDuration = 300;
 
 export async function POST(req: Request) {
-  const denied = await guardAI("generation");
-  if (denied) return denied;
   try {
-    const { notes, count, avoid, course } = (await req.json()) as {
-      notes: string;
-      count?: number;
-      avoid?: string[];
-      course?: string;
+    const { notes, count, avoid, course } = ((await req.json().catch(() => null)) ?? {}) as {
+      notes?: unknown;
+      count?: unknown;
+      avoid?: unknown;
+      course?: unknown;
     };
     if (typeof notes !== "string" || !notes.trim() || notes.length > MAX_NOTES_CHARS) {
       return Response.json({ error: "Invalid lecture notes payload." }, { status: 400 });
     }
+    // Checked after the body, so a bad request never uses up the student's quota.
+    const { denied } = await guardAI("generation");
+    if (denied) return denied;
+    const n = typeof count === "number" && Number.isFinite(count) ? count : 25;
     const { cards } = await generateJSON(
       FlashcardsSchema,
       notes,
       FLASHCARD_INSTRUCTIONS(
-        Math.min(Math.max(count || 25, 1), 60),
-        Array.isArray(avoid) ? avoid.slice(0, 200) : [],
+        Math.min(Math.max(Math.round(n), 1), 60),
+        // Every item is capped, not just the list, so the prompt can't be padded past MAX_NOTES_CHARS.
+        Array.isArray(avoid) ? avoid.filter((s): s is string => typeof s === "string").slice(0, 200).map((s) => s.slice(0, 150)) : [],
         typeof course === "string" ? course.slice(0, 60) : undefined,
       ),
       "low",

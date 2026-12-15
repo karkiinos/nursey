@@ -8,6 +8,8 @@ import type { Guide, GenQuestion, GenCard } from "./schemas";
 export interface Lecture {
   id: string;
   title: string;
+  /** True when the student typed the title herself (a retry then keeps it instead of using the AI's title). */
+  customTitle?: boolean;
   course: string;
   /** The class folder she put this lecture in (none = loose in the library). */
   folderId?: string;
@@ -16,8 +18,11 @@ export interface Lecture {
   statusText?: string;
   /** When the current processing step began (keeps the progress bar honest after leaving the page). */
   stepAt?: number;
-  /** Parts of a big upload already read, so a retry only redoes what is missing. Cleared once the notes are complete. */
-  readParts?: { total: number; notes: Record<number, string> };
+  /**
+   * Parts of a big upload already read, so a retry only redoes what is missing. Cleared once the notes are complete.
+   * sig = fingerprint of how the files were split (only reused when it matches); uploadId = what the server gave part 1.
+   */
+  readParts?: { total: number; notes: Record<number, string>; sig?: string; uploadId?: string };
   notes: string; // transcribed Markdown with [Slide N] markers - the single source of truth
   guide?: Guide;
   myNotes?: string; // her own notes
@@ -189,6 +194,33 @@ db.version(4).upgrade(async (tx) => {
   await tx.table("lectures").bulkDelete(ids);
 });
 
+// Before Dec 14 2026, an AI error filled the student's own lecture with canned "preview" content (cardiac pharm notes,
+// guide, questions and cards) under their file's name. This finds those lectures and sets them up to be read for real:
+// the uploaded files are still stored, so "Try again" reads them.
+const PREVIEW_NOTES = "Preview Mode — AI Engine Not Connected Yet";
+const PREVIEW_PHOTO = /\n*## \[Photo \d+\]\nSaved photo \([^)]*\)\. Connect your AI key to transcribe[^\n]*\n?/g;
+db.version(5).upgrade(async (tx) => {
+  const lectures = await tx.table("lectures").toArray();
+  for (const l of lectures) {
+    const fakeNotes = typeof l.notes === "string" && l.notes.includes(PREVIEW_NOTES);
+    const fakeGuide = typeof l.guide?.overview === "string" && l.guide.overview.startsWith("[Preview Mode");
+    const fakePhotos = typeof l.notes === "string" && PREVIEW_PHOTO.test(l.notes);
+    PREVIEW_PHOTO.lastIndex = 0;
+    if (!fakeNotes && !fakeGuide && !fakePhotos && !("previewMode" in l)) continue;
+    if (fakeNotes) {
+      const questionIds = await tx.table("questions").where("lectureId").equals(l.id).primaryKeys();
+      await tx.table("chats").where("lectureId").anyOf([l.id, ...questionIds.map((q) => `quiz-q:${q}`)]).delete();
+      for (const t of ["questions", "cards", "learnProgress"]) await tx.table(t).where("lectureId").equals(l.id).delete();
+    }
+    await tx.table("lectures").update(l.id, {
+      previewMode: undefined,
+      ...(fakePhotos && !fakeNotes ? { notes: l.notes.replace(PREVIEW_PHOTO, "\n") } : {}),
+      ...(fakeNotes ? { notes: "", readParts: undefined } : {}),
+      ...(fakeNotes || fakeGuide ? { guide: undefined, status: "error", statusText: "This lecture still has sample content from when Nursely's AI was offline. Tap Try again to read your file." } : {}),
+    });
+  }
+});
+
 export const uid = () => crypto.randomUUID();
 
 export async function createFolder(name: string) {
@@ -212,8 +244,12 @@ export async function moveLecture(lectureId: string, folderId: string | undefine
 }
 
 export async function deleteLecture(id: string) {
-  await db.transaction("rw", [db.lectures, db.files, db.questions, db.cards, db.chats, db.learnProgress], async () => {
+  await db.transaction("rw", [db.lectures, db.files, db.questions, db.cards, db.chats, db.learnProgress, db.exams], async () => {
     await db.lectures.delete(id);
+    // Exams that listed it would otherwise try to quiz a lecture that's gone.
+    await db.exams.toCollection().modify((e) => {
+      if (e.lectureIds?.includes(id)) e.lectureIds = e.lectureIds.filter((x) => x !== id);
+    });
     await db.files.where({ lectureId: id }).delete();
     // "Ask about this question" chats are stored under "quiz-q:<questionId>".
     const questionIds = await db.questions.where({ lectureId: id }).primaryKeys();

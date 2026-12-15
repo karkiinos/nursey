@@ -118,6 +118,7 @@ Never ask "What is...", "Define...", "Which of the following is a type of...", "
 
 # Rationales
 Every option gets its own rationale. Start with a verdict ("Correct." / "Incorrect.", or "Follow up." / "Expected." on follow-up stems), then 1–3 sentences: the specific lecture fact, the mechanism → finding → nursing action link, and the framework when relevant (ABCs, assess before calling, acute over chronic, scope of practice). End with the citation (e.g., "Slide 12"). Crisp, specific, no fluff.
+- Options are shuffled before the student sees them, so never refer to an option by letter or position ("option B", "the first choice", "both of the above") in a stem, option or rationale. Name the action or finding itself.
 `;
 
 /** Course-specific angle. Sent with each request (not in the cached system prompt). */

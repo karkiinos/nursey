@@ -274,5 +274,10 @@ export function mountSky(canvas: HTMLCanvasElement) {
       }
     });
     renderer.dispose();
+    // Gone from the page for good (not a reduced-motion switch or React's dev re-run, which reuse this
+    // canvas): hand the WebGL context back now. iOS only allows a few and frees them late.
+    setTimeout(() => {
+      if (!canvas.isConnected) renderer.forceContextLoss();
+    });
   };
 }

@@ -3,6 +3,7 @@ import StudyBear from "@/components/StudyBear";
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import StudyPreview from "@/components/StudyPreview";
+import CurrentYear from "@/components/CurrentYear";
 import { useStudentProfile } from "@/lib/plans";
 import {
   ArrowRight,
@@ -498,7 +499,7 @@ export default function FrontPage() {
           ))}
         </nav>
         <small>
-          © {new Date().getFullYear()} Nursely. Made with <Heart size={14} fill="currentColor" /> for
+          © <CurrentYear /> Nursely. Made with <Heart size={14} fill="currentColor" /> for
           future RNs.
         </small>
         <small>

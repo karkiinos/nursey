@@ -45,7 +45,8 @@ function Upload() {
   const lectureCount = lecturesUsed(account, useLiveQuery(() => db.lectures.toArray(), []) ?? []);
   const customCourses = useLiveQuery(async () => [...new Set((await db.lectures.toArray()).map((l) => l.course))], []);
 
-  const atLimit = !isPro && lectureCount >= limits.maxLectures;
+  // Wait for the account before blocking: until it loads, a Pro student would look Free.
+  const atLimit = account.loaded && !isPro && lectureCount >= limits.maxLectures;
 
   const add = (list: FileList | null) => {
     if (!list) return;
@@ -204,9 +205,11 @@ function Upload() {
         </label>
       )}
 
-      <p className="text-xs text-ink-soft">
-        {isPro ? "Future RN Pro" : `Starter plan · ${Math.min(lectureCount, limits.maxLectures)} of ${limits.maxLectures} free lecture used`}
-      </p>
+      {account.loaded && (
+        <p className="text-xs text-ink-soft">
+          {isPro ? "Future RN Pro" : `Starter plan · ${Math.min(lectureCount, limits.maxLectures)} of ${limits.maxLectures} free lecture used`}
+        </p>
+      )}
       </section>
       {error && <p className="rounded-xl bg-rose-50 px-4 py-2 text-sm text-rose-700">{error}</p>}
 

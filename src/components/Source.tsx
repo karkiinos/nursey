@@ -82,17 +82,24 @@ function SourceModal({ r, onClose }: { r: Ref; onClose: () => void }) {
   const [files, setFiles] = useState<StoredFile[]>([]);
   const [urls, setUrls] = useState<Record<string, string>>({});
   useEffect(() => {
+    // If the popup closes before loading finishes, the loader must not make links nobody will free.
+    let cancelled = false;
     let made: string[] = [];
     (async () => {
-      setLec(await db.lectures.get(r.lectureId));
+      const lecture = await db.lectures.get(r.lectureId);
       const fs = (await db.files.where({ lectureId: r.lectureId }).toArray()).sort((a, b) => a.addedAt - b.addedAt);
+      if (cancelled) return;
+      setLec(lecture);
       setFiles(fs);
       const u: Record<string, string> = {};
       for (const f of fs) u[f.id] = URL.createObjectURL(f.blob);
       made = Object.values(u);
       setUrls(u);
     })();
-    return () => made.forEach(URL.revokeObjectURL);
+    return () => {
+      cancelled = true;
+      made.forEach(URL.revokeObjectURL);
+    };
   }, [r.lectureId]);
 
   const text = lec && (section(lec.notes, r.kind, r.n) || (r.kind === "Slide" ? section(lec.notes, "Page", r.n) : r.kind === "Page" ? section(lec.notes, "Slide", r.n) : undefined));

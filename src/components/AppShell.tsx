@@ -14,11 +14,12 @@ import {
 } from "lucide-react";
 import { StudyToy } from "./StudyArt";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useStudentProfile } from "@/lib/plans";
-import { signOut } from "@/lib/billing";
 import Navbar, { NurseyLogo } from "./Navbar";
 import HeardFromModal from "./HeardFromModal";
+import LogoutDialog from "./LogoutDialog";
+import CurrentYear from "./CurrentYear";
 
 const WORKSPACE_ROUTES = [
   "/calendar",
@@ -34,7 +35,6 @@ const WORKSPACE_ROUTES = [
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
-  const router = useRouter();
   const { profile, hydrated } = useStudentProfile();
   const [collapsed, setCollapsedState] = useState(false);
   // Remember the sidebar choice between visits.
@@ -50,6 +50,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [feedbackSent, setFeedbackSent] = useState(false);
   const [feedbackBusy, setFeedbackBusy] = useState(false);
   const [feedbackError, setFeedbackError] = useState("");
+  const [logoutOpen, setLogoutOpen] = useState(false);
 
   const sendFeedback = async () => {
     if (feedbackBusy) return;
@@ -100,12 +101,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   if (isWorkspaceRoute) {
     const initial = (profile.name || profile.email || "N").trim().charAt(0).toUpperCase();
     const displayHandle = profile.email || profile.name || "Future RN";
-
-    const logout = async () => {
-      await signOut();
-      router.push("/");
-      router.refresh();
-    };
 
     const navItems = [
       { href: "/calendar", label: "Today", icon: "calendar" },
@@ -209,7 +204,14 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 {!narrow && <strong className="truncate">{displayHandle}</strong>}
               </Link>
               {!narrow && (
-                <button onClick={logout} title="Log out" aria-label="Log out">
+                <button
+                  onClick={() => {
+                    closeMenu();
+                    setLogoutOpen(true);
+                  }}
+                  title="Log out"
+                  aria-label="Log out"
+                >
                   <LogOut size={18} />
                 </button>
               )}
@@ -249,6 +251,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </main>
           <HeardFromModal />
         </div>
+
+        {logoutOpen && <LogoutDialog onClose={() => setLogoutOpen(false)} />}
 
         {/* What's new modal */}
         {whatsNewOpen && (
@@ -443,7 +447,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="mt-8 flex flex-col items-start justify-between gap-2 border-t border-brand-100 pt-5 text-[11px] text-ink-mute sm:flex-row sm:items-center">
-            <span>© {new Date().getFullYear()} Nursely. Made with 💗 for future RNs.</span>
+            <span>© <CurrentYear /> Nursely. Made with 💗 for future RNs.</span>
             <span>
               NCLEX® is a registered trademark of NCSBN. Nursely is not affiliated with or endorsed by NCSBN.
             </span>

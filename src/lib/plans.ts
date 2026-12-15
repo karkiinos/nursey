@@ -199,10 +199,14 @@ const EMPTY_ACCOUNT: AccountState = {
 
 let account: AccountState = EMPTY_ACCOUNT;
 let accountRequest: Promise<AccountState> | null = null;
+let accountRequestedAt = 0;
+/** Re-read the account when a page opens and this copy is older than this (usage counts change as she studies). */
+const ACCOUNT_MAX_AGE_MS = 60_000;
 
 /** Re-reads the account from the server (after login, logout, checkout). */
 export function refreshAccount(): Promise<AccountState> {
   if (typeof window === "undefined") return Promise.resolve(account);
+  accountRequestedAt = Date.now();
   accountRequest = fetch("/api/me", { cache: "no-store" })
     .then((r) => (r.ok ? r.json() : {}))
     .catch(() => ({}))
@@ -223,7 +227,7 @@ export function useStudentProfile() {
     setLocal(readProfile());
     setAcct(account);
     setHydrated(true);
-    if (!accountRequest) refreshAccount();
+    if (!accountRequest || Date.now() - accountRequestedAt > ACCOUNT_MAX_AGE_MS) refreshAccount();
     const sync = () => {
       setLocal(readProfile());
       setAcct(account);
@@ -259,10 +263,15 @@ export function useStudentProfile() {
 }
 
 /**
- * Free lectures used. The account's own count (from the server) survives deleting a lecture or switching
- * browsers; the local count ignores uploads that failed before they were read.
+ * Free lectures used. When signed in, the account's own count (from the server) is the truth: it survives
+ * deleting a lecture or switching browsers, and lectures someone else left on this device don't count.
+ * Signed out (or accounts off), it's the lectures on this device, ignoring uploads that failed before they were read.
  */
-export function lecturesUsed(account: { usage: { lectures: number } | null }, lectures: { status?: string; notes?: string }[]) {
+export function lecturesUsed(
+  account: { signedIn?: boolean; usage: { lectures: number } | null },
+  lectures: { status?: string; notes?: string }[],
+) {
+  if (account.signedIn && account.usage) return account.usage.lectures;
   return Math.max(account.usage?.lectures ?? 0, lectures.filter((l) => l.status !== "error" || l.notes).length);
 }
 

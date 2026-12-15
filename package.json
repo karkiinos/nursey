@@ -44,6 +44,7 @@
         "typescript": "^5"
     },
     "overrides": {
-        "magic-string": "^0.30.17"
+        "magic-string": "^0.30.17",
+        "postcss": "^8.5.34"
     }
 }

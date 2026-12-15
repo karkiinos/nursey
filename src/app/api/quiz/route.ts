@@ -7,34 +7,45 @@ import { QuizDraftSchema, ReviewSchema, type Coverage, type QuestionDraft } from
 
 export const maxDuration = 300;
 
+const num = (x: unknown, fallback: number) => (typeof x === "number" && Number.isFinite(x) ? Math.round(x) : fallback);
+/** Strings only, at most `max` of them, each cut to `len` characters, so the prompt can't be padded past MAX_NOTES_CHARS. */
+const strings = (x: unknown, max: number, len: number, fromEnd = false) => {
+  if (!Array.isArray(x)) return [];
+  const s = x.filter((v): v is string => typeof v === "string");
+  return (fromEnd ? s.slice(-max) : s.slice(0, max)).map((v) => v.slice(0, len));
+};
+
 export async function POST(req: Request) {
-  const denied = await guardAI("generation");
-  if (denied) return denied;
   try {
-    const body = (await req.json()) as {
-      notes: string;
-      count: number;
-      sataCount: number;
-      focus?: string;
-      topics?: string[];
-      avoidStems?: string[];
-      course?: string;
-      coverage?: Coverage;
+    const body = ((await req.json().catch(() => null)) ?? {}) as {
+      notes?: unknown;
+      count?: unknown;
+      sataCount?: unknown;
+      focus?: unknown;
+      topics?: unknown;
+      avoidStems?: unknown;
+      course?: unknown;
+      coverage?: unknown;
     };
-    if (typeof body.notes !== "string" || !body.notes.trim() || body.notes.length > MAX_NOTES_CHARS) {
+    const notes = body.notes;
+    if (typeof notes !== "string" || !notes.trim() || notes.length > MAX_NOTES_CHARS) {
       return Response.json({ error: "Invalid lecture notes payload." }, { status: 400 });
     }
-    const count = Math.min(Math.max(body.count || 10, 1), 25);
-    const sataCount = Math.min(Math.max(body.sataCount || 0, 0), count);
+    // Checked after the body, so a bad request never uses up the student's quota.
+    const { denied } = await guardAI("generation");
+    if (denied) return denied;
+    const count = Math.min(Math.max(num(body.count, 10), 1), 25);
+    const sataCount = Math.min(Math.max(num(body.sataCount, 0), 0), count);
+    const topics = strings(body.topics, 15, 80);
     const { questions } = await generateJSON(
       QuizDraftSchema,
-      body.notes,
+      notes,
       quizInstructions({
         count,
         sataCount,
         focus: typeof body.focus === "string" ? body.focus.slice(0, 200) : undefined,
-        topics: Array.isArray(body.topics) ? body.topics.slice(0, 15) : undefined,
-        avoidStems: Array.isArray(body.avoidStems) ? body.avoidStems.slice(-120) : [],
+        topics: topics.length ? topics : undefined,
+        avoidStems: strings(body.avoidStems, 120, 300, true),
         course: typeof body.course === "string" ? body.course.slice(0, 60) : undefined,
         coverage: cleanCoverage(body.coverage),
       }),
@@ -42,8 +53,8 @@ export async function POST(req: Request) {
       "quiz",
       64000,
     );
-    const checked = await checkQuestions(body.notes, questions);
-    const valid = validateQuizBatch(checked, body.notes);
+    const checked = await checkQuestions(notes, questions);
+    const valid = validateQuizBatch(checked, notes);
     return Response.json({ questions: valid });
   } catch (err) {
     return errorResponse(err);
