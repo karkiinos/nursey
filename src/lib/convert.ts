@@ -10,6 +10,10 @@ export interface UploadFile {
   name: string;
   mime: string;
   data: string; // base64
+  /** Number of this file's first page, slide or photo. Big uploads arrive in parts (see uploadParts.ts). */
+  start?: number;
+  /** A page of a PDF sent as a picture. */
+  page?: boolean;
 }
 
 const IMG_TYPES: Record<string, ImgType> = {
@@ -37,22 +41,25 @@ export async function filesToBlocks(files: UploadFile[], photoStart = 1): Promis
   for (const f of files) {
     const e = ext(f.name);
     const buf = Buffer.from(f.data, "base64");
-    if (f.mime === "application/pdf" || e === "pdf") {
-      blocks.push({ type: "text", text: `File: ${f.name} (PDF; use [Page N] markers)` });
+    const start = Number.isInteger(f.start) && f.start! > 0 ? f.start! : 0;
+    if (!f.page && (f.mime === "application/pdf" || e === "pdf")) {
+      blocks.push({ type: "text", text: `File: ${f.name} (PDF; use [Page N] markers${start > 1 ? `. This is a later part of it: number its first page [Page ${start}], the next [Page ${start + 1}], and so on` : ""})` });
       blocks.push({ type: "document", source: { type: "base64", media_type: "application/pdf", data: f.data } });
     } else if (f.mime.startsWith("image/") || IMG_TYPES[e]) {
       const media = (IMG_TYPES[e] || f.mime) as ImgType;
       if (!Object.values(IMG_TYPES).includes(media)) {
         throw new ConvertError(`${f.name}: this image type isn't supported. Use JPG, PNG or WebP.`);
       }
-      blocks.push({ type: "text", text: `[Photo ${photoN}] (${f.name})` });
+      blocks.push({ type: "text", text: f.page && start ? `[Page ${start}] (picture of this page from ${f.name}; use the [Page ${start}] marker)` : `[Photo ${start || photoN}] (${f.name})` });
       blocks.push({ type: "image", source: { type: "base64", media_type: media, data: f.data } });
       photoN++;
     } else if (e === "docx") {
-      const { value } = await mammoth.extractRawText({ buffer: buf });
+      const { value } = await mammoth.extractRawText({ buffer: buf }).catch(() => {
+        throw new ConvertError(`${f.name} couldn't be opened. Save it as a PDF and upload that.`);
+      });
       blocks.push({ type: "text", text: `File: ${f.name} (Word document; use [Page 1] for all of it unless headings make sections clearer)\n\n${value}` });
     } else if (e === "pptx" || e === "ppsx") {
-      blocks.push(...(await pptxToBlocks(f.name, buf)));
+      blocks.push(...(await pptxToBlocks(f.name, buf, start || 1)));
     } else if (e === "txt" || e === "md" || f.mime.startsWith("text/")) {
       blocks.push({ type: "text", text: `File: ${f.name} (text notes; use [Page 1])\n\n${buf.toString("utf8")}` });
     } else {
@@ -77,8 +84,10 @@ function xmlText(xml: string) {
 const decode = (s: string) =>
   s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
 
-async function pptxToBlocks(name: string, buf: Buffer): Promise<Block[]> {
-  const zip = await JSZip.loadAsync(buf);
+async function pptxToBlocks(name: string, buf: Buffer, start: number): Promise<Block[]> {
+  const zip = await JSZip.loadAsync(buf).catch(() => {
+    throw new ConvertError(`${name} couldn't be opened. Save it as a PDF and upload that.`);
+  });
   const slidePaths = Object.keys(zip.files)
     .filter((p) => /^ppt\/slides\/slide\d+\.xml$/.test(p))
     .sort((a, b) => Number(a.match(/(\d+)\.xml/)![1]) - Number(b.match(/(\d+)\.xml/)![1]));
@@ -86,7 +95,7 @@ async function pptxToBlocks(name: string, buf: Buffer): Promise<Block[]> {
   let images = 0;
   for (let i = 0; i < slidePaths.length; i++) {
     const p = slidePaths[i];
-    const n = i + 1;
+    const n = start + i;
     const xml = await zip.file(p)!.async("string");
     const relsPath = p.replace("slides/", "slides/_rels/") + ".rels";
     const rels = (await zip.file(relsPath)?.async("string")) || "";

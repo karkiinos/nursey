@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "@/lib/db";
 import { createLecture, isImage } from "@/lib/client";
+import { fileProblem } from "@/lib/uploadParts";
 import { lecturesUsed, courseBadgeClass, NURSING_COURSES, useStudentProfile } from "@/lib/plans";
 import UpgradeModal from "@/components/UpgradeModal";
 
@@ -50,8 +51,8 @@ function Upload() {
     if (!list) return;
     setError("");
     const selected = Array.from(list);
-    const big = selected.find((f) => f.size > 30 * 1024 * 1024);
-    if (big) return setError(`${big.name} is over 30 MB. Split it or export a smaller PDF.`);
+    const problem = selected.map(fileProblem).find(Boolean);
+    if (problem) return setError(problem);
     setFiles((f) => [...f, ...selected]);
   };
 

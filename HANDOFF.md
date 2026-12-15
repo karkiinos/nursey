@@ -106,7 +106,14 @@ Don't run `npm run build` while `npm run dev` is running; they share the `.next`
 - Syllabus/exam calendar ("Today" page).
 - "Learn" mode: teach one topic at a time with checks, then questions.
 - Sync between phone and laptop (data is per device today).
-- Large uploads on Vercel's free plan (4.5 MB request limit): upload to blob storage first, or use the Anthropic Files API.
+
+## Big uploads (Dec 14 2026)
+- Vercel rejects requests over 4.5 MB, so anything bigger used to fail on the live site. `src/lib/uploadParts.ts` now splits uploads in the browser into parts of about 2.2 MB: PDFs by page (pdf-lib), PowerPoints by slide with pictures shrunk and videos dropped, Word files without their pictures. PDFs that can't be split are sent as page pictures (pdf.js). Max file size is 100 MB.
+- `client.ts` `readFiles` reads 4 parts at a time and keeps finished parts in `lecture.readParts`, so "Try again" only redoes the missing ones. Page and slide numbers stay right across parts (`start`).
+- Part 1 counts as the lecture; later parts count as generations. Limits raised for this: free generations 100, burst 80 per 15 min. The dollar caps are unchanged.
+- Unsupported, empty and damaged files are caught before upload, or refunded, so they never use up the free lecture.
+- `/api/extract` skips the middleware (it checks the login itself), because large bodies sometimes crashed there.
+- Tested with an 11 MB PDF, a PDF whose pages share pictures, and a 39 MB PowerPoint: every page, slide and speaker note came through in order.
 
 ## Switching the app to Gemini's API (optional)
 Only `src/lib/ai.ts` and `src/app/api/chat/route.ts` call Claude. To use Google's Gemini API instead, replace those with the Google Gen AI SDK (`@google/genai`), keep the same function signatures (`generateText`, `generateJSON`), convert the zod schemas to JSON schema for Gemini's `responseSchema`, and map content blocks in `convert.ts` (PDF/image base64 → inline data parts). Prompts can stay as they are.

@@ -170,22 +170,22 @@ export function errorResponse(err: unknown) {
     message = err.message;
     status = 422;
   } else if (err instanceof Anthropic.AuthenticationError) {
-    message = "The Anthropic API key is missing or invalid. Set ANTHROPIC_API_KEY in .env.local and restart.";
+    message = "Nursely is having a problem on our side. Please try again later.";
     status = 401;
   } else if (err instanceof Anthropic.RateLimitError) {
     message = "Too many requests right now. Wait a minute and try again.";
     status = 429;
   } else if (err instanceof Anthropic.APIError && /credit balance/i.test(err.message)) {
-    message = "The AI account is out of credit. Add credit at console.anthropic.com, then tap Retry.";
+    message = "Nursely is having a problem on our side. Please try again later.";
     status = 402;
   } else if (err instanceof Anthropic.BadRequestError) {
-    message = `The AI couldn't process this: ${err.message}`;
+    message = "That didn't work. If you uploaded a file, save it as a new PDF and try again.";
     status = 400;
   } else if (err instanceof Anthropic.APIError) {
     message = `AI service error (${err.status}). Please try again.`;
     status = 502;
   } else if (err instanceof Error && /credential|api key|apiKey|auth/i.test(err.message)) {
-    message = "No Anthropic API key found. Set ANTHROPIC_API_KEY in .env.local and restart.";
+    message = "Nursely is having a problem on our side. Please try again later.";
     status = 401;
   }
   return Response.json({ error: message }, { status });

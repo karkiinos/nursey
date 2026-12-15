@@ -1,5 +1,6 @@
 "use client";
 import { db, uid, type Lecture, type Question, type Card } from "./db";
+import { buildParts, fileProblem } from "./uploadParts";
 import type { Guide, GenQuestion, GenCard, Coverage } from "./schemas";
 
 export async function api<T>(path: string, body: unknown): Promise<T> {
@@ -8,7 +9,12 @@ export async function api<T>(path: string, body: unknown): Promise<T> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  const data = await res.json().catch(() => ({ error: `Server error (${res.status})` }));
+  const data = await res.json().catch(() => ({
+    error:
+      res.status === 413 ? "That file is too big to send. Save it as a PDF and try again."
+      : res.status === 504 ? "That took too long. Please try again."
+      : `Server error (${res.status}). Please try again.`,
+  }));
   if (!res.ok) throw new Error(data.error || `Server error (${res.status})`);
   return data as T;
 }
@@ -35,11 +41,33 @@ export function isImage(f: File) {
   return f.type.startsWith("image/") || /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(f.name);
 }
 
-async function toBase64(blob: Blob): Promise<string> {
-  const buf = new Uint8Array(await blob.arrayBuffer());
-  let s = "";
-  for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));
-  return btoa(s);
+const PARTS_AT_ONCE = 4;
+const MAX_NOTES_CHARS = 250_000; // same limit as the server (ratelimit.ts)
+
+/** Reads a whole upload, part by part, and joins the notes in order. Finished parts are kept if another fails. */
+async function readFiles(id: string, files: { blob: Blob; name: string; mime: string }[]) {
+  const parts = await buildParts(files);
+  const saved = (await db.lectures.get(id))?.readParts;
+  const notes: Record<number, string> = saved?.total === parts.length ? { ...saved.notes } : {};
+  const todo = parts.map((_, i) => i).filter((i) => !notes[i]);
+  let failed: unknown;
+  const worker = async () => {
+    for (let i = todo.shift(); i !== undefined && !failed; i = todo.shift()) {
+      try {
+        notes[i] = (await api<{ notes: string }>("/api/extract", { files: parts[i], part: i, parts: parts.length })).notes;
+        if (parts.length > 1) await db.lectures.update(id, { readParts: { total: parts.length, notes: { ...notes } } });
+      } catch (e) {
+        failed ??= e;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: PARTS_AT_ONCE }, worker));
+  if (failed) throw failed;
+
+  const title = notes[0].match(/^#\s+(.+)$/m)?.[1]?.trim() || "Untitled lecture";
+  const joined = parts.map((_, i) => (i ? notes[i].replace(/^\s*#\s+.+\n?/, "") : notes[i]).trim()).join("\n\n");
+  if (joined.length > MAX_NOTES_CHARS) throw new Error("This is too much for one lecture. Delete it and upload it as two or more smaller ones.");
+  return { notes: joined, title };
 }
 
 async function setStatus(id: string, statusText: string) {
@@ -73,6 +101,8 @@ export async function isLectureRunning(id: string) {
 
 /** Full pipeline for a new lecture: store files -> transcribe -> study guide -> first quiz + flashcards. */
 export async function createLecture(files: File[], course: string, title?: string, folderId?: string) {
+  const problem = files.map(fileProblem).find(Boolean);
+  if (problem) throw new Error(problem);
   const id = uid();
   const prepared = await Promise.all(
     files.map(async (f) => (isImage(f) ? { ...(await prepareImage(f)), photo: true } : { blob: f as Blob, name: f.name, mime: f.type, photo: false })),
@@ -106,9 +136,8 @@ export async function createLecture(files: File[], course: string, title?: strin
 async function processLecture(id: string, prepared: { blob: Blob; name: string; mime: string }[], title?: string) {
   let lec = (await db.lectures.get(id))!;
   if (!lec.notes) {
-    const payload = await Promise.all(prepared.map(async (p) => ({ name: p.name, mime: p.mime, data: await toBase64(p.blob) })));
-    const { notes, title: aiTitle } = await api<{ notes: string; title: string }>("/api/extract", { files: payload });
-    await db.lectures.update(id, { notes, title: title || aiTitle });
+    const { notes, title: aiTitle } = await readFiles(id, prepared);
+    await db.lectures.update(id, { notes, title: title || aiTitle, readParts: undefined });
     lec = (await db.lectures.get(id))!;
   }
   if (!lec.guide) {
@@ -153,9 +182,12 @@ export async function addPhotos(id: string, files: File[]) {
     await db.files.add({ id: uid(), lectureId: id, name: p.name, mime: p.mime, blob: p.blob, kind: "photo", addedAt: Date.now() });
   }
   await db.lectures.update(id, { photoCount: start - 1 + prepared.length });
-  const payload = await Promise.all(prepared.map(async (p) => ({ name: p.name, mime: p.mime, data: await toBase64(p.blob) })));
-  const { notes } = await api<{ notes: string }>("/api/extract", { files: payload, photoStart: start });
-  const added = notes.replace(/^#\s+.+\n?/m, "").trim();
+  const read: string[] = [];
+  for (const part of await buildParts(prepared, start)) {
+    const { notes } = await api<{ notes: string }>("/api/extract", { files: part, photoStart: start });
+    read.push(notes.replace(/^#\s+.+\n?/m, "").trim());
+  }
+  const added = read.join("\n\n");
   await db.lectures.update(id, { notes: `${lec.notes.trim()}\n\n${added}\n` });
   await buildGuide(id);
 }

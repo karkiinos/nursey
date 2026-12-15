@@ -16,6 +16,8 @@ export interface Lecture {
   statusText?: string;
   /** When the current processing step began (keeps the progress bar honest after leaving the page). */
   stepAt?: number;
+  /** Parts of a big upload already read, so a retry only redoes what is missing. Cleared once the notes are complete. */
+  readParts?: { total: number; notes: Record<number, string> };
   notes: string; // transcribed Markdown with [Slide N] markers - the single source of truth
   guide?: Guide;
   myNotes?: string; // her own notes

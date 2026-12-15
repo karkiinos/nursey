@@ -50,10 +50,11 @@ export const COST_CAP_MICROS: Record<Plan, number> = {
  * Count limits. On Free these set the one-time offer (1 lecture, 5 tutor questions, ever).
  * On Pro they are only a runaway backstop: the dollar cap above is what normally applies.
  * Keep in step with PRICING in src/lib/plans.ts.
- * "generation" = every other AI call: study guides, quiz batches, flashcards, photo add-ons.
+ * "generation" = every other AI call: study guides, quiz batches, flashcards, photo add-ons, and each extra part of a big upload
+ * (a 100 MB file can be about 50 parts, so keep these well above that).
  */
 export const SERVER_LIMITS: Record<Plan, Record<QuotaKind, number>> = {
-  free: { lecture: 1, tutor: 5, generation: 30 },
+  free: { lecture: 1, tutor: 5, generation: 100 },
   pro: { lecture: 300, tutor: 2000, generation: 3000 },
 };
 
@@ -61,7 +62,7 @@ export const SERVER_LIMITS: Record<Plan, Record<QuotaKind, number>> = {
  * At most this many AI requests per student per 15 minutes. Counted on the student's own account, because
  * Vercel runs many servers (memory isn't shared) and a whole class can share one school Wi-Fi address.
  */
-const BURST_MAX = 40;
+const BURST_MAX = 80;
 const BURST_WINDOW_MS = 15 * 60 * 1000;
 
 const USAGE_FIELD: Record<QuotaKind, "lectures" | "tutorMessages" | "generations"> = {
