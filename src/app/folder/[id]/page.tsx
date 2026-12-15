@@ -10,6 +10,7 @@ import { courseBadgeClass } from "@/lib/plans";
 import { Md, SourceProvider } from "@/components/Source";
 import { EstimatedProgress } from "@/components/Progress";
 import Flashcards from "@/components/Flashcards";
+import { QuizSetup } from "@/components/LectureTabs";
 
 const TABS = [
   ["quiz", "Class quiz"],
@@ -110,6 +111,15 @@ function FolderView({ id }: { id: string }) {
                 {l.title}
               </Link>
               {l.status !== "ready" && <span className="text-xs font-semibold text-amber-700">⏳ still processing</span>}
+              {l.status === "ready" && (
+                <Link
+                  href={`/lecture/${l.id}?tab=quiz`}
+                  title="Quiz just this lecture (pick topics too)"
+                  className="rounded-full border border-brand-200 px-2.5 py-0.5 text-[11px] font-bold text-brand-700 hover:bg-brand-50"
+                >
+                  Quiz
+                </Link>
+              )}
               <span className={`hidden rounded-full border px-2 py-0.5 text-[10px] font-bold sm:inline ${courseBadgeClass(l.course)}`}>{l.course}</span>
               <button
                 onClick={() => moveLecture(l.id, undefined)}
@@ -184,6 +194,57 @@ function AddLectures({ folderId }: { folderId: string }) {
 }
 
 function ClassQuiz({ folder, lectures }: { folder: Folder; lectures: Lecture[] }) {
+  // "class" = one mixed quiz across lectures; "one" = the full single-lecture builder (topics, focus, SATA).
+  const [mode, setMode] = useState<"class" | "one">("class");
+  const [pick, setPick] = useState(lectures[0]?.id ?? "");
+  const picked = lectures.find((l) => l.id === pick) ?? lectures[0];
+  const switcher = (
+    <div className="mx-auto mb-4 flex max-w-2xl rounded-full border border-brand-200 bg-white p-1 text-sm font-bold">
+      {([
+        ["class", "Whole class"],
+        ["one", "One lecture / topic"],
+      ] as const).map(([k, label]) => (
+        <button
+          key={k}
+          onClick={() => setMode(k)}
+          className={`flex-1 rounded-full py-2 transition ${mode === k ? "bg-ink text-white" : "text-brand-900 hover:bg-brand-50"}`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+  if (mode === "one" && picked) {
+    return (
+      <div>
+        {switcher}
+        <label className="mx-auto mb-4 flex max-w-2xl items-center gap-3 text-sm font-semibold text-brand-900">
+          Lecture
+          <select
+            value={picked.id}
+            onChange={(e) => setPick(e.target.value)}
+            className="min-w-0 flex-1 rounded-xl border border-brand-200 bg-white px-3 py-2 text-sm font-medium"
+          >
+            {lectures.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.title}
+              </option>
+            ))}
+          </select>
+        </label>
+        <QuizSetup key={picked.id} lecture={picked} />
+      </div>
+    );
+  }
+  return (
+    <div>
+      {switcher}
+      <WholeClassQuiz folder={folder} lectures={lectures} />
+    </div>
+  );
+}
+
+function WholeClassQuiz({ folder, lectures }: { folder: Folder; lectures: Lecture[] }) {
   const router = useRouter();
   const [count, setCount] = useState(25);
   // Lectures she unticked; everything else in the folder (including ones added later) is in.

@@ -92,6 +92,11 @@ type Draft = GenQuestion & Partial<Pick<QuestionDraft, "lecture_fact" | "trap">>
  * - Rewards verified slide/page/photo citations
  * - Shuffles option order to eliminate LLM answer-position bias
  */
+// A term explained inside the question ("hyperkalemia (a high potassium level)", "which means...",
+// "a drug used to...") hands the student the answer. Students called these "extremely easy".
+const DEFINITION_GLOSS_RE =
+  /\((?:a|an|the)\s[^)]{8,}\)|\((?:high|low|elevated|decreased|increased|too much|too little)\b[^)]*\)|\b(?:which|that)\s+(?:means|is defined as|refers to)\b|\bis defined as\b|\b(?:a|an)\s+(?:medication|drug|condition|hormone|enzyme)\s+(?:used|that is used|that|which)\s+(?:to|treats|causes|lowers|raises)\b/i;
+
 export function validateQuizBatch(questions: Draft[], notes: string): GenQuestion[] {
   const validRefs = new Set<string>();
   for (const m of notes.matchAll(/^##\s*\[(Slide|Page|Photo)\s+(\d+)\]/gim)) {
@@ -145,6 +150,9 @@ export function validateQuizBatch(questions: Draft[], notes: string): GenQuestio
 
       // 3. Pure recall / definition stem penalty.
       if (PURE_RECALL_RE.test(q.stem.trim())) quality -= 25;
+
+      // 3b. Definition giveaway in the stem or any option.
+      if (DEFINITION_GLOSS_RE.test(q.stem) || q.options.some((o) => DEFINITION_GLOSS_RE.test(o.text))) quality -= 45;
 
       // 4. Specificity: does the stem use the lecture's own vocabulary?
       const lectureSpecific = words(q.stem, 5).filter((w) => !GENERIC_WORDS.has(w) && noteWords.has(w));
