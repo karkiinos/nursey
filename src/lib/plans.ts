@@ -157,7 +157,7 @@ export function recordStudyActivity() {
 }
 
 // ---- Account (server truth) ----
-// Plan, email and "signed in" come from /api/me (Supabase + Stripe), never from localStorage,
+// Plan, email and "signed in" come from /api/me (Firebase + Stripe), never from localStorage,
 // so nobody can make themselves Pro by editing the browser. Everything else in StudentProfile
 // (name, school, theme, streaks) is a per-device preference.
 

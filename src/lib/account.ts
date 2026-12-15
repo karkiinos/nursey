@@ -1,22 +1,32 @@
-import "server-only";
-import { supabaseAdmin, supabaseConfigured, supabaseServer } from "./supabase/server";
+﻿import "server-only";
+import { cache } from "react";
+import { cookies } from "next/headers";
+import { FieldValue, Timestamp } from "firebase-admin/firestore";
+import { adminAuth, adminDb, firebaseConfigured, SESSION_COOKIE } from "./firebase/admin";
 
 export type Plan = "free" | "pro";
+export type QuotaKind = "lecture" | "tutor" | "generation";
 
-export interface ProfileRow {
-  id: string;
+/**
+ * One Firestore document per student: users/{uid}. Only the server writes it (Admin SDK);
+ * firestore.rules lets a student read their own and nothing else.
+ * Stripe customers are also indexed as stripeCustomers/{customerId} -> { uid }, so a webhook
+ * can always find its student, and one Stripe customer can only ever belong to one student.
+ */
+export interface Profile {
   email: string | null;
   plan: Plan;
-  billing_cycle: "monthly" | "yearly" | null;
-  stripe_customer_id: string | null;
-  stripe_subscription_id: string | null;
-  subscription_status: string | null;
-  current_period_end: string | null;
-  cancel_at_period_end: boolean;
-  usage_period: string;
-  lectures_used: number;
-  tutor_messages_used: number;
-  generations_used: number;
+  billingCycle: "monthly" | "yearly" | null;
+  stripeCustomerId: string | null;
+  stripeSubscriptionId: string | null;
+  /** Stripe status: active, trialing, past_due, canceled, unpaid, ... */
+  subscriptionStatus: string | null;
+  currentPeriodEnd: Timestamp | null;
+  cancelAtPeriodEnd: boolean;
+  /** Monthly AI usage. Resets each calendar month (UTC). */
+  usage: { period: string; lectures: number; tutorMessages: number; generations: number };
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
 }
 
 /**
@@ -29,27 +39,70 @@ export const SERVER_LIMITS: Record<Plan, Record<QuotaKind, number>> = {
   pro: { lecture: 35, tutor: 300, generation: 1000 },
 };
 
-export type QuotaKind = "lecture" | "tutor" | "generation";
+const USAGE_FIELD: Record<QuotaKind, keyof Omit<Profile["usage"], "period">> = {
+  lecture: "lectures",
+  tutor: "tutorMessages",
+  generation: "generations",
+};
 
-/** The signed-in Supabase user, or null. */
-export async function currentUser() {
-  if (!supabaseConfigured()) return null;
-  const supabase = await supabaseServer();
-  const { data } = await supabase.auth.getUser();
-  return data.user ?? null;
+export const usersCol = () => adminDb().collection("users");
+export const userDoc = (uid: string) => usersCol().doc(uid);
+export const customerDoc = (customerId: string) => adminDb().collection("stripeCustomers").doc(customerId);
+
+function currentPeriod() {
+  return new Date().toISOString().slice(0, 7); // "YYYY-MM" in UTC
 }
 
-export async function getProfile(userId: string, email?: string | null): Promise<ProfileRow | null> {
-  const admin = supabaseAdmin();
-  const { data } = await admin.from("profiles").select("*").eq("id", userId).maybeSingle();
-  if (data) return data as ProfileRow;
-  // Trigger missed it (e.g. account made before schema.sql ran): create the row now.
-  const { data: created } = await admin
-    .from("profiles")
-    .upsert({ id: userId, email: email ?? null })
-    .select("*")
-    .single();
-  return (created as ProfileRow) ?? null;
+function newProfile(email: string | null): Profile {
+  const now = Timestamp.now();
+  return {
+    email,
+    plan: "free",
+    billingCycle: null,
+    stripeCustomerId: null,
+    stripeSubscriptionId: null,
+    subscriptionStatus: null,
+    currentPeriodEnd: null,
+    cancelAtPeriodEnd: false,
+    usage: { period: currentPeriod(), lectures: 0, tutorMessages: 0, generations: 0 },
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+export interface SessionUser {
+  uid: string;
+  email: string | null;
+}
+
+/** The signed-in student (from Nursely's login cookie), or null. Checked once per request. */
+export const currentUser = cache(async (): Promise<SessionUser | null> => {
+  if (!firebaseConfigured()) return null;
+  const cookie = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (!cookie) return null;
+  try {
+    // true = also refuse logins that were revoked (password changed, account disabled or deleted).
+    const decoded = await adminAuth().verifySessionCookie(cookie, true);
+    return { uid: decoded.uid, email: decoded.email ?? null };
+  } catch {
+    return null;
+  }
+});
+
+/** The student's account row; made on first use (there are no database triggers on the free plan). */
+export async function getProfile(uid: string, email?: string | null): Promise<Profile> {
+  const ref = userDoc(uid);
+  return adminDb().runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (snap.exists) {
+      const p = snap.data() as Profile;
+      if (email && p.email !== email) tx.update(ref, { email, updatedAt: FieldValue.serverTimestamp() });
+      return p;
+    }
+    const fresh = newProfile(email ?? null);
+    tx.create(ref, fresh);
+    return fresh;
+  });
 }
 
 /** Pro only while Stripe says the subscription is in good standing (past_due = Stripe is still retrying). */
@@ -72,37 +125,59 @@ const QUOTA_MESSAGES: Record<QuotaKind, Record<Plan, string>> = {
   },
 };
 
+/** Uses one unit of a monthly quota inside a transaction, so two requests at once can't both slip past the cap. */
+async function spendQuota(uid: string, email: string | null, kind: QuotaKind): Promise<{ ok: boolean; plan: Plan }> {
+  const ref = userDoc(uid);
+  return adminDb().runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const p = snap.exists ? (snap.data() as Profile) : newProfile(email);
+    const plan: Plan = p.plan === "pro" ? "pro" : "free";
+    const period = currentPeriod();
+    const usage = p.usage?.period === period ? { ...p.usage } : { period, lectures: 0, tutorMessages: 0, generations: 0 };
+    const field = USAGE_FIELD[kind];
+    if (usage[field] >= SERVER_LIMITS[plan][kind]) return { ok: false, plan };
+    usage[field] += 1;
+    if (snap.exists) tx.update(ref, { usage, updatedAt: FieldValue.serverTimestamp() });
+    else tx.create(ref, { ...p, usage });
+    return { ok: true, plan };
+  });
+}
+
 /**
  * Call at the top of every AI route. Returns a Response to send back (not signed in / over quota)
- * or null to carry on. When Supabase isn't configured (local dev without keys) everything is allowed.
+ * or null to carry on. When Firebase isn't configured (local dev without keys) everything is allowed.
  */
 export async function guardAI(kind: QuotaKind): Promise<Response | null> {
-  if (!supabaseConfigured()) return null;
+  if (!firebaseConfigured()) return null;
   const user = await currentUser();
   if (!user) {
     return Response.json({ error: "Please log in to use Nursely's AI features.", code: "login_required" }, { status: 401 });
   }
-  const profile = await getProfile(user.id, user.email);
-  const plan: Plan = profile?.plan === "pro" ? "pro" : "free";
-  const { data: ok, error } = await supabaseAdmin().rpc("use_quota", {
-    p_user: user.id,
-    p_kind: kind,
-    p_limit: SERVER_LIMITS[plan][kind],
-  });
-  if (error) {
-    console.error("use_quota failed", error);
+  try {
+    const { ok, plan } = await spendQuota(user.uid, user.email, kind);
+    if (!ok) return Response.json({ error: QUOTA_MESSAGES[kind][plan], code: "quota", kind }, { status: 402 });
+    return null;
+  } catch (err) {
+    console.error("quota check failed", err);
     return Response.json({ error: "Couldn't check your plan right now. Please try again." }, { status: 503 });
   }
-  if (!ok) {
-    return Response.json({ error: QUOTA_MESSAGES[kind][plan], code: "quota", kind }, { status: 402 });
-  }
-  return null;
 }
 
 /** Undo one guardAI() use after the AI call failed, so a failed upload doesn't eat the free lecture. */
 export async function refundAI(kind: QuotaKind) {
-  if (!supabaseConfigured()) return;
+  if (!firebaseConfigured()) return;
   const user = await currentUser();
   if (!user) return;
-  await supabaseAdmin().rpc("refund_quota", { p_user: user.id, p_kind: kind });
+  const ref = userDoc(user.uid);
+  await adminDb()
+    .runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists) return;
+      const usage = (snap.data() as Profile).usage;
+      const field = USAGE_FIELD[kind];
+      // Only refund within the same month, and never below zero.
+      if (usage?.period !== currentPeriod() || usage[field] <= 0) return;
+      tx.update(ref, { [`usage.${field}`]: usage[field] - 1, updatedAt: FieldValue.serverTimestamp() });
+    })
+    .catch((err) => console.error("refund failed", err));
 }

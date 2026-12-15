@@ -1,14 +1,60 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import {
+  createUserWithEmailAndPassword,
+  GoogleAuthProvider,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut as firebaseSignOut,
+} from "firebase/auth";
 import { readProfile, refreshAccount, updateProfile } from "@/lib/plans";
-import { supabaseBrowser, supabaseConfigured } from "@/lib/supabase/browser";
+import { firebaseAuth, firebaseConfigured, startServerSession } from "@/lib/firebase/client";
 import { NurseyLogo } from "./Navbar";
 
 function nextPath() {
   const n = new URLSearchParams(window.location.search).get("next") || "/calendar";
   return n.startsWith("/") && !n.startsWith("//") ? n : "/calendar";
+}
+
+/** Where Firebase's "confirm email" and "reset password" pages send the student afterwards. */
+function loginLink() {
+  return { url: `${window.location.origin}/login?next=${encodeURIComponent(nextPath())}` };
+}
+
+/** Firebase error codes in plain words. Returns "" for ones to ignore (e.g. the Google popup was closed). */
+function friendlyError(err: unknown): string {
+  const code = (err as { code?: string })?.code ?? "";
+  switch (code) {
+    case "auth/invalid-credential":
+    case "auth/wrong-password":
+    case "auth/user-not-found":
+      return "That email and password don't match. Try again or reset your password.";
+    case "auth/email-already-in-use":
+      return "There's already an account with that email. Log in instead.";
+    case "auth/invalid-email":
+      return "Please enter a valid email address.";
+    case "auth/weak-password":
+      return "Please pick a stronger password (at least 6 characters).";
+    case "auth/too-many-requests":
+      return "Too many tries. Please wait a few minutes and try again.";
+    case "auth/network-request-failed":
+      return "No connection. Check your internet and try again.";
+    case "auth/operation-not-allowed":
+      return "That sign-in method isn't switched on yet. Please use another one for now.";
+    case "auth/popup-blocked":
+      return "Your browser blocked the Google window. Allow pop-ups for this site and try again.";
+    case "auth/account-exists-with-different-credential":
+      return "That email already has an account with a password. Log in with your email instead.";
+    case "auth/popup-closed-by-user":
+    case "auth/cancelled-popup-request":
+      return "";
+    default:
+      return err instanceof Error ? err.message : String(err);
+  }
 }
 
 export default function AuthCard({ initialMode }: { initialMode: "login" | "signup" }) {
@@ -21,13 +67,22 @@ export default function AuthCard({ initialMode }: { initialMode: "login" | "sign
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("error") === "link") {
-      setError("That email link has expired or was already used. Please try again.");
-    }
-  }, []);
-
+  /** Firebase said yes: swap that for Nursely's login cookie, then go on. */
   const finishAuth = async (userEmail: string) => {
+    const auth = firebaseAuth();
+    const res = await startServerSession();
+    if (!res.ok) {
+      if (res.code === "email_unverified" && auth.currentUser) {
+        await sendEmailVerification(auth.currentUser, loginLink()).catch(() => {});
+        setNotice(`Please confirm your email first. We just sent a new link to ${userEmail}.`);
+      } else {
+        setError(res.error || "Couldn't log you in. Please try again.");
+      }
+      await firebaseSignOut(auth).catch(() => {});
+      return;
+    }
+    // From here on the server's cookie is the login; the browser copy isn't needed.
+    await firebaseSignOut(auth).catch(() => {});
     // Friendly display name from the email, unless the student already set one on this device.
     const current = readProfile();
     if (!current.name || current.name === "Future RN") {
@@ -44,7 +99,7 @@ export default function AuthCard({ initialMode }: { initialMode: "login" | "sign
     setError("");
     setNotice("");
     const trimmedEmail = email.trim();
-    if (!supabaseConfigured) {
+    if (!firebaseConfigured) {
       setError("Accounts aren't switched on yet. Please try again soon.");
       return;
     }
@@ -57,36 +112,20 @@ export default function AuthCard({ initialMode }: { initialMode: "login" | "sign
       return;
     }
     setBusy(true);
-    const supabase = supabaseBrowser();
+    const auth = firebaseAuth();
     try {
       if (mode === "signup") {
-        const { data, error: err } = await supabase.auth.signUp({
-          email: trimmedEmail,
-          password,
-          options: { emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath())}` },
-        });
-        if (err) throw err;
-        if (!data.session) {
-          setNotice(`Almost there! We sent a confirmation link to ${trimmedEmail}. Open it to finish creating your account.`);
-          return;
-        }
-        await finishAuth(trimmedEmail);
+        const { user } = await createUserWithEmailAndPassword(auth, trimmedEmail, password);
+        await sendEmailVerification(user, loginLink());
+        await firebaseSignOut(auth);
+        setMode("login");
+        setNotice(`Almost there! We sent a confirmation link to ${trimmedEmail}. Open it, then log in here.`);
       } else {
-        const { error: err } = await supabase.auth.signInWithPassword({ email: trimmedEmail, password });
-        if (err) throw err;
+        await signInWithEmailAndPassword(auth, trimmedEmail, password);
         await finishAuth(trimmedEmail);
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      setError(
-        /invalid login credentials/i.test(msg)
-          ? "That email and password don't match. Try again or reset your password."
-          : /email not confirmed/i.test(msg)
-            ? "Please confirm your email first. Check your inbox for the link."
-            : /already registered/i.test(msg)
-              ? "There's already an account with that email. Log in instead."
-              : msg,
-      );
+      setError(friendlyError(err));
     } finally {
       setBusy(false);
     }
@@ -96,22 +135,20 @@ export default function AuthCard({ initialMode }: { initialMode: "login" | "sign
   const onGoogle = async () => {
     setError("");
     setNotice("");
-    if (!supabaseConfigured) {
+    if (!firebaseConfigured) {
       setError("Accounts aren't switched on yet. Please try again soon.");
       return;
     }
     setBusy(true);
-    const { error: err } = await supabaseBrowser().auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath())}`,
-        queryParams: { prompt: "select_account" },
-      },
-    });
-    // On success the browser leaves for Google, so only failures come back here.
-    if (err) {
+    try {
+      const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
+      const { user } = await signInWithPopup(firebaseAuth(), provider);
+      await finishAuth(user.email ?? "");
+    } catch (err) {
+      setError(friendlyError(err));
+    } finally {
       setBusy(false);
-      setError(/provider is not enabled/i.test(err.message) ? "Google sign-in isn't switched on yet. Use email for now." : err.message);
     }
   };
 
@@ -123,17 +160,22 @@ export default function AuthCard({ initialMode }: { initialMode: "login" | "sign
       setError("Type your email above first, then tap Forgot password.");
       return;
     }
-    if (!supabaseConfigured) {
+    if (!firebaseConfigured) {
       setError("Accounts aren't switched on yet. Please try again soon.");
       return;
     }
     setBusy(true);
-    const { error: err } = await supabaseBrowser().auth.resetPasswordForEmail(trimmedEmail, {
-      redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
-    });
-    setBusy(false);
-    if (err) setError(err.message);
-    else setNotice(`If there's an account for ${trimmedEmail}, a password reset link is on its way.`);
+    try {
+      await sendPasswordResetEmail(firebaseAuth(), trimmedEmail, loginLink());
+      setNotice(`If there's an account for ${trimmedEmail}, a password reset link is on its way.`);
+    } catch (err) {
+      const code = (err as { code?: string })?.code;
+      // Don't reveal whether an account exists.
+      if (code === "auth/user-not-found") setNotice(`If there's an account for ${trimmedEmail}, a password reset link is on its way.`);
+      else setError(friendlyError(err));
+    } finally {
+      setBusy(false);
+    }
   };
 
   const isSignup = mode === "signup";

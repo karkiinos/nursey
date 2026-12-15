@@ -13,7 +13,7 @@ export async function POST(req: Request) {
   if (!sessionId || !sessionId.startsWith("cs_")) return Response.json({ ok: false }, { status: 400 });
   try {
     const session = await stripe().checkout.sessions.retrieve(sessionId);
-    if (session.client_reference_id !== user.id) return Response.json({ ok: false }, { status: 403 });
+    if (session.client_reference_id !== user.uid) return Response.json({ ok: false }, { status: 403 });
     if (session.subscription) {
       const subId = typeof session.subscription === "string" ? session.subscription : session.subscription.id;
       await syncSubscription(await stripe().subscriptions.retrieve(subId));

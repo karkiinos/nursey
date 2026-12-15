@@ -42,7 +42,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     return () => media.removeEventListener("change", apply);
   }, [profile.matchDevice, hydrated]);
 
-  const isAuthPage = path === "/login" || path === "/signup" || path === "/reset-password";
+  const isAuthPage = path === "/login" || path === "/signup";
   if (isAuthPage) return <>{children}</>;
 
   const isWorkspaceRoute = WORKSPACE_ROUTES.some((r) => path === r || path.startsWith(r + "/"));

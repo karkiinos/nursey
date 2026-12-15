@@ -4,7 +4,7 @@ import type { Guide, GenQuestion, GenCard } from "./schemas";
 import { SAMPLE_CARDS, SAMPLE_GUIDE, SAMPLE_LECTURE_NOTES, SAMPLE_QUESTIONS } from "./demo";
 
 // Stored locally in IndexedDB (Dexie) for instant offline-capable studying.
-// Ready to sync with a cloud backend (e.g. Supabase) once accounts & AI go live.
+// Ready to sync with a cloud backend (e.g. Firestore) once accounts & AI go live.
 
 export interface Lecture {
   id: string;

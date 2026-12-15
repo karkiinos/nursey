@@ -1,7 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createServerClient } from "@supabase/ssr";
 
-// Pages that need a real account (when Supabase is set up).
+// Pages that need a real account (when Firebase is set up).
 // (/lecture and /quiz stay open so visitors can try the sample lecture; the AI routes check the account themselves.)
 const ACCOUNT_ROUTES = ["/calendar", "/library", "/review", "/cards", "/upload", "/account", "/folder"];
 
@@ -26,34 +25,20 @@ export async function middleware(req: NextRequest) {
     }
   }
 
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !anon) return NextResponse.next();
+  if (!process.env.NEXT_PUBLIC_FIREBASE_API_KEY) return NextResponse.next();
 
-  // Keep the Supabase login cookie fresh on every request.
-  let res = NextResponse.next({ request: req });
-  const supabase = createServerClient(url, anon, {
-    cookies: {
-      getAll: () => req.cookies.getAll(),
-      setAll: (list) => {
-        list.forEach(({ name, value }) => req.cookies.set(name, value));
-        res = NextResponse.next({ request: req });
-        list.forEach(({ name, value, options }) => res.cookies.set(name, value, options));
-      },
-    },
-  });
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // The middleware can't run Firebase's server library, so it only checks that the login cookie
+  // is there. Every server route that matters checks the cookie properly (src/lib/account.ts).
+  const signedIn = Boolean(req.cookies.get("__session")?.value);
 
   const needsAccount = ACCOUNT_ROUTES.some((r) => path === r || path.startsWith(r + "/"));
-  if (needsAccount && !user) {
+  if (needsAccount && !signedIn) {
     const login = req.nextUrl.clone();
     login.pathname = "/login";
     login.search = `?next=${encodeURIComponent(path + req.nextUrl.search)}`;
     return NextResponse.redirect(login);
   }
-  return res;
+  return NextResponse.next();
 }
 
 export const config = {

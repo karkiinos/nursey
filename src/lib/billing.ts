@@ -1,7 +1,7 @@
 "use client";
 import type { BillingCycle } from "./plans";
 import { refreshAccount } from "./plans";
-import { supabaseBrowser, supabaseConfigured } from "./supabase/browser";
+import { endServerSession, firebaseAuth, firebaseConfigured } from "./firebase/client";
 
 async function post(path: string, body: unknown = {}) {
   const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -34,6 +34,7 @@ export async function openBillingPortal(): Promise<string | null> {
 }
 
 export async function signOut() {
-  if (supabaseConfigured) await supabaseBrowser().auth.signOut();
+  await endServerSession();
+  if (firebaseConfigured) await firebaseAuth().signOut().catch(() => {});
   await refreshAccount();
 }

@@ -1,16 +1,16 @@
 import { currentUser, getProfile } from "@/lib/account";
-import { supabaseConfigured } from "@/lib/supabase/server";
+import { firebaseConfigured } from "@/lib/firebase/admin";
 import { siteUrl, stripe, stripeConfigured } from "@/lib/stripe";
 
 /** Opens the Stripe Customer Portal (change card, switch monthly/yearly, cancel, invoices). Returns { url }. */
 export async function POST(req: Request) {
-  if (!supabaseConfigured() || !stripeConfigured()) {
+  if (!firebaseConfigured() || !stripeConfigured()) {
     return Response.json({ error: "Payments aren't set up yet." }, { status: 503 });
   }
   const user = await currentUser();
   if (!user) return Response.json({ error: "Please log in first.", code: "login_required" }, { status: 401 });
-  const profile = await getProfile(user.id, user.email);
-  if (!profile?.stripe_customer_id) {
+  const profile = await getProfile(user.uid, user.email);
+  if (!profile.stripeCustomerId) {
     return Response.json({ error: "No billing account yet. Upgrade first." }, { status: 400 });
   }
   try {
@@ -19,7 +19,7 @@ export async function POST(req: Request) {
     const configs = await s.billingPortal.configurations.list({ active: true, limit: 20 });
     const ours = configs.data.find((c) => c.metadata?.app === "nursely");
     const session = await s.billingPortal.sessions.create({
-      customer: profile.stripe_customer_id,
+      customer: profile.stripeCustomerId,
       return_url: `${siteUrl(req)}/account`,
       ...(ours ? { configuration: ours.id } : {}),
     });
