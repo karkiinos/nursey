@@ -12,7 +12,7 @@ export default function PrivacyPage() {
       </p>
       <h2 className="font-bold text-brand-900">2. What we store in your account</h2>
       <p>
-        We store your email address, your plan and subscription status, and how much of your monthly allowance you have used. If you sign in with Google, we also receive basic profile details such as your name. Accounts and logins run on Google Firebase.
+        We store your email address, your plan and subscription status, and how much of your monthly allowance you have used. If you sign in with Google, we also receive basic profile details such as your name. If you send us feedback, we store your message with your email address. Accounts and logins run on Google Firebase.
       </p>
       <h2 className="font-bold text-brand-900">3. What is sent to the AI</h2>
       <p>

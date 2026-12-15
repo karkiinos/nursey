@@ -49,6 +49,32 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [feedbackText, setFeedbackText] = useState("");
   const [feedbackSent, setFeedbackSent] = useState(false);
+  const [feedbackBusy, setFeedbackBusy] = useState(false);
+  const [feedbackError, setFeedbackError] = useState("");
+
+  const sendFeedback = async () => {
+    if (feedbackBusy) return;
+    setFeedbackBusy(true);
+    setFeedbackError("");
+    try {
+      const res = await fetch("/api/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: feedbackText, page: window.location.pathname }),
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(data.error || "Couldn't send that. Please try again.");
+      }
+      setFeedbackText("");
+      setFeedbackSent(true);
+    } catch (err) {
+      // The message stays in the box so nothing typed is lost.
+      setFeedbackError(err instanceof Error ? err.message : "Couldn't send that. Please try again.");
+    } finally {
+      setFeedbackBusy(false);
+    }
+  };
 
   // Apply chosen pastel theme to <html>
   useEffect(() => {
@@ -183,6 +209,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               onClick={() => {
                 closeMenu();
                 setFeedbackSent(false);
+                setFeedbackError("");
                 setFeedbackOpen(true);
               }}
             >
@@ -305,30 +332,39 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                   <div className="text-3xl">💗</div>
                   <p className="mt-2 font-bold text-brand-900">Thank you, Future RN!</p>
                   <p className="text-xs text-ink-soft">
-                    Your idea helps make Nursely better for every nursing cohort.
+                    We got your message. It helps make Nursely better for every nursing cohort.
                   </p>
                 </div>
               ) : (
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
-                    setFeedbackText("");
-                    setFeedbackSent(true);
+                    void sendFeedback();
                   }}
                   className="mt-3 space-y-3"
                 >
                   <p className="text-xs text-ink-soft">
-                    Wish Nursely had a specific nursing feature, clinical sheet, or question style? Tell us!
+                    Something broken, a billing problem, or an idea? Tell us! We see the email on your account with your message.
                   </p>
                   <textarea
                     required
+                    maxLength={4000}
                     value={feedbackText}
                     onChange={(e) => setFeedbackText(e.target.value)}
                     placeholder="e.g. Add NGN Bow-Tie questions or dosage calc cards inside Pharm lectures…"
                     className="h-28 w-full rounded-2xl border border-brand-200 bg-white p-3 text-sm focus:border-brand-500"
                   />
-                  <button type="submit" className="btn-pink w-full rounded-full py-2.5 text-sm font-bold">
-                    Send feedback 💗
+                  {feedbackError && (
+                    <p role="alert" className="text-xs font-semibold text-rose-600">
+                      {feedbackError}
+                    </p>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={feedbackBusy}
+                    className="btn-pink w-full rounded-full py-2.5 text-sm font-bold disabled:opacity-60"
+                  >
+                    {feedbackBusy ? "Sending…" : "Send feedback 💗"}
                   </button>
                 </form>
               )}
