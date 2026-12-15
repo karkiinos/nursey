@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "@/lib/db";
 import { createLecture, isImage } from "@/lib/client";
-import { courseBadgeClass, NURSING_COURSES, useStudentProfile } from "@/lib/plans";
+import { lecturesUsed, courseBadgeClass, NURSING_COURSES, useStudentProfile } from "@/lib/plans";
 import UpgradeModal from "@/components/UpgradeModal";
 
 const ACCEPT = ".pdf,.pptx,.ppsx,.docx,.txt,.md,image/*";
@@ -24,7 +24,7 @@ function Upload() {
   const search = useSearchParams();
   const [folderId, setFolderId] = useState(search.get("folder") || "");
   const folders = useLiveQuery(() => db.folders.orderBy("createdAt").toArray(), []);
-  const { limits, isPro } = useStudentProfile();
+  const { account, limits, isPro } = useStudentProfile();
   const [files, setFiles] = useState<File[]>([]);
   const [course, setCourse] = useState("Med-Surg");
   const [title, setTitle] = useState("");
@@ -41,7 +41,7 @@ function Upload() {
     return () => urls.forEach((u) => u && URL.revokeObjectURL(u));
   }, [files]);
   const camRef = useRef<HTMLInputElement>(null);
-  const lectureCount = useLiveQuery(() => db.lectures.count(), []) ?? 0;
+  const lectureCount = lecturesUsed(account, useLiveQuery(() => db.lectures.toArray(), []) ?? []);
   const customCourses = useLiveQuery(async () => [...new Set((await db.lectures.toArray()).map((l) => l.course))], []);
 
   const atLimit = !isPro && lectureCount >= limits.maxLectures;
@@ -204,7 +204,7 @@ function Upload() {
       )}
 
       <p className="text-xs text-ink-soft">
-        {isPro ? "Future RN Pro" : `Starter plan · ${lectureCount} of ${limits.maxLectures} free lectures used`}
+        {isPro ? "Future RN Pro" : `Starter plan · ${Math.min(lectureCount, limits.maxLectures)} of ${limits.maxLectures} free lecture used`}
       </p>
       </section>
       {error && <p className="rounded-xl bg-rose-50 px-4 py-2 text-sm text-rose-700">{error}</p>}

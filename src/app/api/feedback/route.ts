@@ -7,11 +7,11 @@ const MAX_CHARS = 4000;
 
 /** Saves a student's message to Firestore (collection "feedback"). Read them in the Firebase console. */
 export async function POST(req: Request) {
-  const limited = checkRateLimit(req);
-  if (limited) return limited;
   if (!firebaseConfigured()) return Response.json({ error: "Feedback isn't set up yet." }, { status: 503 });
   const user = await currentUser();
   if (!user) return Response.json({ error: "Please log in to send feedback.", code: "login_required" }, { status: 401 });
+  const limited = checkRateLimit(`feedback:${user.uid}`);
+  if (limited) return limited;
 
   const body = (await req.json().catch(() => null)) as { message?: unknown; page?: unknown } | null;
   const message = typeof body?.message === "string" ? body.message.trim() : "";

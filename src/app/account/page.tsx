@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "@/lib/db";
-import { PRICING, refreshAccount, useStudentProfile, type BillingCycle, type StudentProfile, type ThemeLook } from "@/lib/plans";
+import { lecturesUsed, PRICING, refreshAccount, useStudentProfile, type BillingCycle, type StudentProfile, type ThemeLook } from "@/lib/plans";
 import { openBillingPortal, signOut, startCheckout } from "@/lib/billing";
 
 const PROGRAMS: StudentProfile["program"][] = ["BSN", "ADN", "ABSN", "LPN/LVN", "MSN"];
@@ -19,7 +19,7 @@ const THEME_SWATCHES: { id: ThemeLook; label: string; bg: string; ring: string }
 export default function SettingsPage() {
   const router = useRouter();
   const { profile, account, limits, isPro, update } = useStudentProfile();
-  const lectureCount = useLiveQuery(() => db.lectures.count(), []) ?? 0;
+  const lectureCount = lecturesUsed(account, useLiveQuery(() => db.lectures.toArray(), []) ?? []);
 
   const [selectedCycle, setSelectedCycle] = useState<BillingCycle>(profile.billingCycle || "yearly");
   const [editingProfile, setEditingProfile] = useState(false);
@@ -296,7 +296,7 @@ export default function SettingsPage() {
               <div>
                 <div className="text-[10px] font-extrabold uppercase tracking-wider text-ink-mute">Your Pro plan includes</div>
                 <ul className="mt-2 space-y-1.5 text-ink">
-                  <li>✓ <strong>Every lecture you upload</strong> ({lectureCount} this month)</li>
+                  <li>✓ <strong>Every lecture you upload</strong> ({account.usage?.lectures ?? 0} this month)</li>
                   <li>✓ <strong>Up to 100 fresh NCLEX MC &amp; SATA questions</strong> per lecture with every-option rationales</li>
                   <li>✓ <strong>Ask My Notes tutor</strong> ({tutorUsed} chats this month)</li>
                   <li>✓ <strong>Exam Review</strong> across up to 10 lectures &amp; <strong>Quiz My Gaps</strong></li>
@@ -317,7 +317,7 @@ export default function SettingsPage() {
                 <div>
                   <div className="text-[10px] font-extrabold uppercase tracking-wider text-ink-mute">Includes</div>
                   <ul className="mt-2 space-y-1.5 text-ink-soft">
-                    <li>✓ 1 lecture upload ({lectureCount}/{limits.maxLectures} used)</li>
+                    <li>✓ 1 lecture upload, one time ({Math.min(lectureCount, limits.maxLectures)}/{limits.maxLectures} used)</li>
                     <li>✓ 1 NCLEX practice quiz (up to 20 questions with every-option rationales)</li>
                     <li>✓ Ask My Notes ({tutorUsed}/{limits.maxTutorMessages} chats), study guides &amp; flashcards</li>
                     <li>✓ Learn (Beta): 2 clinical topics per lecture</li>

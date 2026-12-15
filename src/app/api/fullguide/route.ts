@@ -1,14 +1,12 @@
 import { streamFromLecture, errorResponse } from "@/lib/ai";
 import { classGuideInstructions, fullGuideInstructions } from "@/lib/prompts";
-import { checkRateLimit, MAX_NOTES_CHARS } from "@/lib/ratelimit";
+import { MAX_NOTES_CHARS } from "@/lib/ratelimit";
 import { guardAI } from "@/lib/account";
 
 export const maxDuration = 300;
 
 // Full study guide: streamed as plain Markdown so the student watches it being written.
 export async function POST(req: Request) {
-  const limited = checkRateLimit(req);
-  if (limited) return limited;
   const denied = await guardAI("generation");
   if (denied) return denied;
   try {

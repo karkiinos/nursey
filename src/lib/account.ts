@@ -3,6 +3,7 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { adminAuth, adminDb, firebaseConfigured, SESSION_COOKIE } from "./firebase/admin";
+import { checkRateLimit } from "./ratelimit";
 
 export type Plan = "free" | "pro";
 export type QuotaKind = "lecture" | "tutor" | "generation";
@@ -23,17 +24,17 @@ export interface Profile {
   subscriptionStatus: string | null;
   currentPeriodEnd: Timestamp | null;
   cancelAtPeriodEnd: boolean;
-  /** Monthly AI usage. Resets each calendar month (UTC). costMicros = real Claude spend in millionths of a dollar. */
+  /** AI usage. Pro resets each calendar month (UTC); Free never resets (see usageNow). costMicros = real Claude spend in millionths of a dollar. */
   usage: { period: string; lectures: number; tutorMessages: number; generations: number; costMicros?: number };
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }
 
 /**
- * The hard monthly ceiling on what one student's AI use can cost, in real dollars (micros = $ / 1,000,000).
+ * The hard ceiling (per month on Pro, for the life of the account on Free) on what one student's AI use can cost, in real dollars (micros = $ / 1,000,000).
  * Every Claude call's exact cost is added up (src/lib/aiCost.ts); once a student reaches their cap,
- * the AI pauses for them until the 1st. This is what keeps Nursely's costs fixed, whatever the usage.
- * Pro: $3.50 against a $12.99/mo or $99/yr price. Free: 15 cents.
+ * the AI pauses for them (Pro: until the 1st; Free: until they upgrade). This is what keeps Nursely's costs fixed, whatever the usage.
+ * Pro: $3.50 against a $12.99/mo or $99/yr price. Free: 15 cents, once.
  */
 export const COST_CAP_MICROS: Record<Plan, number> = {
   free: 150_000,
@@ -41,7 +42,7 @@ export const COST_CAP_MICROS: Record<Plan, number> = {
 };
 
 /**
- * Monthly count limits. On Free these set the offer (1 lecture, 5 tutor questions).
+ * Count limits. On Free these set the one-time offer (1 lecture, 5 tutor questions, ever).
  * On Pro they are only a runaway backstop: the dollar cap above is what normally applies.
  * Keep in step with PRICING in src/lib/plans.ts.
  * "generation" = every other AI call: study guides, quiz batches, flashcards, photo add-ons.
@@ -64,6 +65,20 @@ export const customerDoc = (customerId: string) => adminDb().collection("stripeC
 function currentPeriod() {
   return new Date().toISOString().slice(0, 7); // "YYYY-MM" in UTC
 }
+
+/**
+ * The usage that counts right now. Pro starts fresh each month. Free is one and done:
+ * the free lecture and allowance are for the life of the account and never come back.
+ */
+export function usageNow(usage: Profile["usage"] | undefined, plan: Plan): Profile["usage"] & { costMicros: number } {
+  const period = currentPeriod();
+  if (!usage || (plan === "pro" && usage.period !== period)) {
+    return { period, lectures: 0, tutorMessages: 0, generations: 0, costMicros: 0 };
+  }
+  return { ...usage, period, costMicros: usage.costMicros ?? 0 };
+}
+
+const planOf = (p: Profile): Plan => (p.plan === "pro" ? "pro" : "free");
 
 function newProfile(email: string | null): Profile {
   const now = Timestamp.now();
@@ -128,23 +143,23 @@ const QUOTA_MESSAGES: Record<QuotaKind, Record<Plan, string>> = {
     pro: "You've reached this month's fair-use limit for uploads. It resets on the 1st.",
   },
   tutor: {
-    free: "You've used all 5 free tutor questions this month. Upgrade to Pro to keep asking.",
+    free: "You've used all 5 free tutor questions. Upgrade to Pro to keep asking.",
     pro: "You've reached this month's fair-use limit for tutor questions. It resets on the 1st.",
   },
   generation: {
-    free: "You've reached the free plan's AI limit for this month. Upgrade to Pro to keep generating.",
+    free: "You've used up the free plan's AI. Upgrade to Pro to keep generating.",
     pro: "You've reached this month's fair-use AI limit. It resets on the 1st.",
   },
 };
 
 const COST_CAP_MESSAGES: Record<Plan, string> = {
-  free: "You've used this month's free AI allowance. Upgrade to Future RN Pro to keep studying with AI.",
+  free: "You've used up your free AI allowance. Upgrade to Future RN Pro to keep studying with AI. Everything you already made still works.",
   pro: "You've used this month's AI allowance. It resets on the 1st. Your lectures, guides, quizzes and flashcards all still work.",
 };
 
 /**
- * Uses one unit of a monthly quota inside a transaction, so two requests at once can't both slip past the cap.
- * Also refuses once the month's real AI spend has reached the plan's dollar cap.
+ * Uses one unit of a quota inside a transaction, so two requests at once can't both slip past the cap.
+ * Also refuses once the real AI spend has reached the plan's dollar cap.
  */
 async function spendQuota(
   uid: string,
@@ -155,12 +170,10 @@ async function spendQuota(
   return adminDb().runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     const p = snap.exists ? (snap.data() as Profile) : newProfile(email);
-    const plan: Plan = p.plan === "pro" ? "pro" : "free";
-    const period = currentPeriod();
-    const usage =
-      p.usage?.period === period ? { costMicros: 0, ...p.usage } : { period, lectures: 0, tutorMessages: 0, generations: 0, costMicros: 0 };
+    const plan = planOf(p);
+    const usage = usageNow(p.usage, plan);
     const field = USAGE_FIELD[kind];
-    if ((usage.costMicros ?? 0) >= COST_CAP_MICROS[plan]) return { ok: false, plan, reason: "cost" };
+    if (usage.costMicros >= COST_CAP_MICROS[plan]) return { ok: false, plan, reason: "cost" };
     if (usage[field] >= SERVER_LIMITS[plan][kind]) return { ok: false, plan, reason: "count" };
     usage[field] += 1;
     if (snap.exists) tx.update(ref, { usage, updatedAt: FieldValue.serverTimestamp() });
@@ -179,6 +192,9 @@ export async function guardAI(kind: QuotaKind): Promise<Response | null> {
   if (!user) {
     return Response.json({ error: "Please log in to use Nursely's AI features.", code: "login_required" }, { status: 401 });
   }
+  // Per student, not per internet connection: a whole class can share one school Wi-Fi address.
+  const limited = checkRateLimit(`ai:${user.uid}`);
+  if (limited) return limited;
   try {
     const { ok, plan, reason } = await spendQuota(user.uid, user.email, kind);
     if (!ok) {
@@ -202,17 +218,18 @@ export async function refundAI(kind: QuotaKind) {
     .runTransaction(async (tx) => {
       const snap = await tx.get(ref);
       if (!snap.exists) return;
-      const usage = (snap.data() as Profile).usage;
+      const p = snap.data() as Profile;
+      const usage = usageNow(p.usage, planOf(p));
       const field = USAGE_FIELD[kind];
-      // Only refund within the same month, and never below zero.
-      if (usage?.period !== currentPeriod() || usage[field] <= 0) return;
-      tx.update(ref, { [`usage.${field}`]: usage[field] - 1, updatedAt: FieldValue.serverTimestamp() });
+      if (usage[field] <= 0) return; // never below zero (a new Pro month has nothing to refund)
+      usage[field] -= 1;
+      tx.update(ref, { usage, updatedAt: FieldValue.serverTimestamp() });
     })
     .catch((err) => console.error("refund failed", err));
 }
 
 /**
- * Adds one Claude call's real cost to the student's monthly total. Called after every AI call
+ * Adds one Claude call's real cost to the student's running total. Called after every AI call
  * (see meter() in src/lib/ai.ts). Never throws: a failed write must not break the student's request.
  */
 export async function recordAICost(uid: string, micros: number) {
@@ -222,13 +239,10 @@ export async function recordAICost(uid: string, micros: number) {
     .runTransaction(async (tx) => {
       const snap = await tx.get(ref);
       if (!snap.exists) return;
-      const usage = (snap.data() as Profile).usage;
-      const period = currentPeriod();
-      if (usage?.period !== period) {
-        tx.update(ref, { usage: { period, lectures: 0, tutorMessages: 0, generations: 0, costMicros: micros } });
-      } else {
-        tx.update(ref, { "usage.costMicros": FieldValue.increment(micros) });
-      }
+      const p = snap.data() as Profile;
+      const usage = usageNow(p.usage, planOf(p));
+      usage.costMicros += micros;
+      tx.update(ref, { usage });
     })
     .catch((err) => console.error("recording AI cost failed", err));
 }

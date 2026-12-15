@@ -1,4 +1,4 @@
-import { COST_CAP_MICROS, currentUser, getProfile } from "@/lib/account";
+import { COST_CAP_MICROS, currentUser, getProfile, usageNow, type Plan } from "@/lib/account";
 import { adminAuth, firebaseConfigured } from "@/lib/firebase/admin";
 
 export const dynamic = "force-dynamic";
@@ -9,12 +9,14 @@ export async function GET() {
   const user = await currentUser();
   if (!user) return Response.json({ configured: true, signedIn: false });
   const [p, record] = await Promise.all([getProfile(user.uid, user.email), adminAuth().getUser(user.uid)]);
+  const plan: Plan = p.plan === "pro" ? "pro" : "free";
+  const usage = usageNow(p.usage, plan);
   return Response.json({
     configured: true,
     signedIn: true,
     email: user.email ?? "",
     memberSince: record.metadata.creationTime ? new Date(record.metadata.creationTime).toISOString() : null,
-    plan: p.plan === "pro" ? "pro" : "free",
+    plan,
     billingCycle: p.billingCycle ?? null,
     status: p.subscriptionStatus ?? null,
     paymentProblem: p.subscriptionStatus === "past_due" || p.subscriptionStatus === "unpaid",
@@ -22,15 +24,12 @@ export async function GET() {
     cancelAtPeriodEnd: p.cancelAtPeriodEnd ?? false,
     hasBilling: Boolean(p.stripeCustomerId),
     usage: {
-      period: p.usage.period,
-      lectures: p.usage.lectures,
-      tutorMessages: p.usage.tutorMessages,
-      generations: p.usage.generations,
-      // Share of this month's AI allowance used, 0-100. Dollar amounts are never sent to the browser.
-      allowancePercent:
-        p.usage.period === new Date().toISOString().slice(0, 7)
-          ? Math.min(100, Math.round(((p.usage.costMicros ?? 0) / COST_CAP_MICROS[p.plan === "pro" ? "pro" : "free"]) * 100))
-          : 0,
+      period: usage.period,
+      lectures: usage.lectures,
+      tutorMessages: usage.tutorMessages,
+      generations: usage.generations,
+      // Share of the AI allowance used, 0-100. Dollar amounts are never sent to the browser.
+      allowancePercent: Math.min(100, Math.round((usage.costMicros / COST_CAP_MICROS[plan]) * 100)),
     },
   });
 }

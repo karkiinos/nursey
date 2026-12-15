@@ -1,7 +1,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { client, baseFor, lectureBlock, errorResponse, meter } from "@/lib/ai";
 import { TUTOR_INSTRUCTIONS } from "@/lib/prompts";
-import { checkRateLimit, MAX_NOTES_CHARS } from "@/lib/ratelimit";
+import { MAX_NOTES_CHARS } from "@/lib/ratelimit";
 import { guardAI } from "@/lib/account";
 
 export const maxDuration = 300;
@@ -10,8 +10,6 @@ type Turn = { role: "user" | "assistant"; content: string };
 
 // "Ask my notes": a tutor that only answers from the lecture. Streams plain text.
 export async function POST(req: Request) {
-  const limited = checkRateLimit(req);
-  if (limited) return limited;
   const denied = await guardAI("tutor");
   if (denied) return denied;
   try {

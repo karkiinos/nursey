@@ -24,7 +24,7 @@ export default function TermsPage() {
       </p>
       <h2 className="font-bold text-brand-900">5. Free and Pro plans</h2>
       <p>
-        The free plan includes 1 lecture upload a month and a small monthly AI allowance. Future RN Pro includes a larger monthly AI allowance. If you use up your allowance, the AI features pause until the 1st of the next month, and everything you already made keeps working.
+        The free plan is a one-time trial: 1 lecture upload and a small AI allowance for the life of your account. It does not renew each month. Future RN Pro includes a larger AI allowance every month; if you use it up, the AI features pause until the 1st of the next month. Either way, everything you already made keeps working.
       </p>
       <h2 className="font-bold text-brand-900">6. Payment and renewal</h2>
       <p>

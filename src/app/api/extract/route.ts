@@ -1,14 +1,11 @@
 import { generateText, errorResponse } from "@/lib/ai";
 import { filesToBlocks, ConvertError, type UploadFile } from "@/lib/convert";
 import { EXTRACT_INSTRUCTIONS } from "@/lib/prompts";
-import { checkRateLimit } from "@/lib/ratelimit";
 import { guardAI, refundAI } from "@/lib/account";
 
 export const maxDuration = 300;
 
 export async function POST(req: Request) {
-  const limited = checkRateLimit(req);
-  if (limited) return limited;
   try {
     const { files, photoStart } = (await req.json()) as { files: UploadFile[]; photoStart?: number };
     if (!Array.isArray(files) || files.length === 0) {

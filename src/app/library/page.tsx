@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import { createFolder, db, moveLecture, seedSampleLecture } from "@/lib/db";
 import { createLecture } from "@/lib/client";
-import { courseBadgeClass, NURSING_COURSES, useStudentProfile } from "@/lib/plans";
+import { lecturesUsed, courseBadgeClass, NURSING_COURSES, useStudentProfile } from "@/lib/plans";
 import UpgradeModal from "@/components/UpgradeModal";
 
 const ACCEPT = ".pdf,.pptx,.ppsx,.docx,.txt,.md,image/*";
@@ -24,7 +24,7 @@ const FEATURES_LIST = [
 
 export default function LibraryPage() {
   const router = useRouter();
-  const { limits, isPro } = useStudentProfile();
+  const { account, limits, isPro } = useStudentProfile();
   const lectures = useLiveQuery(() => db.lectures.orderBy("createdAt").reverse().toArray(), []);
   const folders = useLiveQuery(() => db.folders.orderBy("createdAt").toArray(), []);
   const qCounts = useLiveQuery(async () => {
@@ -47,7 +47,7 @@ export default function LibraryPage() {
 
   if (!lectures || !folders) return null;
 
-  const atLimit = !isPro && lectures.length >= limits.maxLectures;
+  const atLimit = !isPro && lecturesUsed(account, lectures) >= limits.maxLectures;
 
   const handleFiles = async (list: FileList | null) => {
     if (!list?.length) return;
