@@ -62,6 +62,7 @@ Read this first, then README.md and RESEARCH.md.
 - **Measured on Haiku 5.5 (sample Cardiac Pharm lecture, ~4K chars):** study guide 0.78¢, 20-question quiz 4.4¢ (2.8¢ writing + 1.6¢ checker), 25 flashcards 0.31¢. A full upload pack is about 6–7¢ with file reading; real lectures are longer but input is cheap, output is most of the cost.
 - **Worst case per Pro student:** $12.99 − Stripe ~68¢ − $3.50 = $8.81/mo kept; yearly $99 ≈ $8.25/mo − ~26¢ − $3.50 ≈ $4.49/mo kept.
 - If Anthropic changes prices, update the table in `src/lib/aiCost.ts`.
+- **Live on www.nursely.me (Dec 14 2026):** Vercel production has the 6 Firebase values, `NEXT_PUBLIC_SITE_URL=https://www.nursely.me` and `ANTHROPIC_API_KEY`. nursely.me and www.nursely.me are Firebase authorized domains. Tested live: login session, AI refused when signed out, AI call metered into Firestore. **Still to do:** live Stripe (`STRIPE_SECRET_KEY` sk_live, run `scripts/stripe-setup.mjs` with it, live webhook to `https://www.nursely.me/api/stripe/webhook`, `STRIPE_WEBHOOK_SECRET`), then a Vercel redeploy. Until then upgrade buttons can't take payment.
 
 ## Class folders + dark mode (Dec 11 2026, branch `class-folders`, built on `stripe-accounts`, NOT committed/pushed)
 - **Folders**: `db.folders` table (Dexie version 3) + `Lecture.folderId`. Helpers `createFolder`, `deleteFolder` (lectures stay, just unfiled), `moveLecture` in `db.ts`.
