@@ -1,7 +1,7 @@
 import "server-only";
 
-// Lightweight sliding-window rate limiter to protect API credits from automated abuse.
-// The key is the student (e.g. "ai:<uid>"), so classmates on the same Wi-Fi never block each other.
+// Rough, per-server limiter for cheap routes such as feedback. Vercel runs many servers, so it is only a soft brake.
+// AI routes are limited per student in Firestore instead (BURST_MAX in account.ts).
 const WINDOW_MS = 15 * 60 * 1000; // 15 minutes
 const MAX_REQUESTS = 40;
 const hits = new Map<string, number[]>();

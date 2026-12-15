@@ -3,7 +3,6 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { adminAuth, adminDb, firebaseConfigured, SESSION_COOKIE } from "./firebase/admin";
-import { checkRateLimit } from "./ratelimit";
 
 export type Plan = "free" | "pro";
 export type QuotaKind = "lecture" | "tutor" | "generation";
@@ -26,6 +25,8 @@ export interface Profile {
   cancelAtPeriodEnd: boolean;
   /** AI usage. Pro resets each calendar month (UTC); Free never resets (see usageNow). costMicros = real Claude spend in millionths of a dollar. */
   usage: { period: string; lectures: number; tutorMessages: number; generations: number; costMicros?: number };
+  /** AI requests in the current 15-minute window (see BURST_MAX). */
+  burst?: { start: number; count: number };
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }
@@ -51,6 +52,13 @@ export const SERVER_LIMITS: Record<Plan, Record<QuotaKind, number>> = {
   free: { lecture: 1, tutor: 5, generation: 30 },
   pro: { lecture: 300, tutor: 2000, generation: 3000 },
 };
+
+/**
+ * At most this many AI requests per student per 15 minutes. Counted on the student's own account, because
+ * Vercel runs many servers (memory isn't shared) and a whole class can share one school Wi-Fi address.
+ */
+const BURST_MAX = 40;
+const BURST_WINDOW_MS = 15 * 60 * 1000;
 
 const USAGE_FIELD: Record<QuotaKind, "lectures" | "tutorMessages" | "generations"> = {
   lecture: "lectures",
@@ -165,7 +173,7 @@ async function spendQuota(
   uid: string,
   email: string | null,
   kind: QuotaKind,
-): Promise<{ ok: boolean; plan: Plan; reason?: "count" | "cost" }> {
+): Promise<{ ok: boolean; plan: Plan; reason?: "count" | "cost" | "burst" }> {
   const ref = userDoc(uid);
   return adminDb().runTransaction(async (tx) => {
     const snap = await tx.get(ref);
@@ -175,9 +183,13 @@ async function spendQuota(
     const field = USAGE_FIELD[kind];
     if (usage.costMicros >= COST_CAP_MICROS[plan]) return { ok: false, plan, reason: "cost" };
     if (usage[field] >= SERVER_LIMITS[plan][kind]) return { ok: false, plan, reason: "count" };
+    const now = Date.now();
+    const burst = p.burst && now - p.burst.start < BURST_WINDOW_MS ? { ...p.burst } : { start: now, count: 0 };
+    if (burst.count >= BURST_MAX) return { ok: false, plan, reason: "burst" };
+    burst.count += 1;
     usage[field] += 1;
-    if (snap.exists) tx.update(ref, { usage, updatedAt: FieldValue.serverTimestamp() });
-    else tx.create(ref, { ...p, usage });
+    if (snap.exists) tx.update(ref, { usage, burst, updatedAt: FieldValue.serverTimestamp() });
+    else tx.create(ref, { ...p, usage, burst });
     return { ok: true, plan };
   });
 }
@@ -192,11 +204,14 @@ export async function guardAI(kind: QuotaKind): Promise<Response | null> {
   if (!user) {
     return Response.json({ error: "Please log in to use Nursely's AI features.", code: "login_required" }, { status: 401 });
   }
-  // Per student, not per internet connection: a whole class can share one school Wi-Fi address.
-  const limited = checkRateLimit(`ai:${user.uid}`);
-  if (limited) return limited;
   try {
     const { ok, plan, reason } = await spendQuota(user.uid, user.email, kind);
+    if (!ok && reason === "burst") {
+      return Response.json(
+        { error: "Too many requests in a short time. Take a quick breather and try again in a few minutes." },
+        { status: 429 },
+      );
+    }
     if (!ok) {
       const error = reason === "cost" ? COST_CAP_MESSAGES[plan] : QUOTA_MESSAGES[kind][plan];
       return Response.json({ error, code: "quota", kind }, { status: 402 });
