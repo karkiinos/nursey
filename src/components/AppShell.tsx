@@ -17,6 +17,7 @@ import { StudyToy } from "./StudyArt";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useStudentProfile } from "@/lib/plans";
+import { signOut } from "@/lib/billing";
 import Navbar, { NurseyLogo } from "./Navbar";
 import HeardFromModal from "./HeardFromModal";
 
@@ -75,9 +76,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     const initial = (profile.name || profile.email || "N").trim().charAt(0).toUpperCase();
     const displayHandle = profile.email || profile.name || "Future RN";
 
-    const logout = () => {
-      update({ signedIn: false });
+    const logout = async () => {
+      await signOut();
       router.push("/");
+      router.refresh();
     };
 
     const navItems = [

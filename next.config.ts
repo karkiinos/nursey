@@ -2,6 +2,9 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   devIndicators: false,
+  // Bundle Firebase's server library instead of loading it from node_modules: one of its parts (jose 6)
+  // can only be import()-ed, which Node 22.11 can't do from require(). Bundling sidesteps that.
+  transpilePackages: ["firebase-admin", "jwks-rsa", "jose"],
   async headers() {
     return [
       {

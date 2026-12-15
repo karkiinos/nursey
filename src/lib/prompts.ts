@@ -101,6 +101,11 @@ Never ask "What is...", "Define...", "Which of the following is a type of...", "
 # Stem rules
 - Lead with a short, realistic clinical scenario (age or stage when relevant, setting, diagnosis, the lecture's vitals/labs/meds). Never teach the answer in the stem.
 - Avoid "NOT"/"EXCEPT"; use "requires immediate follow-up" or "indicates a need for further teaching".
+- Never explain or define a term inside the stem or the options. Students reported questions that were "too easy" because of this. Use the bare clinical word the professor would use and make the student know what it means:
+  - Bad: "...shows signs of hyperkalemia (a high potassium level that can cause dysrhythmias)." Good: "...has a potassium of 6.1 mEq/L."
+  - Bad: "...is in the transition phase, when contractions are strongest and the urge to push begins." Good: "...is 8 cm dilated."
+  - Bad option: "Furosemide, a loop diuretic that lowers potassium." Good option: "Furosemide."
+  No parenthetical glosses, no "which means...", no "a drug used to...", no describing what a stage, sign, drug class or lab value is. Prefer giving the raw finding (number, symptom, quote) over naming the condition when naming it would hand over the answer.
 
 # Answer options (anti-giveaway rules)
 - Multiple choice (mc): exactly 4 options, exactly 1 correct (the BEST/FIRST answer).
@@ -256,7 +261,7 @@ Check each question against the lecture material above, one by one. MUST FIX if 
 2. WRONG KEY: an option marked correct is not correct by the lecture, or an option marked incorrect is actually correct or defensible.
 3. TWO BEST ANSWERS (mc): a second option could also be defended as best from the lecture.
 4. RECALL IN DISGUISE: the student can answer by reciting a list or definition from a slide without applying it to the client situation.
-5. GIVEAWAY: the correct option is clearly the longest or most detailed; it repeats a distinctive word from the stem that no distractor uses; absolute words ("always", "never", "only") appear only in distractors; or a distractor is absurd or negligent so no student would pick it.
+5. GIVEAWAY: the stem or an option explains or defines a term (a parenthetical gloss, "which means...", "a drug used to...", describing what a stage, sign, drug class or lab value is) so the student no longer needs to know it, or the stem names the condition when the raw finding should have been given; the correct option is clearly the longest or most detailed; it repeats a distinctive word from the stem that no distractor uses; absolute words ("always", "never", "only") appear only in distractors; or a distractor is absurd or negligent so no student would pick it.
 6. NOT NCLEX FORM: the stem does not ask an NCLEX-style question (first/priority action, requires follow-up, further teaching, most therapeutic response, which client first, delegation, anticipate/question a prescription, effectiveness, recognize the stage/type/concept), or it uses NOT/EXCEPT.
 7. INVENTED DATA: the stem adds a drug, lab value, diagnosis, or procedure that the lecture does not contain AND the answer depends on it.
 8. WEAK RATIONALE: a rationale does not start with its verdict, does not name the specific lecture fact, or has no marker.
@@ -266,7 +271,7 @@ For each question output:
 - index: the question's index from the list.
 - problems: each MUST FIX found, as "<number>. <what exactly is wrong>". Empty if none.
 - verdict: "pass" if problems is empty; "fix" if the question can be repaired from the lecture; "drop" if the lecture cannot support a correct, fair version of it.
-- fixed: for "fix", the full corrected question (all fields, same type, same lecture_fact unless the fact itself was wrong) with every problem solved and no new ones. null for "pass" and "drop".
+- fixed: for "fix", the full corrected question (for a definition giveaway: delete the explanation and keep the bare clinical term or raw finding) (all fields, same type, same lecture_fact unless the fact itself was wrong) with every problem solved and no new ones. null for "pass" and "drop".
 
 Do not rewrite questions that pass just to change their style. Review every question; output one review per index.
 

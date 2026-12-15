@@ -1,0 +1,21 @@
+rules_version = '2';
+
+// Nursely's database rules. Deploy with: npx firebase-tools deploy --only firestore:rules
+//
+// users/{uid}            one account per student: plan, Stripe ids, this month's AI usage.
+// stripeCustomers/{id}   Stripe customer id -> { uid }, used by the Stripe webhook.
+//
+// Only the server writes (it uses the Admin SDK, which skips these rules), so nobody can
+// make themselves Pro or reset their own usage from the browser. A student may read their
+// own account row; everything else is closed.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

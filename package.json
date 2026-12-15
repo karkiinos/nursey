@@ -1,44 +1,47 @@
 {
-    "name":  "nursey",
-    "version":  "0.1.0",
-    "private":  true,
-    "scripts":  {
-                    "dev":  "next dev",
-                    "build":  "next build",
-                    "start":  "next start",
-                    "lint":  "eslint"
-                },
-    "dependencies":  {
-                         "@anthropic-ai/sdk":  "^1.17.0",
-                         "@fontsource-variable/dm-sans":  "^5.3.1",
-                         "dexie":  "^4.4.7",
-                         "dexie-react-hooks":  "^4.4.0",
-                         "gsap":  "^3.15.1",
-                         "jszip":  "^3.10.2",
-                         "lucide-react":  "^1.91.0",
-                         "mammoth":  "^1.13.1",
-                         "next":  "15.5.29",
-                         "react":  "19.1.0",
-                         "react-dom":  "19.1.0",
-                         "react-markdown":  "^10.1.0",
-                         "remark-gfm":  "^4.0.1",
-                         "server-only":  "^0.0.1",
-                         "three":  "^0.187.0",
-                         "zod":  "^4.6.7"
-                     },
-    "devDependencies":  {
-                            "@eslint/eslintrc":  "^3",
-                            "@tailwindcss/postcss":  "^4",
-                            "@types/node":  "^20",
-                            "@types/react":  "^19",
-                            "@types/react-dom":  "^19",
-                            "@types/three":  "^0.187.0",
-                            "eslint":  "^9",
-                            "eslint-config-next":  "15.5.29",
-                            "tailwindcss":  "^4",
-                            "typescript":  "^5"
-                        },
-    "overrides":  {
-                      "magic-string":  "^0.30.17"
-                  }
+    "name": "nursey",
+    "version": "0.1.0",
+    "private": true,
+    "scripts": {
+        "dev": "next dev",
+        "build": "next build",
+        "start": "next start",
+        "lint": "eslint"
+    },
+    "dependencies": {
+        "@anthropic-ai/sdk": "^1.17.0",
+        "@fontsource-variable/dm-sans": "^5.3.1",
+        "dexie": "^4.4.7",
+        "dexie-react-hooks": "^4.4.0",
+        "firebase": "^13.5.0",
+        "firebase-admin": "^14.6.0",
+        "gsap": "^3.15.1",
+        "jszip": "^3.10.2",
+        "lucide-react": "^1.91.0",
+        "mammoth": "^1.13.1",
+        "next": "15.5.29",
+        "react": "19.1.0",
+        "react-dom": "19.1.0",
+        "react-markdown": "^10.1.0",
+        "remark-gfm": "^4.0.1",
+        "server-only": "^0.0.1",
+        "stripe": "^23.3.0",
+        "three": "^0.187.0",
+        "zod": "^4.6.7"
+    },
+    "devDependencies": {
+        "@eslint/eslintrc": "^3",
+        "@tailwindcss/postcss": "^4",
+        "@types/node": "^20",
+        "@types/react": "^19",
+        "@types/react-dom": "^19",
+        "@types/three": "^0.187.0",
+        "eslint": "^9",
+        "eslint-config-next": "15.5.29",
+        "tailwindcss": "^4",
+        "typescript": "^5"
+    },
+    "overrides": {
+        "magic-string": "^0.30.17"
+    }
 }

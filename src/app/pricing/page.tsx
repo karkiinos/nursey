@@ -2,6 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { PRICING, useStudentProfile, type BillingCycle } from "@/lib/plans";
+import { openBillingPortal, startCheckout } from "@/lib/billing";
 
 const COMPARISON_ROWS = [
   ["Question style", "Generic recall trivia", "NCLEX-style clinical judgment (MC + SATA)"],
@@ -41,15 +42,22 @@ const FAQS = [
 
 export default function PricingPage() {
   const [cycle, setCycle] = useState<BillingCycle>("yearly");
-  const { isPro, update } = useStudentProfile();
+  const { isPro } = useStudentProfile();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
 
-  const choosePro = () => {
-    update({ plan: "pro", billingCycle: cycle });
+  const run = async (action: () => Promise<string | null>) => {
+    setBusy(true);
+    setError("");
+    const err = await action();
+    if (err) {
+      setError(err);
+      setBusy(false);
+    }
   };
-
-  const chooseFree = () => {
-    update({ plan: "free" });
-  };
+  const choosePro = () => run(() => startCheckout(cycle));
+  // Downgrading = cancelling in the Stripe billing portal.
+  const chooseFree = () => run(openBillingPortal);
 
   return (
     <div className="mx-auto max-w-4xl space-y-12 py-4">
@@ -131,7 +139,8 @@ export default function PricingPage() {
             ) : (
               <button
                 onClick={chooseFree}
-                className="w-full rounded-2xl btn-soft py-3 text-sm font-bold text-ink"
+                disabled={busy}
+                className="w-full rounded-2xl btn-soft py-3 text-sm font-bold text-ink disabled:opacity-50"
               >
                 Switch back to Starter
               </button>
@@ -178,12 +187,16 @@ export default function PricingPage() {
           </ul>
 
           <div className="mt-7 space-y-2">
+            {error && <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">{error}</p>}
             <button
-              onClick={choosePro}
-              className="btn-pink w-full rounded-2xl py-3 text-sm font-bold"
+              onClick={isPro ? chooseFree : choosePro}
+              disabled={busy}
+              className="btn-pink w-full rounded-2xl py-3 text-sm font-bold disabled:opacity-50"
             >
-              {isPro
-                ? "✨ Future RN Pro Active"
+              {busy
+                ? "One moment…"
+                : isPro
+                ? "✨ Future RN Pro Active · Manage billing"
                 : cycle === "yearly"
                   ? `Start Future RN Pro — $${PRICING.pro.priceYearlyTotal}/yr`
                   : `Start Future RN Pro — $${PRICING.pro.priceMonthly}/mo`}

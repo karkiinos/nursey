@@ -1,20 +1,46 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-// Optional lock for when Nursely is online: set APP_PASSWORD and the browser
-// asks for it once (any username). Without it, the app is open - fine on your own computer.
-export function middleware(req: NextRequest) {
+// Pages that need a real account (when Firebase is set up).
+// (/lecture and /quiz stay open so visitors can try the sample lecture; the AI routes check the account themselves.)
+const ACCOUNT_ROUTES = ["/calendar", "/library", "/review", "/cards", "/upload", "/account", "/folder"];
+
+export async function middleware(req: NextRequest) {
+  const path = req.nextUrl.pathname;
+
+  // Stripe calls the webhook directly; it proves itself with a signature, not the site password.
+  if (path === "/api/stripe/webhook") return NextResponse.next();
+
+  // Optional lock for when Nursely is online: set APP_PASSWORD and the browser
+  // asks for it once (any username). Without it, the app is open.
   const password = process.env.APP_PASSWORD;
-  if (!password) return NextResponse.next();
-  const header = req.headers.get("authorization") || "";
-  const [scheme, encoded] = header.split(" ");
-  if (scheme === "Basic" && encoded) {
-    const pass = atob(encoded).split(":").slice(1).join(":");
-    if (pass === password) return NextResponse.next();
+  if (password) {
+    const header = req.headers.get("authorization") || "";
+    const [scheme, encoded] = header.split(" ");
+    const pass = scheme === "Basic" && encoded ? atob(encoded).split(":").slice(1).join(":") : null;
+    if (pass !== password) {
+      return new NextResponse("Password required", {
+        status: 401,
+        headers: { "WWW-Authenticate": 'Basic realm="Nursely"' },
+      });
+    }
   }
-  return new NextResponse("Password required", {
-    status: 401,
-    headers: { "WWW-Authenticate": 'Basic realm="Nursely"' },
-  });
+
+  if (!process.env.NEXT_PUBLIC_FIREBASE_API_KEY) return NextResponse.next();
+
+  // The middleware can't run Firebase's server library, so it only checks that the login cookie
+  // is there. Every server route that matters checks the cookie properly (src/lib/account.ts).
+  const signedIn = Boolean(req.cookies.get("__session")?.value);
+
+  const needsAccount = ACCOUNT_ROUTES.some((r) => path === r || path.startsWith(r + "/"));
+  if (needsAccount && !signedIn) {
+    const login = req.nextUrl.clone();
+    login.pathname = "/login";
+    login.search = `?next=${encodeURIComponent(path + req.nextUrl.search)}`;
+    return NextResponse.redirect(login);
+  }
+  return NextResponse.next();
 }
 
-export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"] };
+export const config = {
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|svg|webp|ico|txt|xml|webmanifest)$).*)"],
+};

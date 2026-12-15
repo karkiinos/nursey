@@ -5,7 +5,7 @@ import type { Guide, GenQuestion, GenCard } from "./schemas";
 import { SAMPLE_CARDS, SAMPLE_GUIDE, SAMPLE_LECTURE_NOTES, SAMPLE_QUESTIONS } from "./demo";
 
 // Stored locally in IndexedDB (Dexie) for instant offline-capable studying.
-// Ready to sync with a cloud backend (e.g. Supabase) once accounts & AI go live.
+// Ready to sync with a cloud backend (e.g. Firestore) once accounts & AI go live.
 
 export interface Lecture {
   id: string;
@@ -197,6 +197,9 @@ export async function deleteLecture(id: string) {
   await db.transaction("rw", [db.lectures, db.files, db.questions, db.cards, db.chats, db.learnProgress], async () => {
     await db.lectures.delete(id);
     await db.files.where({ lectureId: id }).delete();
+    // "Ask about this question" chats are stored under "quiz-q:<questionId>".
+    const questionIds = await db.questions.where({ lectureId: id }).primaryKeys();
+    await db.chats.where("lectureId").anyOf(questionIds.map((q) => `quiz-q:${q}`)).delete();
     await db.questions.where({ lectureId: id }).delete();
     await db.cards.where({ lectureId: id }).delete();
     await db.chats.where({ lectureId: id }).delete();

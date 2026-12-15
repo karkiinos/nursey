@@ -343,7 +343,11 @@ export function Tutor({ lecture }: { lecture: Lecture }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ notes: lecture.notes, messages: history.slice(-20).map((m) => ({ role: m.role, content: m.content })) }),
       });
-      if (!res.ok || !res.body) {
+      if ([401, 402, 429, 503].includes(res.status)) {
+        // Not logged in, out of tutor messages, or rate-limited: say so instead of a canned reply.
+        const data = await res.json().catch(() => ({}));
+        out = `⚠️ ${data.error || "The tutor isn't available right now. Please try again."}`;
+      } else if (!res.ok || !res.body) {
         // Preview Mode graceful fallback while AI is unplugged.
         out = buildPreviewTutorReply(text, lecture.title);
       } else {
