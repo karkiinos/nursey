@@ -4,21 +4,39 @@ export default function PrivacyPage() {
   return (
     <div className="card-cute mx-auto max-w-3xl space-y-4 rounded-3xl p-7 text-sm leading-relaxed text-ink-soft">
       <h1 className="font-display text-4xl font-extrabold text-ink">Privacy Policy</h1>
-      <p className="text-xs text-ink-mute">Effective Date: Launch Draft · Nursely</p>
+      <p className="text-xs text-ink-mute">Effective December 14, 2026 · Nursely</p>
+      <p>This page explains what Nursely stores, where it goes, and what stays on your device.</p>
+      <h2 className="font-bold text-brand-900">1. What stays on your device</h2>
       <p>
-        Your lecture slides, personal notes, quiz scores, and flashcards belong to you.
+        Your lectures, notes, study guides, flashcards, quizzes and scores are saved in your own browser, not in your Nursely account. They do not follow you to another device, and clearing your browser data deletes them.
       </p>
-      <h2 className="font-bold text-brand-900">1. Local-First Storage</h2>
+      <h2 className="font-bold text-brand-900">2. What we store in your account</h2>
       <p>
-        In the current preview build, your lectures, notes, flashcards, and quiz attempts are stored directly in your browser (IndexedDB). When cloud sync is enabled, study data is stored privately under your student account.
+        We store your email address, your plan and subscription status, and how much of your monthly allowance you have used. If you sign in with Google, we also receive basic profile details such as your name. Accounts and logins run on Google Firebase.
       </p>
-      <h2 className="font-bold text-brand-900">2. Private Quiz Scores</h2>
+      <h2 className="font-bold text-brand-900">3. What is sent to the AI</h2>
       <p>
-        When you share a quiz link with nursing classmates, only the questions and rationales are shared — your scores and study history remain private.
+        When you upload a lecture, make a quiz, guide or flashcards, or ask the tutor a question, your lecture content and your messages are sent through our server to Anthropic, the company behind the Claude AI, to create the result. We do not save that content in your Nursely account.
       </p>
-      <h2 className="font-bold text-brand-900">3. No Patient Data</h2>
+      <h2 className="font-bold text-brand-900">4. Payments</h2>
       <p>
-        Please do not upload patient charts, clinical shift sheets with identifiers, or any HIPAA-protected information.
+        Stripe handles payments. Your card details go directly to Stripe, and Nursely never sees or stores your full card number.
+      </p>
+      <h2 className="font-bold text-brand-900">5. Shared quizzes</h2>
+      <p>
+        A quiz share link contains the questions, answers and explanations. Anyone with the link can open it. Your scores and study history are not included.
+      </p>
+      <h2 className="font-bold text-brand-900">6. Cookies and hosting</h2>
+      <p>
+        We use a login cookie to keep you signed in. Nursely is hosted on Vercel, which, like most hosts, processes technical details such as IP addresses to run the site.
+      </p>
+      <h2 className="font-bold text-brand-900">7. No selling of your data</h2>
+      <p>
+        We do not sell your personal information. We share it only with the services named on this page, so that Nursely works, or when the law requires it.
+      </p>
+      <h2 className="font-bold text-brand-900">8. No patient data</h2>
+      <p>
+        Do not upload patient charts, clinical sheets with identifiers, or any other information that could identify a patient.
       </p>
       <div className="pt-2">
         <Link href="/" className="font-bold text-brand-700 hover:underline">← Back to Nursely</Link>
