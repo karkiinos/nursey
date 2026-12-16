@@ -1,15 +1,11 @@
 "use client";
 import StudyBear from "@/components/StudyBear";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  createUserWithEmailAndPassword,
   getRedirectResult,
   GoogleAuthProvider,
-  sendEmailVerification,
-  sendPasswordResetEmail,
-  signInWithEmailAndPassword,
   signInWithPopup,
   signInWithRedirect,
   signOut as firebaseSignOut,
@@ -44,35 +40,27 @@ function runningStandalone() {
   );
 }
 
-/** Where Firebase's "confirm email" and "reset password" pages send the student afterwards. */
-function loginLink() {
-  return { url: `${window.location.origin}/login?next=${encodeURIComponent(nextPath())}` };
+/**
+ * The browser built into TikTok, Instagram, etc. Google refuses to log anyone in there, so those
+ * visitors are asked to open Nursely in their real browser instead.
+ */
+function insideAnotherApp() {
+  return /TikTok|musical_ly|Bytedance|BytedanceWebview|Instagram|FBAN|FBAV|FB_IAB|Snapchat|Pinterest\/|LinkedInApp|Twitter for|; wv\)/i.test(navigator.userAgent);
 }
+const neverChanges = () => () => {};
 
 /** Firebase error codes in plain words. Returns "" for ones to ignore (e.g. the Google popup was closed). */
 function friendlyError(err: unknown): string {
   const code = (err as { code?: string })?.code ?? "";
   switch (code) {
-    case "auth/invalid-credential":
-    case "auth/wrong-password":
-    case "auth/user-not-found":
-      return "That email and password don't match. Try again or reset your password.";
-    case "auth/email-already-in-use":
-      return "There's already an account with that email. Log in instead.";
-    case "auth/invalid-email":
-      return "Please enter a valid email address.";
-    case "auth/weak-password":
-      return "Please pick a stronger password (at least 6 characters).";
     case "auth/too-many-requests":
       return "Too many tries. Please wait a few minutes and try again.";
     case "auth/network-request-failed":
       return "No connection. Check your internet and try again.";
     case "auth/operation-not-allowed":
-      return "That sign-in method isn't switched on yet. Please use another one for now.";
+      return "Google login isn't switched on right now. Please try again soon.";
     case "auth/popup-blocked":
       return "Your browser blocked the Google window. Allow pop-ups for this site and try again.";
-    case "auth/account-exists-with-different-credential":
-      return "That email already has an account with a password. Log in with your email instead.";
     case "auth/popup-closed-by-user":
     case "auth/cancelled-popup-request":
     case "auth/redirect-cancelled-by-user":
@@ -85,10 +73,8 @@ function friendlyError(err: unknown): string {
 export default function AuthCard({ initialMode }: { initialMode: "login" | "signup" }) {
   const router = useRouter();
   const [mode, setMode] = useState<"login" | "signup">(initialMode);
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [showPw, setShowPw] = useState(false);
-  const [notice, setNotice] = useState("");
+  const inApp = useSyncExternalStore(neverChanges, insideAnotherApp, () => false);
+  const [copied, setCopied] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -97,12 +83,7 @@ export default function AuthCard({ initialMode }: { initialMode: "login" | "sign
     const auth = firebaseAuth();
     const res = await startServerSession();
     if (!res.ok) {
-      if (res.code === "email_unverified" && auth.currentUser) {
-        await sendEmailVerification(auth.currentUser, loginLink()).catch(() => {});
-        setNotice(`Please confirm your email first. We just sent a new link to ${userEmail}.`);
-      } else {
-        setError(res.error || "Couldn't log you in. Please try again.");
-      }
+      setError(res.error || "Couldn't log you in. Please try again.");
       await firebaseSignOut(auth).catch(() => {});
       return;
     }
@@ -117,43 +98,6 @@ export default function AuthCard({ initialMode }: { initialMode: "login" | "sign
     await refreshAccount();
     router.push(nextPath());
     router.refresh();
-  };
-
-  const onSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError("");
-    setNotice("");
-    const trimmedEmail = email.trim();
-    if (!firebaseConfigured) {
-      setError("Accounts aren't switched on yet. Please try again soon.");
-      return;
-    }
-    if (!trimmedEmail || !trimmedEmail.includes("@")) {
-      setError("Please enter a valid email address.");
-      return;
-    }
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters.");
-      return;
-    }
-    setBusy(true);
-    const auth = firebaseAuth();
-    try {
-      if (mode === "signup") {
-        const { user } = await createUserWithEmailAndPassword(auth, trimmedEmail, password);
-        await sendEmailVerification(user, loginLink());
-        await firebaseSignOut(auth);
-        setMode("login");
-        setNotice(`Almost there! We sent a confirmation link to ${trimmedEmail}. Open it, then log in here.`);
-      } else {
-        await signInWithEmailAndPassword(auth, trimmedEmail, password);
-        await finishAuth(trimmedEmail);
-      }
-    } catch (err) {
-      setError(friendlyError(err));
-    } finally {
-      setBusy(false);
-    }
   };
 
   // Back from Google after a redirect login (home-screen app, or the popup was blocked): finish logging in.
@@ -187,7 +131,6 @@ export default function AuthCard({ initialMode }: { initialMode: "login" | "sign
   // "Continue with Google": pick your Gmail and you're in. New students get an account on the spot.
   const onGoogle = async () => {
     setError("");
-    setNotice("");
     if (!firebaseConfigured) {
       setError("Accounts aren't switched on yet. Please try again soon.");
       return;
@@ -218,29 +161,12 @@ export default function AuthCard({ initialMode }: { initialMode: "login" | "sign
     setBusy(false);
   };
 
-  const onForgot = async () => {
-    setError("");
-    setNotice("");
-    const trimmedEmail = email.trim();
-    if (!trimmedEmail.includes("@")) {
-      setError("Type your email above first, then tap Forgot password.");
-      return;
-    }
-    if (!firebaseConfigured) {
-      setError("Accounts aren't switched on yet. Please try again soon.");
-      return;
-    }
-    setBusy(true);
+  const copyLink = async () => {
     try {
-      await sendPasswordResetEmail(firebaseAuth(), trimmedEmail, loginLink());
-      setNotice(`If there's an account for ${trimmedEmail}, a password reset link is on its way.`);
-    } catch (err) {
-      const code = (err as { code?: string })?.code;
-      // Don't reveal whether an account exists.
-      if (code === "auth/user-not-found") setNotice(`If there's an account for ${trimmedEmail}, a password reset link is on its way.`);
-      else setError(friendlyError(err));
-    } finally {
-      setBusy(false);
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+    } catch {
+      setError("Couldn't copy the link. Type www.nursely.me into your browser instead.");
     }
   };
 
@@ -264,6 +190,18 @@ export default function AuthCard({ initialMode }: { initialMode: "login" | "sign
           </p>
         </div>
 
+        {inApp && (
+          <div className="mt-6 rounded-2xl bg-brand-50 px-4 py-3 text-center text-sm text-brand-800">
+            <p className="font-bold">Open Nursely in your browser to log in</p>
+            <p className="mt-1 text-xs leading-relaxed">
+              Google doesn&apos;t allow logins inside this app. Tap the menu (••• or share) and choose &quot;Open in browser&quot;, or copy the link and paste it into Safari or Chrome.
+            </p>
+            <button type="button" onClick={copyLink} className="btn-pink mt-3 rounded-full px-5 py-2 text-xs font-bold">
+              {copied ? "Link copied" : "Copy link"}
+            </button>
+          </div>
+        )}
+
         <button
           type="button"
           onClick={onGoogle}
@@ -276,98 +214,35 @@ export default function AuthCard({ initialMode }: { initialMode: "login" | "sign
             <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z" />
             <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
           </svg>
-          Continue with Google
+          {busy ? "One moment…" : "Continue with Google"}
         </button>
 
-        <div className="my-5 flex items-center gap-3 text-[11px] font-bold uppercase tracking-wider text-ink-mute">
-          <span className="h-px flex-1 bg-line" />
-          or use email
-          <span className="h-px flex-1 bg-line" />
-        </div>
+        {error && <p role="alert" className="mt-4 rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">{error}</p>}
 
-        <form onSubmit={onSubmit} className="space-y-4">
-          <label className="block">
-            <span className="text-sm font-semibold text-ink">Email</span>
-            <input
-              type="text"
-              inputMode="email"
-              required
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@email.com"
-              className="mt-1.5 w-full rounded-xl border border-brand-200 bg-white px-3.5 py-2.5 text-sm text-brand-950 placeholder:text-ink-mute focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
-            />
-          </label>
+        {!isSignup && (
+          <p className="mt-4 text-center text-xs leading-relaxed text-ink-soft">
+            Used a password before? Continue with Google using the same email address.
+          </p>
+        )}
 
-          <label className="block">
-            <span className="text-sm font-semibold text-ink">Password</span>
-            <div className="relative mt-1.5">
-              <input
-                type={showPw ? "text" : "password"}
-                required
-                autoComplete={isSignup ? "new-password" : "current-password"}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder={isSignup ? "At least 6 characters" : "Your password"}
-                className="w-full rounded-xl border border-brand-200 bg-brand-50/40 px-3.5 py-2.5 pr-11 text-sm text-brand-950 placeholder:text-ink-mute focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPw(!showPw)}
-                className="absolute inset-y-0 right-2.5 my-auto px-1.5 text-xs font-semibold text-ink-mute hover:text-brand-700"
-                aria-label={showPw ? "Hide password" : "Show password"}
-              >
-                {showPw ? "Hide" : "Show"}
-              </button>
-            </div>
-          </label>
-
-          {!isSignup && (
-            <div className="text-right">
-              <button
-                type="button"
-                onClick={onForgot}
-                className="text-xs font-semibold text-brand-600 hover:underline"
-              >
-                Forgot password?
-              </button>
-            </div>
-          )}
-
-          {notice && <p className="rounded-xl bg-brand-50 px-3 py-2 text-xs text-brand-800">{notice}</p>}
-
-          {error && <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">{error}</p>}
-
-          <button
-            type="submit"
-            disabled={busy}
-            className="btn-pink w-full rounded-full py-3 text-sm font-bold disabled:opacity-50"
-          >
-            {busy ? "One moment…" : isSignup ? "Create account" : "Log in"}
-          </button>
-
-          {isSignup && (
-            <p className="text-center text-[11px] leading-relaxed text-ink-mute">
-              By creating an account, you agree to our{" "}
-              <Link href="/terms" className="underline hover:text-brand-700">Terms of Service</Link> and{" "}
-              <Link href="/privacy" className="underline hover:text-brand-700">Privacy Policy</Link>.
-            </p>
-          )}
-        </form>
+        <p className="mt-4 text-center text-[11px] leading-relaxed text-ink-mute">
+          By continuing, you agree to our{" "}
+          <Link href="/terms" className="underline hover:text-brand-700">Terms of Service</Link> and{" "}
+          <Link href="/privacy" className="underline hover:text-brand-700">Privacy Policy</Link>.
+        </p>
 
         <div className="mt-6 border-t border-brand-100 pt-5 text-center text-sm text-ink-soft">
           {isSignup ? (
             <>
               Already have an account?{" "}
-              <button type="button" onClick={() => { setMode("login"); setNotice(""); setError(""); }} className="font-bold text-brand-700 hover:underline">
+              <button type="button" onClick={() => { setMode("login"); setError(""); }} className="font-bold text-brand-700 hover:underline">
                 Log in
               </button>
             </>
           ) : (
             <>
               Don&apos;t have an account?{" "}
-              <button type="button" onClick={() => { setMode("signup"); setNotice(""); setError(""); }} className="font-bold text-brand-700 hover:underline">
+              <button type="button" onClick={() => { setMode("signup"); setError(""); }} className="font-bold text-brand-700 hover:underline">
                 Sign up
               </button>
             </>
