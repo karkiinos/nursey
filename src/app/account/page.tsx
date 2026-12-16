@@ -24,7 +24,10 @@ export default function SettingsPage() {
 
   const [selectedCycle, setSelectedCycle] = useState<BillingCycle>(profile.billingCycle || "yearly");
   const [editingProfile, setEditingProfile] = useState(false);
-  const [name, setName] = useState(profile.name);
+  // null = not being edited, so the box shows the saved name.
+  const [nameDraft, setNameDraft] = useState<string | null>(null);
+  const [nameSaved, setNameSaved] = useState(false);
+  const savedName = profile.name === "Future RN" ? "" : profile.name;
   const [school, setSchool] = useState(profile.school);
   const [program, setProgram] = useState<StudentProfile["program"]>(profile.program);
   const [gradYear, setGradYear] = useState(profile.gradYear);
@@ -115,10 +118,16 @@ export default function SettingsPage() {
 
   const initial = (profile.name || profile.email || "N").trim().charAt(0).toUpperCase();
 
+  const saveName = (e: React.FormEvent) => {
+    e.preventDefault();
+    update({ name: (nameDraft ?? savedName).trim() || "Future RN" });
+    setNameDraft(null);
+    setNameSaved(true);
+  };
+
   const saveProfile = (e: React.FormEvent) => {
     e.preventDefault();
     update({
-      name: name.trim() || "Future RN",
       school: school.trim(),
       program,
       gradYear: gradYear.trim() || "2027",
@@ -133,6 +142,29 @@ export default function SettingsPage() {
         <h1 className="font-display text-2xl font-extrabold text-ink sm:text-3xl">Settings</h1>
         <p className="mt-0.5 text-sm text-ink-soft">Manage your profile, colours and subscription.</p>
       </div>
+
+      <section className="card-cute rounded-3xl p-6">
+        <h2 className="font-display text-lg font-extrabold text-ink">Your name</h2>
+        <p className="text-xs text-ink-soft">Used to greet you, and shown on quizzes you share. Saved on this device.</p>
+        <form onSubmit={saveName} className="mt-3 flex max-w-lg gap-2">
+          <input
+            value={nameDraft ?? savedName}
+            onChange={(e) => {
+              setNameDraft(e.target.value);
+              setNameSaved(false);
+            }}
+            aria-label="Your name"
+            placeholder="Type your name"
+            autoComplete="name"
+            maxLength={60}
+            className="min-w-0 flex-1 rounded-xl border border-brand-200 bg-white px-3 py-2 text-sm"
+          />
+          <button type="submit" disabled={nameDraft === null || nameDraft.trim() === savedName} className="btn-pink rounded-full px-5 py-2 text-sm font-bold disabled:opacity-50">
+            Save
+          </button>
+        </form>
+        <p role="status" className="mt-2 text-xs font-semibold text-brand-700 empty:hidden">{nameSaved ? "Name saved 💗" : ""}</p>
+      </section>
 
       {/* 2-Column Settings Body */}
       <div className="grid items-start gap-5 lg:grid-cols-[18.5rem_minmax(0,1fr)]">
@@ -150,12 +182,6 @@ export default function SettingsPage() {
 
             {editingProfile ? (
               <form onSubmit={saveProfile} className="mt-5 space-y-2.5 text-xs">
-                <input
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Name"
-                  className="w-full rounded-xl border border-brand-200 bg-white px-3 py-2"
-                />
                 <input
                   value={school}
                   onChange={(e) => setSchool(e.target.value)}
@@ -204,7 +230,6 @@ export default function SettingsPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    setName(profile.name);
                     setSchool(profile.school);
                     setProgram(profile.program);
                     setGradYear(profile.gradYear);
