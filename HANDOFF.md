@@ -132,3 +132,13 @@ Only `src/lib/ai.ts` and `src/app/api/chat/route.ts` call Claude. To use Google'
 - **Stream crash fixed:** closing the tab mid-answer made `/api/chat` and `/api/fullguide` throw an unhandled "Controller is already closed" error. Both now use `streamResponse()` in `ai.ts`.
 - **How it was tested:** the production build against the Firebase emulators and a fake Claude, in real Chrome: the concurrency cap (20 at once), cancelled streams, upload ids and refunds, the Dexie v5 update on a copy of the live schema, small and 8 MB uploads, the full guide in two tabs, login redirects, logout with removal, and Delete account.
 - **Still not tested:** Delete account with a real Stripe subscription, Google login from an iPhone home-screen app, and Listen on a phone.
+
+## My bear and the daily crate (December 16, 2026)
+
+- New mascot and 29 wearable items, all modelled by `scripts/build-bear.py` (headless Blender 5.x). To change or add one:
+  edit that script and `ITEMS` in `src/lib/bear.ts`, then run
+  `blender --background --factory-startup --python scripts/build-bear.py -- --export --renders DIR` and
+  `python scripts/pack-bear-art.py DIR`. Item ids must match in both files.
+- `/closet` ("My bear") dresses it. One free crate per day in the student's time zone, never a duplicate.
+  The server picks the prize (`/api/bear`) and saves it in `users/{uid}.bear`. Crates can't be bought.
+- `StudyBear plain` is the standard bear for public pages; everywhere else it shows the student's own.

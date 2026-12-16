@@ -1,4 +1,5 @@
 "use client";
+import { useBear } from "@/lib/useBear";
 import { localDay } from "@/lib/dates";
 import { useEffect, useState } from "react";
 import { ArrowRight, CalendarDays, Check, Plus, X } from "lucide-react";
@@ -51,6 +52,7 @@ function findDate(line: string): string | null {
 export default function TodayPage() {
   const router = useRouter();
   const { profile, isPro, update, hydrated } = useStudentProfile();
+  const { crateReady } = useBear();
   const exams = useLiveQuery(() => db.exams.orderBy("examDate").toArray(), []);
   const lectures = useLiveQuery(async () => (await db.lectures.orderBy("createdAt").reverse().toArray()).filter((l) => l.status === "ready"), []);
 
@@ -410,6 +412,17 @@ export default function TodayPage() {
         </div>
 
         <div className="daily-side space-y-6">
+          {crateReady && (
+            <Link href="/closet" className="card-cute crate-today">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/bear/crate-closed.webp" alt="" width={480} height={480} />
+              <span>
+                <strong>Your daily crate is ready!</strong>
+                Open it to dress up your bear
+              </span>
+              <ArrowRight size={18} />
+            </Link>
+          )}
           <section className="card-cute">
             <h2 className="flex items-center gap-2.5"><StudyToy name="calendar" size={40} />This week</h2>
             <div className="week-days">

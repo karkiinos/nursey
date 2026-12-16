@@ -1,4 +1,5 @@
 "use client";
+import { forgetBear } from "./useBear";
 import { useEffect, useRef } from "react";
 import type { BillingCycle } from "./plans";
 import { refreshAccount } from "./plans";
@@ -55,5 +56,6 @@ export function useResetOnBackForward(reset: () => void) {
 export async function signOut() {
   await endServerSession();
   if (firebaseConfigured) await firebaseAuth().signOut().catch(() => {});
+  forgetBear();
   await refreshAccount();
 }

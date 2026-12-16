@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
 import { after } from "next/server";
 import { FieldPath, FieldValue, Timestamp } from "firebase-admin/firestore";
+import type { BearState } from "./bear";
 import { adminAuth, adminDb, firebaseConfigured, SESSION_COOKIE } from "./firebase/admin";
 
 export type Plan = "free" | "pro";
@@ -37,6 +38,8 @@ export interface Profile {
   unlimited?: boolean;
   /** Wrong testing codes entered. */
   codeTries?: number;
+  /** Their bear: outfit, collected items and the last crate day (src/lib/bear.ts). */
+  bear?: BearState;
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }

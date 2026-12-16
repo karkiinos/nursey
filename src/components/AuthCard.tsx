@@ -179,7 +179,7 @@ export default function AuthCard({ initialMode }: { initialMode: "login" | "sign
       </Link>
       <div className="card-cute w-full max-w-[455px] rounded-[2rem] p-7 sm:p-9">
         <div className="text-center">
-          <StudyBear className="mx-auto mb-4 w-28" />
+          <StudyBear plain className="mx-auto mb-4 w-28" />
           <h1 className="text-3xl font-bold tracking-[-0.05em] text-ink">
             {isSignup ? "Create your account" : "Welcome back"}
           </h1>

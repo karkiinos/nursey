@@ -353,7 +353,7 @@ export default function FrontPage() {
       <main>
         <StudyPreview />
         <section className="student-band shell reveal">
-          <StudyBear className="mascot" />
+          <StudyBear plain className="mascot" />
           <div>
             <h2>Built with nursing students, not for a pitch deck.</h2>
             <p>

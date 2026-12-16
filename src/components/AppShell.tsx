@@ -1,4 +1,5 @@
 "use client";
+import { useBear } from "@/lib/useBear";
 import StudyDialog from "@/components/StudyDialog";
 import { useEffect, useState } from "react";
 import {
@@ -31,7 +32,13 @@ const WORKSPACE_ROUTES = [
   "/quiz",
   "/account",
   "/folder",
+  "/closet",
 ];
+
+/** Only drawn inside the workspace, so public pages never ask for a bear. */
+function CrateBadge() {
+  return useBear().crateReady ? <small className="crate-badge" title="Your daily crate is ready">1<span className="sr-only"> crate ready</span></small> : null;
+}
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
@@ -107,6 +114,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       { href: "/library", label: "Library", icon: "books" },
       { href: "/review", label: "Exam review", icon: "target" },
       { href: "/cards", label: "Flashcards", icon: "cards" },
+      { href: "/closet", label: "My bear", icon: "bear" },
     ] as const;
 
     const closeMenu = () => setMobileOpen(false);
@@ -156,9 +164,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                   aria-label={item.label}
                   aria-current={active ? "page" : undefined}
                 >
-                  <StudyToy name={item.icon} size={34} />
+                  {item.icon === "bear" ? <span aria-hidden className="study-toy bear-face" /> : <StudyToy name={item.icon} size={34} />}
                   {!narrow && item.label}
                   {!narrow && item.href === "/review" && profile.plan !== "pro" && <small>Pro</small>}
+                  {item.href === "/closet" && <CrateBadge />}
                 </Link>
               );
             })}
@@ -271,6 +280,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 </button>
               </div>
               <ul className="mt-4 space-y-3 text-sm text-ink-soft">
+                <li className="tile tile-peach">
+                  <div className="font-extrabold text-ink">🐻 Dress up your bear</div>
+                  <div className="text-xs">
+                    Open a free crate every day, collect cute items and style your study buddy in My bear.
+                  </div>
+                </li>
                 <li className="tile tile-mint">
                   <div className="font-extrabold text-ink">🌸 Learn Mode (Beta)</div>
                   <div className="text-xs">
