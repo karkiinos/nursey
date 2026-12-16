@@ -25,7 +25,11 @@ export interface Lecture {
   readParts?: { total: number; notes: Record<number, string>; sig?: string; uploadId?: string };
   notes: string; // transcribed Markdown with [Slide N] markers - the single source of truth
   guide?: Guide;
+  /** "writing" until the first set of questions is complete (survives a closed tab, so a retry knows to finish it). */
+  firstQuiz?: "writing";
   myNotes?: string; // her own notes
+  /** Text she highlighted while studying, oldest first. */
+  highlights?: Highlight[];
   photoCount: number;
   /** Long-form study guide (Markdown) covering every slide; written on demand. */
   fullGuide?: string;
@@ -46,6 +50,15 @@ export interface Folder {
   guideError?: string;
   /** Lecture ids the class guide was written from (to spot new lectures added since). */
   guideLectureIds?: string[];
+}
+
+export interface Highlight {
+  id: string;
+  text: string;
+  note?: string;
+  /** Where she was reading, e.g. "Study guide". */
+  from: string;
+  at: number;
 }
 
 export interface StoredFile {
@@ -77,8 +90,8 @@ export interface Attempt {
   finishedAt?: number;
   /** Set when the quiz was started from a class folder (back links return there). */
   folderId?: string;
-  /** Present while the quiz's questions are still being written (in the background). */
-  build?: { lectureId: string; count: number; sataCount: number; focus?: string; topics?: string[]; error?: string };
+  /** Present while the quiz's questions are still being written (in the background). questionIds fills up as they arrive. */
+  build?: { lectureId: string; count: number; sataCount: number; focus?: string; topics?: string[]; fromNotes?: boolean; error?: string };
 }
 
 export interface Card extends GenCard {
@@ -90,6 +103,10 @@ export interface Card extends GenCard {
   ease: number;
   reps: number;
   lapses: number;
+  /** Her own note on this card. */
+  note?: string;
+  /** True when she wrote the card herself. */
+  mine?: boolean;
 }
 
 export interface ChatMsg {
@@ -222,6 +239,34 @@ db.version(5).upgrade(async (tx) => {
 });
 
 export const uid = () => crypto.randomUUID();
+
+/** Changes the saved highlights in one step, so two quick edits can't overwrite each other. */
+async function editHighlights(lectureId: string, change: (list: Highlight[]) => Highlight[]) {
+  await db.lectures.where("id").equals(lectureId).modify((l) => {
+    l.highlights = change(l.highlights ?? []);
+  });
+}
+
+export async function addHighlight(lectureId: string, text: string, from: string) {
+  await editHighlights(lectureId, (list) => (list.some((h) => h.text === text) ? list : [...list, { id: uid(), text, from, at: Date.now() }]));
+}
+
+export async function updateHighlight(lectureId: string, id: string, note: string) {
+  await editHighlights(lectureId, (list) => list.map((h) => (h.id === id ? { ...h, note: note.trim() || undefined } : h)));
+}
+
+export async function deleteHighlight(lectureId: string, id: string) {
+  await editHighlights(lectureId, (list) => list.filter((h) => h.id !== id));
+}
+
+/** A flashcard she wrote herself. It joins the lecture's deck and is due right away. */
+export async function addOwnCard(lectureId: string, front: string, back: string) {
+  const now = Date.now();
+  await db.cards.add({
+    id: uid(), lectureId, front: front.trim(), back: back.trim(), topic: "My cards", source: "Made by you",
+    createdAt: now, due: now, interval: 0, ease: 2.5, reps: 0, lapses: 0, mine: true,
+  });
+}
 
 export async function createFolder(name: string) {
   const id = uid();

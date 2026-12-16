@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, uid, topicStats, type Attempt, type Lecture, type StoredFile } from "@/lib/db";
-import { addPhotos } from "@/lib/client";
+import { addPhotos, studentNotes } from "@/lib/client";
 import { startQuiz, startMissed, weakTopics } from "@/lib/study";
 import { useStudentProfile, type GateFeature } from "@/lib/plans";
 import { Md } from "./Source";
@@ -39,6 +39,7 @@ export function QuizSetup({ lecture }: { lecture: Lecture }) {
     return [...last.entries()].filter(([q, ok]) => !ok && !flagged.has(q)).length;
   }, [lecture.id]);
   const allTopics = lecture.guide?.topics.map((t) => t.name) || [];
+  const hasNotes = useLiveQuery(async () => !!(await studentNotes(lecture.id)), [lecture.id]) ?? false;
 
   const run = async (label: string, fn: () => Promise<string>) => {
     setBusy(label);
@@ -154,6 +155,15 @@ export function QuizSetup({ lecture }: { lecture: Lecture }) {
         </button>
 
         <button
+          disabled={!!busy || !hasNotes}
+          onClick={() => run("notes", () => startQuiz(lecture.id, 5, 1, { fromNotes: true }))}
+          className="card-cute w-full rounded-3xl p-4 text-left transition hover:border-brand-300 disabled:opacity-50"
+        >
+          <div className="font-bold text-brand-900">📝 Quiz me on my notes</div>
+          <div className="text-xs text-ink-soft">{hasNotes ? "5 new questions on what you wrote and highlighted" : "Write or highlight something first"}</div>
+        </button>
+
+        <button
           disabled={!!busy}
           onClick={() => {
             if (!isPro) {
@@ -216,7 +226,7 @@ export function InProgressQuizzes({ attempts }: { attempts: Attempt[] }) {
         {attempts.slice(0, 5).map((a) => {
           const answered = Object.keys(a.answers).length;
           const total = a.build ? a.build.count : a.questionIds.length;
-          const status = a.build ? (a.build.error ? "Couldn't finish building" : "Still writing questions…") : `${answered} of ${total} answered`;
+          const status = a.build ? (a.build.error ? "Couldn't finish building" : a.questionIds.length ? `${answered} of ${total} answered · more on the way` : "Still writing questions…") : `${answered} of ${total} answered`;
           return (
             <li key={a.id} className="flex items-center gap-3 rounded-2xl border-[1.5px] border-line bg-white px-3 py-2.5">
               <div className="min-w-0 flex-1">
@@ -225,14 +235,14 @@ export function InProgressQuizzes({ attempts }: { attempts: Attempt[] }) {
                   {a.build && !a.build.error && <span className="bounce-dot inline-block text-brand-500">●</span>}
                   {status} · {new Date(a.startedAt).toLocaleDateString()}
                 </div>
-                {!a.build && total > 0 && (
+                {a.questionIds.length > 0 && total > 0 && (
                   <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-brand-50">
                     <div className="h-full rounded-full bg-brand-300" style={{ width: `${(answered / total) * 100}%` }} />
                   </div>
                 )}
               </div>
               <Link href={`/quiz/${a.id}`} className="btn-pink shrink-0 rounded-full px-4 py-1.5 text-xs">
-                {a.build ? "View" : "Continue"}
+                {a.questionIds.length ? "Continue" : "View"}
               </Link>
               <button
                 onClick={() => {
@@ -435,50 +445,6 @@ function Bubble({ role, text }: { role: string; text: string }) {
 }
 
 // ---------------------------------------------------------------- My notes
-export function MyNotes({ lecture }: { lecture: Lecture }) {
-  const [text, setText] = useState(lecture.myNotes || "");
-  const [saved, setSaved] = useState(true);
-  // The newest text not yet saved (null = all saved), so leaving the tab mid-typing still saves it.
-  const unsaved = useRef<string | null>(null);
-  useEffect(() => {
-    if (saved) return;
-    const t = setTimeout(async () => {
-      await db.lectures.update(lecture.id, { myNotes: text });
-      // Only "Saved" if she didn't type more while this was saving.
-      if (unsaved.current === text) {
-        unsaved.current = null;
-        setSaved(true);
-      }
-    }, 600);
-    return () => clearTimeout(t);
-  }, [text, saved, lecture.id]);
-  useEffect(() => {
-    const latest = unsaved;
-    return () => {
-      if (latest.current !== null) void db.lectures.update(lecture.id, { myNotes: latest.current });
-    };
-  }, [lecture.id]);
-  return (
-    <div className="card-cute rounded-3xl p-5">
-      <div className="mb-2 flex justify-between text-sm">
-        <span className="font-bold text-brand-900">📝 Your nursing notes for this lecture</span>
-        <span className="text-xs text-ink-mute">{saved ? "Saved 💗" : "Saving…"}</span>
-      </div>
-      <textarea
-        value={text}
-        onChange={(e) => {
-          unsaved.current = e.target.value;
-          setText(e.target.value);
-          setSaved(false);
-        }}
-        placeholder="Type anything: what your professor hinted for the exam, mnemonics, clinical pearls…"
-        className="h-[55vh] w-full resize-none rounded-2xl border border-brand-200 bg-white p-3.5 text-sm leading-relaxed"
-      />
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------- Sources (files, photos, transcription)
 /**
  * File types safe to open in a new tab. Anything else (an SVG, HTML…) could run script on Nursely's
  * own address if opened, so it's downloaded instead.

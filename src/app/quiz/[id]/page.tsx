@@ -11,10 +11,13 @@ import { recordStudyActivity, useStudentProfile } from "@/lib/plans";
 import { encodeSharedQuiz } from "@/lib/share";
 import { Cited, SourceProvider } from "@/components/Source";
 import UpgradeModal from "@/components/UpgradeModal";
+import { Highlightable, QuizNotes } from "@/components/StudyNotes";
 import QuestionTutor from "@/components/QuestionTutor";
 import { EstimatedProgress, QUIZ_MESSAGES } from "@/components/Progress";
 
 const LETTERS = "ABCDEFGH";
+/** About how long the first few questions take to write and check. */
+const FIRST_QUESTIONS_MS = 60_000;
 
 export default function QuizPage({ params }: { params: Promise<{ id: string }> }) {
   return (
@@ -42,6 +45,8 @@ function Quiz({ id }: { id: string }) {
     if (attempt && questions && idx === 0 && !checked) {
       const firstOpen = questions.findIndex((q) => !(q.id in attempt.answers));
       if (firstOpen > 0) setIdx(firstOpen);
+      // Everything so far is answered and more are coming: wait for the next one.
+      if (firstOpen === -1 && questions.length && attempt.build) setIdx(questions.length);
       // Every question checked but she left before "See results": finish it and show the results.
       if (firstOpen === -1 && questions.length && !attempt.build && !attempt.finishedAt) {
         void db.attempts.update(attempt.id, { finishedAt: Date.now() });
@@ -51,13 +56,33 @@ function Quiz({ id }: { id: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attempt?.id, questions?.length]);
 
+  // The quiz page opens with the first questions while the rest are written. If the writing isn't running
+  // anywhere (e.g. the page was refreshed), pick it back up.
+  const buildError = attempt?.build?.error;
+  const building = !!attempt?.build;
+  useEffect(() => {
+    if (building && !buildError && !isBuildingQuiz(id)) void buildQuiz(id);
+  }, [id, building, buildError]);
+
+  // She was waiting for one more question, but the quiz turned out complete: show the results.
+  const waiting = !!questions?.length && idx >= questions.length;
+  const finished = !!attempt?.finishedAt;
+  useEffect(() => {
+    if (!waiting || building || finished) return;
+    void db.attempts.update(id, { finishedAt: Date.now() });
+    setShowReview(true);
+  }, [id, waiting, building, finished]);
+
   if (!attempt || !questions) return null;
-  if (attempt.build) return <BuildingQuiz attempt={attempt} />;
+  if (attempt.build && !attempt.finishedAt && idx >= questions.length) {
+    return <BuildingQuiz attempt={attempt} onFinish={questions.length ? () => void db.attempts.update(id, { finishedAt: Date.now(), build: undefined }) : undefined} />;
+  }
   const done = !!attempt.finishedAt;
   if (done || showReview) return <Results attemptId={id} questions={questions} onRetakeMissed={async () => router.push(`/quiz/${await startMissed(attempt.lectureIds, id, attempt.folderId)}`)} />;
 
   const q = questions[idx];
-  if (!q) return <p className="text-center text-ink-soft">This quiz has no questions.</p>;
+  if (!q) return waiting ? null : <p className="text-center text-ink-soft">This quiz has no questions.</p>;
+  const total = attempt.build ? Math.max(attempt.build.count, questions.length) : questions.length;
 
   const toggle = (i: number) => {
     if (checked) return;
@@ -75,7 +100,7 @@ function Quiz({ id }: { id: string }) {
   const next = async () => {
     setChecked(false);
     setSel([]);
-    if (idx + 1 >= questions.length) {
+    if (idx + 1 >= questions.length && !attempt.build) {
       await db.attempts.update(id, { finishedAt: Date.now() });
       setShowReview(true);
     } else setIdx(idx + 1);
@@ -90,20 +115,21 @@ function Quiz({ id }: { id: string }) {
   const right = isCorrect(q, sel);
 
   return (
-    <div className="mx-auto max-w-2xl pb-20 lg:grid lg:max-w-none lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-6 lg:pb-0">
+    <div className="mx-auto pb-20 max-lg:max-w-[48rem] lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(19rem,25%)] lg:items-start lg:gap-6 lg:pb-0">
       <div className="min-w-0">
       <div className="mb-3 flex items-center gap-3 text-sm text-ink-soft">
         <Link href={attempt.folderId ? `/folder/${attempt.folderId}` : `/lecture/${q.lectureId}`} className="font-bold hover:text-ink">
           ← {attempt.title}
         </Link>
         <span className="ml-auto shrink-0 whitespace-nowrap rounded-full border-[1.5px] border-line bg-white px-3 py-0.5 font-extrabold text-ink">
-          Q {idx + 1} / {questions.length}
+          Q {idx + 1} / {total}
         </span>
       </div>
       <div className="mb-6 h-2 overflow-hidden rounded-full bg-white">
-        <div className="h-full rounded-full bg-brand-500 transition-all" style={{ width: `${((idx + (checked ? 1 : 0)) / questions.length) * 100}%` }} />
+        <div className="h-full rounded-full bg-brand-500 transition-all" style={{ width: `${((idx + (checked ? 1 : 0)) / total) * 100}%` }} />
       </div>
 
+      <Highlightable lectureId={q.lectureId} from="Quiz">
       <div className="card-cute rounded-[2rem] p-5 sm:p-7">
         <div className="mb-4 flex flex-wrap gap-2 text-xs">
           <span className="rounded-full border-[1.5px] border-line bg-brand-200 px-3 py-1 font-black tracking-wide text-ink">
@@ -175,26 +201,26 @@ function Quiz({ id }: { id: string }) {
               </button>
             ) : (
               <button onClick={next} className="btn-pink rounded-full px-6 py-3 text-sm font-extrabold">
-                {idx + 1 >= questions.length ? "See results 🎉" : "Next question →"}
+                {idx + 1 >= total ? "See results 🎉" : "Next question →"}
               </button>
             )}
           </div>
         </div>
       </div>
+      </Highlightable>
+      <QuizNotes key={q.lectureId} lectureId={q.lectureId} />
       </div>
       <QuestionTutor key={q.id} question={q} picked={checked ? sel : null} since={attempt.startedAt} />
     </div>
   );
 }
 
-/** Shown while the quiz's questions are being written. Leaving and coming back is fine. */
-function BuildingQuiz({ attempt }: { attempt: Attempt }) {
+/** Shown while there is no question to answer yet: before the first ones, or if she catches up with the writer. */
+function BuildingQuiz({ attempt, onFinish }: { attempt: Attempt; onFinish?: () => void }) {
   const build = attempt.build!;
   const lectureId = attempt.lectureIds[0];
-  // If the build isn't running in this tab (e.g. the page was refreshed), pick it back up.
-  useEffect(() => {
-    if (!build.error && !isBuildingQuiz(attempt.id)) void buildQuiz(attempt.id);
-  }, [attempt.id, build.error]);
+  const ready = attempt.questionIds.length;
+  const [waitingSince] = useState(() => Date.now());
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -207,28 +233,40 @@ function BuildingQuiz({ attempt }: { attempt: Attempt }) {
         {build.error ? (
           <div className="text-center">
             <div className="text-4xl">😿</div>
-            <h1 className="mt-2 text-2xl text-ink">The quiz hit a snag</h1>
+            <h1 className="mt-2 text-2xl text-ink">{ready ? "The rest of the quiz hit a snag" : "The quiz hit a snag"}</h1>
             <p className="mt-2 rounded-2xl bg-peach px-4 py-3 text-sm text-ink">{build.error}</p>
             <div className="mt-5 flex justify-center gap-3">
               <button onClick={() => void buildQuiz(attempt.id)} className="btn-pink rounded-full px-5 py-2.5 text-sm">
                 Try again
               </button>
-              <Link href={`/lecture/${lectureId}?tab=quiz`} className="btn-soft rounded-full px-5 py-2.5 text-sm">
-                Back to lecture
-              </Link>
+              {onFinish ? (
+                <button onClick={onFinish} className="btn-soft rounded-full px-5 py-2.5 text-sm">
+                  See my results
+                </button>
+              ) : (
+                <Link href={`/lecture/${lectureId}?tab=quiz`} className="btn-soft rounded-full px-5 py-2.5 text-sm">
+                  Back to lecture
+                </Link>
+              )}
             </div>
           </div>
         ) : (
           <>
             <div className="mb-6 text-center">
               <StudyBear reading className="mx-auto mb-4 w-32" />
-              <h1 className="mt-2 text-2xl text-ink">Writing your {build.count}-question quiz</h1>
+              <h1 className="mt-2 text-2xl text-ink">{ready ? "You're fast! More questions are coming" : `Writing your ${build.count}-question quiz`}</h1>
               <p className="mt-1 text-sm text-ink-soft">
-                Every question comes from your slides. You can leave this page; it keeps building and your quiz will be waiting under{" "}
-                <b>Quiz → In progress</b>.
+                {ready ? (
+                  "The next ones are being checked against your slides. They open here by themselves."
+                ) : (
+                  <>
+                    The first questions open as soon as they&apos;re ready, and the rest arrive while you answer. You can leave this page; your quiz will be
+                    waiting under <b>Quiz → In progress</b>.
+                  </>
+                )}
               </p>
             </div>
-            <EstimatedProgress startedAt={attempt.startedAt} estimateMs={build.count * 10000 + 10000} messages={QUIZ_MESSAGES} />
+            <EstimatedProgress startedAt={ready ? waitingSince : attempt.startedAt} estimateMs={FIRST_QUESTIONS_MS} messages={QUIZ_MESSAGES} />
           </>
         )}
       </div>

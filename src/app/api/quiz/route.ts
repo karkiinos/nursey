@@ -26,6 +26,9 @@ export async function POST(req: Request) {
       avoidStems?: unknown;
       course?: unknown;
       coverage?: unknown;
+      onlySources?: unknown;
+      studentNotes?: unknown;
+      fromNotes?: unknown;
     };
     const notes = body.notes;
     if (typeof notes !== "string" || !notes.trim() || notes.length > MAX_NOTES_CHARS) {
@@ -37,6 +40,7 @@ export async function POST(req: Request) {
     const count = Math.min(Math.max(num(body.count, 10), 1), 25);
     const sataCount = Math.min(Math.max(num(body.sataCount, 0), 0), count);
     const topics = strings(body.topics, 15, 80);
+    const studentNotes = typeof body.studentNotes === "string" ? body.studentNotes.trim().slice(0, 4000) : "";
     const { questions } = await generateJSON(
       QuizDraftSchema,
       notes,
@@ -48,6 +52,9 @@ export async function POST(req: Request) {
         avoidStems: strings(body.avoidStems, 120, 300, true),
         course: typeof body.course === "string" ? body.course.slice(0, 60) : undefined,
         coverage: cleanCoverage(body.coverage),
+        onlySources: strings(body.onlySources, 300, 20),
+        studentNotes,
+        fromNotes: body.fromNotes === true && !!studentNotes,
       }),
       "medium",
       "quiz",

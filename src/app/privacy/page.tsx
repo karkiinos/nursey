@@ -16,7 +16,7 @@ export default function PrivacyPage() {
       </p>
       <h2 className="font-bold text-brand-900">3. What is sent to the AI</h2>
       <p>
-        When you upload a lecture, make a quiz, guide or flashcards, or ask the tutor a question, your lecture content and your messages are sent through our server to Anthropic, the company behind the Claude AI, to create the result. We do not save that content in your Nursely account.
+        When you upload a lecture, make a quiz, guide or flashcards, or ask the tutor a question, your lecture content, your messages and, for quizzes, the notes and highlights you made on that lecture are sent through our server to Anthropic, the company behind the Claude AI, to create the result. We do not save that content in your Nursely account.
       </p>
       <h2 className="font-bold text-brand-900">4. Payments</h2>
       <p>

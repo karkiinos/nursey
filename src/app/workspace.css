@@ -75,6 +75,9 @@
   width: min(100% - 9%, 1020px);
   padding: clamp(38px, 5cqi, 68px) 0 90px;
 }
+/* Quizzes use most of a laptop screen: the question on the left, the tutor beside it. */
+[data-page="quiz"] .study-main { width: min(100% - 5%, 1480px); padding-top: clamp(24px, 3cqi, 44px); }
+::highlight(nursely) { background-color: #fde68a; color: #172b4d; }
 .page-intro { margin-bottom: 28px; }
 .page-intro h1 { font-size: clamp(34px, 4.2cqi, 46px); }
 .page-intro p { margin-top: 7px; font-size: 16px; line-height: 1.55; }
@@ -175,7 +178,7 @@
 }
 .study-mobile .study-logo { font-size: 23px; }
 @container (max-width: 700px) {
-  .study-main { width: calc(100% - 34px); padding-block: 32px 64px; }
+  .study-main, [data-page="quiz"] .study-main { width: calc(100% - 34px); padding-block: 32px 64px; }
   .page-intro p { font-size: 15px; }
   .page-intro { margin-bottom: 21px; }
 }

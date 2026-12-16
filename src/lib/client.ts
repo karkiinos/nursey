@@ -1,6 +1,7 @@
 "use client";
 import { db, uid, type Lecture, type Question, type Card } from "./db";
 import { buildParts, fileProblem, partsSig, MAX_TOTAL_UPLOAD_BYTES, type UploadPart } from "./uploadParts";
+import { sameStem } from "./quality";
 import type { Guide, GenQuestion, GenCard, Coverage } from "./schemas";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -205,7 +206,7 @@ export async function isLectureRunning(id: string) {
   return !!held?.some((l) => l.name === lockName(id));
 }
 
-/** Full pipeline for a new lecture: store files -> transcribe -> study guide -> first quiz + flashcards. */
+/** Full pipeline for a new lecture: store files -> transcribe -> study guide and first questions together -> flashcards. */
 export async function createLecture(files: File[], course: string, title?: string, folderId?: string) {
   const problem = files.map(fileProblem).find(Boolean);
   if (problem) throw new Error(problem);
@@ -252,17 +253,78 @@ async function processLecture(id: string, prepared: { blob: Blob; name: string; 
     await db.lectures.update(id, { notes, title: title || aiTitle, readParts: undefined });
     lec = (await db.lectures.get(id))!;
   }
-  if (!lec.guide) {
-    await setStatus(id, "Writing your nursing study guide (meds, labs & red flags)…");
-    await buildGuide(id);
-  }
-  await setStatus(id, "Writing your NCLEX-style quiz and flashcards…");
-  const [qCount, cCount] = await Promise.all([db.questions.where({ lectureId: id }).count(), db.cards.where({ lectureId: id }).count()]);
+  // The guide and the first questions are written at the same time, so neither waits for the other.
+  // Flashcards follow the guide: Free allows 4 AI requests at once, and this keeps one spare for the tutor.
+  const writingQuiz = "Writing your NCLEX-style quiz and flashcards…";
+  await setStatus(id, lec.guide ? writingQuiz : "Writing your nursing study guide and first questions…");
+  const cardCount = await db.cards.where({ lectureId: id }).filter((c) => !c.mine).count();
+  const guideThenCards = async () => {
+    if (!lec.guide) {
+      await buildGuide(id);
+      await setStatus(id, writingQuiz);
+    }
+    if (!cardCount) await generateCards(id, 25);
+  };
   // Let both finish even if one fails, so a retry only redoes the part that is missing.
-  const results = await Promise.allSettled([qCount ? null : generateQuestions(id, 10, 3), cCount ? null : generateCards(id, 25)]);
+  const results = await Promise.allSettled([writeFirstQuestions(id), guideThenCards()]);
+  await alignTopics(id);
   const failed = results.find((r) => r.status === "rejected");
   if (failed) throw failed.reason;
   await db.lectures.update(id, { status: "ready", statusText: undefined });
+}
+
+const FIRST_SET = 10;
+const FIRST_SET_SATA = 3;
+
+/** The questions every new lecture starts with. After an interruption it only writes the ones still missing. */
+async function writeFirstQuestions(id: string) {
+  const lec = await db.lectures.get(id);
+  const have = await db.questions.where({ lectureId: id }).toArray();
+  if (have.length && lec?.firstQuiz !== "writing") return; // finished before
+  const count = FIRST_SET - have.length;
+  if (count > 0) {
+    await db.lectures.update(id, { firstQuiz: "writing" });
+    const sata = Math.min(count, Math.max(0, FIRST_SET_SATA - have.filter((q) => q.type === "sata").length));
+    await generateQuestions(id, count, sata);
+  }
+  await db.lectures.update(id, { firstQuiz: undefined });
+}
+
+/** True while a new lecture's first questions are still arriving (in this tab or another). */
+export async function firstQuestionsComing(id: string) {
+  const lec = await db.lectures.get(id);
+  return lec?.status === "processing" && lec.firstQuiz === "writing" && (await isLectureRunning(id));
+}
+
+/** "Slides 3-5, Photo 2" -> Set { "slide 3", "slide 4", "slide 5", "photo 2" } */
+function markersIn(text: string) {
+  const out = new Set<string>();
+  for (const m of text.matchAll(/\b(Slide|Page|Photo)s?\s+((?:\d+|\s|,|&|and|to|[-–—])+)/gi)) {
+    for (const r of m[2].matchAll(/(\d+)(?:\s*(?:[-–—]|to)\s*(\d+))?/g)) {
+      const from = Number(r[1]);
+      const to = Math.min(r[2] ? Number(r[2]) : from, from + 300);
+      for (let n = from; n <= to; n++) out.add(`${m[1].toLowerCase()} ${n}`);
+    }
+  }
+  return out;
+}
+
+/**
+ * The first questions are written before the study guide has named its topics. Once both exist, file each question
+ * under the guide topic that covers its slide, so Learn, the topic map and topic quizzes find it.
+ */
+async function alignTopics(id: string) {
+  const topics = (await db.lectures.get(id))?.guide?.topics;
+  if (!topics?.length) return;
+  const names = new Set(topics.map((t) => t.name));
+  const covers = topics.map((t) => ({ name: t.name, sources: markersIn(t.sources) }));
+  for (const q of await db.questions.where({ lectureId: id }).toArray()) {
+    if (names.has(q.topic)) continue;
+    const cited = [...markersIn(q.source)];
+    // The narrowest topic that covers the slide is the most specific one.
+    const match = covers.filter((t) => cited.some((c) => t.sources.has(c))).sort((a, b) => a.sources.size - b.sources.size)[0];
+    if (match) await db.questions.update(q.id, { topic: match.name });
+  }
 }
 
 /** Resume a lecture whose processing failed or was interrupted (e.g. the tab was closed). */
@@ -324,23 +386,86 @@ export async function addPhotos(id: string, files: File[]) {
   if (!ran) throw new Error("This lecture is still being worked on. Try again in a moment.");
 }
 
-export async function generateQuestions(lectureId: string, count: number, sataCount: number, opts: { focus?: string; topics?: string[] } = {}) {
-  const out: Question[] = [];
-  let left = count;
-  let sataLeft = sataCount;
-  while (left > 0) {
-    const n = Math.min(20, left);
-    const s = Math.min(sataLeft, Math.round((sataCount / count) * n));
-    out.push(...(await generateBatch(lectureId, n, s, opts)));
-    left -= n;
-    sataLeft -= s;
+type QuizOpts = { focus?: string; topics?: string[]; fromNotes?: boolean };
+
+/** Everything the student wrote or highlighted for a lecture, newest first, for the quiz writer ("" = nothing yet). */
+export async function studentNotes(lectureId: string) {
+  const lec = await db.lectures.get(lectureId);
+  const cards = await db.cards.where({ lectureId }).filter((c) => !!c.note?.trim() || !!c.mine).toArray();
+  const lines = [
+    lec?.myNotes?.trim().slice(0, 2000) ?? "",
+    ...[...(lec?.highlights ?? [])].reverse().map((h) => `- Highlighted: ${h.text.slice(0, 300)}${h.note ? ` (note: ${h.note})` : ""}`),
+    ...cards.reverse().map((c) => `- ${c.mine ? "Made a flashcard" : "Note on a flashcard"}: ${c.front.slice(0, 150)} / ${(c.mine ? c.back : "").slice(0, 150)} ${(c.note ?? "").slice(0, 200)}`),
+  ];
+  return lines.filter(Boolean).join("\n").slice(0, 4000);
+}
+
+const FIRST_BATCH = 3; // small, so the student can start answering sooner
+const BATCH_MAX = 8;
+const BATCHES_AT_ONCE = 3; // leaves one of Free's 4 requests spare (account.ts MAX_IN_FLIGHT)
+
+/** 10 questions -> a batch of 3, then one of 7. The SATA questions are spread across the batches. */
+function planBatches(count: number, sataCount: number) {
+  const sizes: number[] = [];
+  if (count <= FIRST_BATCH + 1) sizes.push(count);
+  else {
+    const rest = count - FIRST_BATCH;
+    const n = Math.ceil(rest / BATCH_MAX);
+    sizes.push(FIRST_BATCH, ...Array.from({ length: n }, (_, i) => Math.floor(rest / n) + (i < rest % n ? 1 : 0)));
   }
+  let done = 0;
+  return sizes.map((size) => {
+    const before = Math.round((sataCount * done) / count);
+    done += size;
+    return { size, sata: Math.round((sataCount * done) / count) - before };
+  });
+}
+
+/**
+ * Writes questions in batches and saves each one as soon as it is checked (onBatch), so nobody waits for the last
+ * question to see the first. Whole-lecture batches run at the same time, each on its own stretch of slides so they
+ * can't repeat each other. Batches on one focus or topic run in turn, each told what the ones before it asked.
+ */
+export async function generateQuestions(
+  lectureId: string,
+  count: number,
+  sataCount: number,
+  opts: QuizOpts = {},
+  onBatch?: (rows: Question[]) => Promise<void>,
+) {
+  const batches = planBatches(count, sataCount);
+  const markers = sourceMarkers((await db.lectures.get(lectureId))?.notes ?? "");
+  const split = !opts.focus?.trim() && !opts.topics?.length && !opts.fromNotes && batches.length > 1 && markers.length >= batches.length * 4;
+  let upTo = 0;
+  const jobs = batches.map((b) => {
+    const from = Math.round((markers.length * upTo) / count);
+    upTo += b.size;
+    return { ...b, only: split ? markers.slice(from, Math.round((markers.length * upTo) / count)) : undefined };
+  });
+
+  const out: Question[] = [];
+  let failed: unknown;
+  const worker = async () => {
+    for (let job = jobs.shift(); job && !failed; job = jobs.shift()) {
+      try {
+        const rows = await generateBatch(lectureId, job.size, job.sata, opts, job.only);
+        out.push(...rows);
+        if (rows.length) await onBatch?.(rows);
+      } catch (e) {
+        failed ??= e;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: split ? BATCHES_AT_ONCE : 1 }, worker));
+  if (failed) throw failed; // finished batches are already saved
   return out;
 }
 
-async function generateBatch(lectureId: string, count: number, sataCount: number, opts: { focus?: string; topics?: string[] }) {
+async function generateBatch(lectureId: string, count: number, sataCount: number, opts: QuizOpts, onlySources?: string[]) {
   const lec = (await db.lectures.get(lectureId))!;
   const existing = await db.questions.where({ lectureId }).toArray();
+  const coverage = buildCoverage(lec, existing);
+  if (onlySources) coverage.untouchedSources = coverage.untouchedSources.filter((s) => onlySources.includes(s));
   const { questions } = await api<{ questions: GenQuestion[] }>("/api/quiz", {
     notes: lec.notes,
     count,
@@ -349,13 +474,27 @@ async function generateBatch(lectureId: string, count: number, sataCount: number
     topics: opts.topics,
     avoidStems: existing.slice(-120).map((q) => q.stem.slice(0, 220)),
     course: lec.course,
-    coverage: buildCoverage(lec, existing),
+    coverage,
+    onlySources,
+    studentNotes: await studentNotes(lectureId),
+    fromNotes: opts.fromNotes,
   });
-  if (!(await db.lectures.get(lectureId))) return []; // deleted while the questions were being written
-  const now = Date.now();
-  const rows: Question[] = questions.map((q, i) => ({ ...q, options: shuffle(q.options), id: uid(), lectureId, createdAt: now + i }));
-  await db.questions.bulkAdd(rows);
-  return rows;
+  return db.transaction("rw", [db.lectures, db.questions], async () => {
+    if (!(await db.lectures.get(lectureId))) return []; // deleted while the questions were being written
+    // Another batch may have saved questions since this one started.
+    const saved = await db.questions.where({ lectureId }).toArray();
+    const now = Date.now();
+    const rows: Question[] = questions
+      .filter((q) => !saved.some((s) => sameStem(s.stem, q.stem)))
+      .map((q, i) => ({ ...q, options: shuffle(q.options), id: uid(), lectureId, createdAt: now + i }));
+    await db.questions.bulkAdd(rows);
+    return rows;
+  });
+}
+
+/** Every "## [Slide 4]" style marker in the notes, in order. */
+function sourceMarkers(notes: string) {
+  return [...new Set([...notes.matchAll(/^##\s*\[(Slide|Page|Photo)\s+(\d+)\]/gim)].map((m) => `${m[1]} ${m[2]}`))];
 }
 
 /** Tells the quiz writer which topics/slides are under-tested and which facts are used up. */
@@ -376,11 +515,7 @@ function buildCoverage(lec: Lecture, existing: Question[]): Coverage {
       cited.add(`${m[1][0].toUpperCase()}${m[1].slice(1).toLowerCase()} ${m[2]}`);
     }
   }
-  const untouchedSources: string[] = [];
-  for (const m of lec.notes.matchAll(/^##\s*\[(Slide|Page|Photo)\s+(\d+)\]/gim)) {
-    const ref = `${m[1]} ${m[2]}`;
-    if (!cited.has(ref) && !untouchedSources.includes(ref)) untouchedSources.push(ref);
-  }
+  const untouchedSources = sourceMarkers(lec.notes).filter((ref) => !cited.has(ref));
 
   const testedFacts = live
     .map((q) => q.lecture_fact)
@@ -388,7 +523,7 @@ function buildCoverage(lec: Lecture, existing: Question[]): Coverage {
     .slice(-80)
     .map((f) => f.slice(0, 200));
 
-  return { topics, untouchedSources: untouchedSources.slice(0, 40), testedFacts };
+  return { topics, untouchedSources, testedFacts };
 }
 
 export async function generateCards(lectureId: string, count: number) {

@@ -66,6 +66,11 @@ function jaccard(a: Set<string>, b: Set<string>): number {
   return inter / (a.size + b.size - inter);
 }
 
+/** True when two stems are the same question, or nearly. */
+export function sameStem(a: string, b: string) {
+  return jaccard(stemWords(a), stemWords(b)) > 0.72;
+}
+
 function numbers(s: string): string[] {
   return (s.match(/\d+(?:\.\d+)?/g) || []).filter((n) => !/^(19|20)\d\d$/.test(n));
 }

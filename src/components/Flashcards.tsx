@@ -10,6 +10,7 @@ import { generateCards, generateCardsForLectures } from "@/lib/client";
 import { schedule, previewIntervals, type Grade } from "@/lib/study";
 import { recordStudyActivity } from "@/lib/plans";
 import { Cited } from "./Source";
+import { AutoSaveText, CardDialog, Highlightable } from "./StudyNotes";
 
 /** One lecture (lectureId), a set of lectures such as a class folder (lectureIds), or every card. */
 export default function Flashcards({ lectureId, lectureIds }: { lectureId?: string; lectureIds?: string[] }) {
@@ -29,6 +30,12 @@ export default function Flashcards({ lectureId, lectureIds }: { lectureId?: stri
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [cramIdx, setCramIdx] = useState(0);
+  const [editing, setEditing] = useState<Card | null>(null);
+  const [making, setMaking] = useState(false);
+  // Tapping the words flips the card too, unless she is selecting them to highlight.
+  const flip = () => {
+    if (window.getSelection()?.isCollapsed !== false) setFlipped(!flipped);
+  };
 
   if (!cards) return null;
   const due = cards.filter((c) => c.due <= Date.now()).sort((a, b) => a.due - b.due);
@@ -77,6 +84,8 @@ export default function Flashcards({ lectureId, lectureIds }: { lectureId?: stri
     );
   }
 
+  // Where a card she writes goes: this lecture, or the one the current card came from.
+  const newCardLecture = lectureId ?? card?.lectureId ?? cards[0]?.lectureId;
   const iv = card ? previewIntervals(card) : null;
 
   return (
@@ -84,7 +93,7 @@ export default function Flashcards({ lectureId, lectureIds }: { lectureId?: stri
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="rounded-full bg-brand-100 px-3 py-0.5 text-xs font-bold text-brand-700">{due.length} due</span>
         <span className="text-xs text-ink-mute">· {cards.length} total cards</span>
-        <div className="ml-auto flex gap-2">
+        <div className="ml-auto flex flex-wrap gap-2">
           <button
             onClick={() => { setCram(!cram); setFlipped(false); }}
             className={`rounded-full px-3.5 py-1 text-xs font-bold transition ${
@@ -99,13 +108,18 @@ export default function Flashcards({ lectureId, lectureIds }: { lectureId?: stri
           >
             {browse ? "Study" : "Browse"}
           </button>
+          {newCardLecture && (
+            <button onClick={() => setMaking(true)} className="rounded-full btn-soft px-3.5 py-1 text-xs font-bold text-ink">
+              + My own card
+            </button>
+          )}
           {canMake && (
             <button
               onClick={more}
               disabled={busy}
               className="rounded-full btn-soft px-3.5 py-1 text-xs font-bold text-ink disabled:opacity-50"
             >
-              {busy ? "Making…" : "+20 cards"}
+              {busy ? "Making…" : "+20 AI cards"}
             </button>
           )}
         </div>
@@ -119,6 +133,8 @@ export default function Flashcards({ lectureId, lectureIds }: { lectureId?: stri
               <div className="font-bold text-brand-900">{c.front}</div>
               <div className="text-ink">
                 {c.back} <span className="text-xs text-ink-mute">(<Cited text={c.source} lectureId={c.lectureId} />)</span>
+                {c.note && <p className="mt-1.5 rounded-xl bg-butter px-3 py-1.5 text-xs">📝 {c.note}</p>}
+                <button onClick={() => setEditing(c)} className="mt-1 block text-xs font-bold text-brand-700 hover:underline">Edit</button>
               </div>
             </div>
           ))}
@@ -133,6 +149,7 @@ export default function Flashcards({ lectureId, lectureIds }: { lectureId?: stri
         </div>
       ) : (
         <>
+          <Highlightable key={card.lectureId} lectureId={card.lectureId} from="Flashcards">
           <div className="card-cute review-card relative flex w-full flex-col items-center justify-center rounded-[2rem] px-6 py-9 text-center">
             <button
               className="absolute inset-0 rounded-[inherit]"
@@ -144,10 +161,10 @@ export default function Flashcards({ lectureId, lectureIds }: { lectureId?: stri
             <div className="mb-4 mt-3 rounded-full bg-brand-100 px-3 py-1 text-xs font-semibold text-brand-700">
               {card.topic}
             </div>
-            <div className="max-w-xl font-display text-2xl font-semibold leading-snug text-ink">{card.front}</div>
+            <div onClick={flip} className="relative max-w-xl cursor-pointer select-text whitespace-pre-line font-display text-2xl font-semibold leading-snug text-ink">{card.front}</div>
             {flipped ? (
               <div className="mt-5 w-full rounded-[1.2rem] bg-brand-50 px-5 py-4 text-[15px] leading-relaxed text-ink">
-                {card.back}
+                <div onClick={flip} className="relative cursor-pointer select-text whitespace-pre-line">{card.back}</div>
                 <div className="relative mx-auto mt-2 w-fit text-xs text-ink-mute">
                   <Cited text={card.source} lectureId={card.lectureId} />
                 </div>
@@ -156,6 +173,7 @@ export default function Flashcards({ lectureId, lectureIds }: { lectureId?: stri
               <div className="mt-7 flex items-center gap-2 text-sm font-semibold text-brand-700"><RotateCw size={16} /> Tap card to flip</div>
             )}
           </div>
+          </Highlightable>
           {flipped && iv && (
             <div className="grid grid-cols-4 gap-2">
               {(["again", "hard", "good", "easy"] as Grade[]).map((g) => (
@@ -178,8 +196,23 @@ export default function Flashcards({ lectureId, lectureIds }: { lectureId?: stri
               ))}
             </div>
           )}
+          {flipped && (
+            <div className="card-cute rounded-3xl p-4">
+              <AutoSaveText
+                key={card.id}
+                value={card.note ?? ""}
+                save={(note) => db.cards.update(card.id, { note })}
+                label="Your note on this card"
+                placeholder="A memory trick, what your professor said…"
+                className="h-20 resize-y"
+              />
+              <button onClick={() => setEditing(card)} className="mt-2 text-xs font-bold text-brand-700 hover:underline">Edit this card</button>
+            </div>
+          )}
         </>
       )}
+      {editing && <CardDialog lectureId={editing.lectureId} card={editing} onClose={() => setEditing(null)} />}
+      {making && newCardLecture && <CardDialog lectureId={newCardLecture} onClose={() => setMaking(false)} />}
     </div>
   );
 }

@@ -1,26 +1,84 @@
 "use client";
 import { db, uid, questionHistory, topicStats, type Attempt, type Card, type Question } from "./db";
-import { generateQuestions, onlyOneTab, shuffle } from "./client";
+import { firstQuestionsComing, generateQuestions, onlyOneTab, shuffle } from "./client";
+
+/**
+ * Fills a quiz a few questions at a time, so the student can start on the first ones while the rest are written.
+ * Same order of preference as pick(): never-answered questions, then new ones, then ones seen before.
+ */
+async function fillQuiz(id: string, build: NonNullable<Attempt["build"]>) {
+  const { lectureId, count, sataCount, focus, topics, fromNotes } = build;
+  // A typed focus, or a quiz on her own notes, always gets new questions.
+  const onlyNew = !!focus || !!fromNotes;
+  const inScope = (q: Question) => !q.flagged && (!topics?.length || topics.includes(q.topic));
+
+  /** Adds questions up to the quiz's size. keepMix = don't go over the number of SATA (or multiple choice) she asked for. */
+  const add = (pool: Question[], keepMix: boolean) =>
+    db.transaction("rw", [db.attempts, db.questions], async () => {
+      const a = await db.attempts.get(id);
+      if (!a || a.finishedAt) return 0; // discarded or ended early
+      const have = (await db.questions.bulkGet(a.questionIds)).filter((q): q is Question => !!q);
+      const room = { sata: sataCount, mc: count - sataCount };
+      for (const q of have) room[q.type]--;
+      const chosen: Question[] = [];
+      for (const q of pool) {
+        if (a.questionIds.length + chosen.length >= count) break;
+        if (a.questionIds.includes(q.id) || (keepMix && room[q.type] <= 0)) continue;
+        room[q.type]--;
+        chosen.push(q);
+      }
+      if (chosen.length) {
+        await db.attempts.update(id, {
+          questionIds: [...a.questionIds, ...chosen.map((q) => q.id)],
+          // The clock starts with the first questions; later ones must not move it (the tutor chat is tied to it).
+          ...(a.questionIds.length ? {} : { startedAt: Date.now() }),
+        });
+      }
+      return count - a.questionIds.length - chosen.length;
+    });
+  const fresh = async () => {
+    const { seen } = await questionHistory([lectureId]);
+    return shuffle((await db.questions.where({ lectureId }).toArray()).filter((q) => inScope(q) && !seen.has(q.id)));
+  };
+
+  let left = await add(onlyNew ? [] : await fresh(), true);
+  if (!onlyNew) {
+    // A lecture that was just uploaded is still getting its first questions: use those instead of paying for another set.
+    while (left > 0 && (await firstQuestionsComing(lectureId))) {
+      await new Promise((r) => setTimeout(r, 1000));
+      left = await add(await fresh(), true);
+    }
+    left = await add(await fresh(), false);
+  }
+  if (left > 0) {
+    const sata = Math.min(left, Math.round((sataCount / count) * left));
+    await generateQuestions(lectureId, left, sata, { focus, topics, fromNotes }, async (rows) => {
+      await add(shuffle(rows), false);
+    });
+    if (!onlyNew) {
+      const { last, seen } = await questionHistory([lectureId]);
+      const score = (q: Question) => (last.get(q.id) === false ? 0 : 1 + (seen.get(q.id) || 0));
+      const all = (await db.questions.where({ lectureId }).toArray()).filter(inScope);
+      await add(shuffle(all).sort((a, b) => score(a) - score(b)), false);
+    }
+  }
+}
 
 /**
  * Pick questions the way a good question bank does: never-answered first,
  * then ones she got wrong, then the ones she's seen least. Generates new
  * ones when the bank runs low, so a lecture doesn't repeat for a long time.
  */
-async function pick(lectureId: string, count: number, sataCount: number, opts: { focus?: string; topics?: string[] }) {
-  const all = (await db.questions.where({ lectureId }).toArray()).filter(
-    (q) => !q.flagged && (!opts.topics?.length || opts.topics.includes(q.topic)),
-  );
+async function pick(lectureId: string, count: number, sataCount: number) {
+  const all = (await db.questions.where({ lectureId }).toArray()).filter((q) => !q.flagged);
   const { last, seen } = await questionHistory([lectureId]);
   const fresh = all.filter((q) => !seen.has(q.id));
-  // With a typed focus we always write new questions for it.
-  const need = opts.focus ? count : Math.max(0, count - fresh.length);
+  const need = Math.max(0, count - fresh.length);
   let created: Question[] = [];
   if (need > 0) {
     const sata = Math.min(need, Math.round((sataCount / count) * need));
-    created = await generateQuestions(lectureId, need, sata, opts);
+    created = await generateQuestions(lectureId, need, sata);
   }
-  if (opts.focus) return created.slice(0, count);
   const score = (q: Question) => (!seen.has(q.id) ? 0 : last.get(q.id) === false ? 1 : 2 + (seen.get(q.id) || 0));
   const pool = [...created, ...shuffle(all).sort((a, b) => score(a) - score(b))];
   const unique = Array.from(new Map(pool.map((q) => [q.id, q])).values());
@@ -55,9 +113,9 @@ async function makeAttempt(kind: Attempt["kind"], title: string, lectureIds: str
  * and come back while it builds. The build lives in this module, not in a
  * component, so switching tabs or pages inside the app doesn't stop it.
  */
-export async function startQuiz(lectureId: string, count: number, sataCount: number, opts: { focus?: string; topics?: string[] } = {}) {
+export async function startQuiz(lectureId: string, count: number, sataCount: number, opts: { focus?: string; topics?: string[]; fromNotes?: boolean } = {}) {
   const lec = (await db.lectures.get(lectureId))!;
-  const label = opts.focus ? `Focus: ${opts.focus}` : opts.topics?.length ? `Topics: ${opts.topics.join(", ")}` : lec.title;
+  const label = opts.fromNotes ? `My notes: ${lec.title}` : opts.focus ? `Focus: ${opts.focus}` : opts.topics?.length ? `Topics: ${opts.topics.join(", ")}` : lec.title;
   const id = uid();
   await db.attempts.add({
     id,
@@ -68,7 +126,7 @@ export async function startQuiz(lectureId: string, count: number, sataCount: num
     answers: {},
     correct: {},
     startedAt: Date.now(),
-    build: { lectureId, count, sataCount, focus: opts.focus, topics: opts.topics },
+    build: { lectureId, count, sataCount, focus: opts.focus, topics: opts.topics, fromNotes: opts.fromNotes },
   });
   void buildQuiz(id);
   return id;
@@ -94,11 +152,11 @@ export async function buildQuiz(id: string) {
       if (!a?.build) return;
       const { error: _old, ...build } = a.build;
       void _old;
-      await db.attempts.update(id, { build, startedAt: Date.now() });
+      await db.attempts.update(id, { build, ...(a.questionIds.length ? {} : { startedAt: Date.now() }) });
       try {
-        const qs = await pick(build.lectureId, build.count, build.sataCount, { focus: build.focus, topics: build.topics });
-        if (!qs.length) throw new Error("No questions available yet.");
-        await db.attempts.update(id, { questionIds: qs.map((q) => q.id), build: undefined, startedAt: Date.now() });
+        await fillQuiz(id, build);
+        if (!(await db.attempts.get(id))?.questionIds.length) throw new Error("No questions available yet.");
+        await db.attempts.update(id, { build: undefined });
       } catch (e) {
         await db.attempts.update(id, { build: { ...build, error: (e as Error).message } });
       }
@@ -141,7 +199,7 @@ export async function startExamReview(lectureIds: string[], count: number, title
   const per = Math.ceil(count / lectureIds.length);
   const chosen: Question[] = [];
   for (const id of lectureIds) {
-    const qs = await pick(id, per, Math.round(per * 0.3), {});
+    const qs = await pick(id, per, Math.round(per * 0.3));
     chosen.push(...qs);
   }
   return makeAttempt("review", title || "Exam review", lectureIds, shuffle(chosen).slice(0, count), folderId);
