@@ -95,6 +95,8 @@ export async function createBearScene(
     if (!(o instanceof THREE.Mesh)) return;
     for (const m of [o.material].flat()) paintable.set(m.name, [...(paintable.get(m.name) ?? []), m]);
   });
+  // The cheeks fade out through their vertex alpha.
+  paintable.get("Blush")?.forEach((m) => Object.assign(m, { transparent: true, depthWrite: false }));
   let look = firstLook;
   function recolour() {
     const fur = FURS.find((f) => f.id === look.fur) ?? FURS[0];

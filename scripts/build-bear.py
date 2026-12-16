@@ -67,8 +67,8 @@ def paint(name, color, rough=.7, metal=0, glow=0):
 
 # name: hex, roughness, metal
 P = {
-    "Fur": ("C9793F",), "FurLight": ("F3C08C",), "Shirt": ("A9C8FA",), "Trim": ("86AEF2",),
-    "Eye": ("1B1413", .25), "Shine": ("FFFFFF", .3), "Nose": ("6B3423", .4), "Mouth": ("3B2019", .6),
+    "Fur": ("D98F52",), "FurLight": ("FFE3BE",), "Blush": ("FF7F8E",), "Shirt": ("A9C8FA",), "Trim": ("86AEF2",),
+    "Eye": ("1B1413", .25), "Shine": ("FFFFFF", .3), "Nose": ("5A2D22", .35), "Mouth": ("3B2019", .6),
     "White": ("FFFDF8",), "Cream": ("FFF0D2",), "Red": ("F2545B",), "DeepRed": ("CF3646",),
     "Pink": ("FF9CC2",), "HotPink": ("F25C97",), "Lilac": ("C7A8F5",), "Violet": ("8F68DC",),
     "Sky": ("8CC9FF",), "Blue": ("3F82F0",), "Navy": ("2F3F73",), "Mint": ("9BE3C0",),
@@ -274,14 +274,8 @@ def mix(a, b, t):
 
 
 def head_paint(p, n):
-    c = [1, 1, 1]
-    c = mix(c, (.80, .72, .68), (p.y - 2.75) / .8)                    # richer towards the top
-    c = mix(c, (1.0, .97, .93), (2.2 - p.y) / .5)
-    for s in (-1, 1):                                                  # airbrushed cheeks
-        d = ((p.x - s * .70) ** 2 / .075 + (p.y - 2.13) ** 2 / .05)
-        if p.z > 0:
-            c = mix(c, (1.16, .70, .70), .85 * max(0, 1 - d))
-    k = 1 + .035 * noise(p, 7)
+    c = mix([1, 1, 1], (.93, .87, .83), (p.y - 2.6) / .6)
+    k = 1 + .02 * noise(p, 7)
     return [x * k for x in c]
 
 
@@ -298,29 +292,59 @@ def knit(p, n):
 
 bear = group("Bear")
 head = group("Head", bear, (0, 1.72, 0))
+EYE = (.42, 2.235)
 SHOULDER = (.60, 1.42, .02)
 PAW = (1.03, .80, .10)
 armL = group("ArmL", bear, (-SHOULDER[0], SHOULDER[1], SHOULDER[2]))
 armR = group("ArmR", bear, SHOULDER)
 book = group("OpenBook", bear, (0, 1.0, .9))
 
-# Bucket head: wide soft jowls, narrower flat crown.
-loft(head, "Fur", [
-    (1.50, .30, .28, .02), (1.53, .66, .58, .02), (1.67, .95, .80, .03), (1.95, 1.075, .90, .03),
-    (2.30, 1.03, .86, .02), (2.65, .93, .77, 0), (2.92, .82, .67, -.02), (3.07, .64, .52, -.03),
-    (3.12, .34, .28, -.03),
-], n=44, sub=3, sq=2.45, shade=head_paint)
+# Soft marshmallow head: round cheeks, big low eyes, tiny muzzle.
+face = loft(head, "Fur", [
+    (1.50, .24, .22, .02), (1.53, .56, .50, .02), (1.66, .88, .75, .03), (1.90, 1.09, .90, .03),
+    (2.20, 1.13, .94, .03), (2.52, 1.05, .88, .02), (2.80, .88, .74, 0), (3.00, .64, .54, -.02),
+    (3.09, .30, .26, -.03),
+], n=44, sub=3, sq=2.12, shade=head_paint)
+surface = BVHTree.FromPolygons([back(v.co + origins[head]) for v in face.data.vertices], [p.vertices[:] for p in face.data.polygons])
+
+
+def on_face(x, y, lift=0):
+    hit, normal, *_ = surface.ray_cast(Vector((x, y, 4)), Vector((0, 0, -1)))
+    return hit + normal * lift, normal
+
+
+def cheek(at, r):
+    """A see-through airbrushed circle that hugs the face, so it stays pink on any fur colour."""
+    rings, n = 7, 24
+    pts = [on_face(*at, .010)[0]]
+    for j in range(1, rings + 1):
+        for i in range(n):
+            t = 2 * pi * i / n
+            pts.append(on_face(at[0] + r[0] * j / rings * sin(t), at[1] + r[1] * j / rings * cos(t), .010)[0])
+    faces = [(0, 1 + (i + 1) % n, 1 + i) for i in range(n)]
+    for j in range(rings - 1):
+        for i in range(n):
+            a, b = 1 + j * n + i, 1 + j * n + (i + 1) % n
+            faces.append((a, b, b + n, a + n))
+    me = pydata(pts, faces)
+    add(head, "Blush", me, shade=lambda p, _: [1, 1, 1, .78 * max(0, 1 - ((p.x - at[0]) / r[0]) ** 2 - ((p.y - at[1]) / r[1]) ** 2) ** 1.2])
+
+
 for s in (-1, 1):
-    ball(head, "Fur", (s * .80, 2.97, -.06), (.36, .36, .21), (0, 0, -s * 18), n=24, shade=fur_paint)
-    ball(head, "FurLight", (s * .81, 2.955, .085), (.225, .225, .145), (0, s * 10, -s * 18), n=20)
-    eye = group("EyeL" if s < 0 else "EyeR", head, (s * .37, 2.36, .80))
-    ball(eye, "Eye", (s * .37, 2.36, .80), (.082, .112, .055), (0, s * 14, 0), n=20)
-    ball(eye, "Shine", (s * .37 - .022, 2.40, .85), (.026, .03, .014), n=10)
-ball(head, "FurLight", (0, 2.02, .80), (.40, .275, .20), n=26)
-loft(head, "Nose", [(-.075, .02, .02), (-.05, .06, .05), (.02, .125, .07), (.062, .11, .06), (.08, .05, .03)],
-     n=20, sub=3, sq=2.2, T=xf((0, 2.135, .975), (-8, 0, 0)))
-tube(head, "Mouth", [(0, 2.06, 1.003), (0, 1.985, 1.004)], .0135)
-tube(head, "Mouth", [(-.155, 2.005, .972), (-.085, 1.955, .993), (0, 1.985, 1.004), (.085, 1.955, .993), (.155, 2.005, .972)], .0155, res=5)
+    ball(head, "Fur", (s * .80, 2.93, -.06), (.37, .37, .22), (0, 0, -s * 18), n=24, shade=fur_paint)
+    ball(head, "FurLight", (s * .81, 2.915, .085), (.235, .235, .15), (0, s * 10, -s * 18), n=20)
+    e, en = on_face(s * EYE[0], EYE[1])
+    turn = atan2(en.x, en.z) * 180 / pi
+    eye = group("EyeL" if s < 0 else "EyeR", head, e)
+    ball(eye, "Eye", e, (.118, .155, .055), (0, turn, 0), n=24)
+    q = Euler((0, radians(turn), 0)).to_matrix()
+    ball(eye, "Shine", e + q @ Vector((-.035, .058, .046)), (.044, .050, .016), (0, turn, 0), n=14)
+    ball(eye, "Shine", e + q @ Vector((.040, -.062, .046)), (.021, .023, .012), (0, turn, 0), n=10)
+    cheek((s * .70, 1.985), (.25, .17))
+ball(head, "FurLight", (0, 1.985, .88), (.315, .215, .155), n=26)
+loft(head, "Nose", [(-.055, .02, .02), (-.035, .05, .045), (.015, .100, .06), (.048, .088, .052), (.062, .04, .025)],
+     n=20, sub=3, sq=2.1, T=xf((0, 2.075, 1.005), (-8, 0, 0)))
+tube(head, "Mouth", [(-.115, 1.965, 1.016), (-.060, 1.925, 1.030), (0, 1.958, 1.036), (.060, 1.925, 1.030), (.115, 1.965, 1.016)], .0135, res=5)
 
 # Chunky knit polo.
 loft(bear, "Shirt", [
@@ -519,19 +543,19 @@ def bucket(g):
 @item("face")
 def glasses(g):
     for s in (-1, 1):
-        T = xf((s * .37, 2.35, .885), (0, s * 12, 0))
-        tube(g, "DarkBrown", [(.215 * sin(a), .215 * cos(a), 0) for a in (2 * pi * i / 14 for i in range(14))], .026, True, T=T)
-        tube(g, "DarkBrown", [(s * .58, 2.38, .845), (s * .86, 2.42, .60), (s * 1.0, 2.44, .15)], .022)
-    tube(g, "DarkBrown", [(-.16, 2.37, .93), (0, 2.405, .945), (.16, 2.37, .93)], .024)
+        T = xf((s * .42, 2.235, .955), (0, s * 14, 0))
+        tube(g, "DarkBrown", [(.245 * sin(a), .245 * cos(a), 0) for a in (2 * pi * i / 14 for i in range(14))], .026, True, T=T)
+        tube(g, "DarkBrown", [(s * .65, 2.27, .90), (s * .97, 2.33, .62), (s * 1.12, 2.36, .10)], .022)
+    tube(g, "DarkBrown", [(-.18, 2.26, 1.005), (0, 2.295, 1.02), (.18, 2.26, 1.005)], .024)
 
 
 def shades(g, outline, m, lens):
     for s in (-1, 1):
-        T = xf((s * .37, 2.35, .895), (0, s * 12, 0))
-        puff(g, m, outline(.25), .022, T, .03)
-        puff(g, lens, outline(.19), .012, T @ Matrix.Translation((0, 0, .045)), .01)
-        tube(g, m, [(s * .57, 2.39, .86), (s * .87, 2.42, .58), (s * 1.0, 2.44, .15)], .024)
-    tube(g, m, [(-.16, 2.38, .945), (0, 2.40, .955), (.16, 2.38, .945)], .026)
+        T = xf((s * .42, 2.235, .975), (0, s * 14, 0))
+        puff(g, m, outline(.28), .022, T, .03)
+        puff(g, lens, outline(.215), .012, T @ Matrix.Translation((0, 0, .045)), .01)
+        tube(g, m, [(s * .64, 2.28, .91), (s * .97, 2.33, .62), (s * 1.12, 2.36, .10)], .024)
+    tube(g, m, [(-.18, 2.28, 1.02), (0, 2.30, 1.03), (.18, 2.28, 1.02)], .026)
 
 
 @item("face")
@@ -547,12 +571,12 @@ def stars(g):
 @item("face")
 def facemask(g):
     crease = lambda a, t: .0
-    ball(g, "Sky", (0, 2.03, .80), (.52, .35, .335), n=28)
-    for y, z, w in ((2.14, 1.125, .28), (2.03, 1.142, .32), (1.92, 1.125, .28)):
+    ball(g, "Sky", (0, 1.95, .86), (.45, .285, .30), n=28)
+    for y, z, w in ((2.04, 1.15, .24), (1.95, 1.166, .27), (1.86, 1.15, .24)):
         tube(g, "White", [(-w, y, z - .10), (-w * .5, y, z - .02), (0, y, z), (w * .5, y, z - .02), (w, y, z - .10)], .012)
     for s in (-1, 1):
-        tube(g, "White", [(s * .44, 2.10, .90), (s * .84, 2.28, .64), (s * 1.02, 2.42, .10)], .018)
-        tube(g, "White", [(s * .44, 1.86, .90), (s * .88, 1.92, .62), (s * 1.08, 2.02, .10)], .018)
+        tube(g, "White", [(s * .38, 2.04, .97), (s * .86, 2.14, .72), (s * 1.14, 2.28, .10)], .018)
+        tube(g, "White", [(s * .38, 1.84, .95), (s * .88, 1.86, .64), (s * 1.10, 1.95, .10)], .018)
 
 
 @item("neck")
@@ -762,6 +786,10 @@ def bake(objs, against, strength=1.0, reach=.5):
                         dark += k * (1 - dist / reach)
             occ = min(.58, dark / 15) * strength
             c = fn(back(w), back(nrm)) if fn else [1, 1, 1]
+            alpha = c[3] if len(c) > 3 else 1
+            if alpha < 1 or o.data.materials[0].name == "Blush":
+                attr.data[v.index].color = [1, 1, 1, alpha]
+                continue
             attr.data[v.index].color = [max(0, min(1, x * y)) for x, y in zip(c, (1 - .86 * occ, 1 - occ, 1 - .98 * occ))] + [1]
         o.data.color_attributes.active_color = attr
 
@@ -794,7 +822,7 @@ def export(root, name):
 
 
 body = [o for o in meshes(bear) if o.parent != book]
-bake(body, body)
+bake(body, [o for o in body if o.data.materials[0].name not in ("Blush", "Eye", "Shine")])   # no smudges around the eyes
 bake(meshes(book), meshes(book))
 built = {}
 for name, (slot, fn) in items.items():
@@ -829,6 +857,9 @@ if RENDERS:
         x.inputs[6].default_value = b.inputs["Base Color"].default_value
         nt.links.new(a.outputs[0], x.inputs[7])
         nt.links.new(x.outputs[2], b.inputs["Base Color"])
+        if m.name == "Blush":
+            nt.links.new(a.outputs[1], b.inputs["Alpha"])
+            m.surface_render_method = "BLENDED"
     for e in ("BLENDER_EEVEE", "BLENDER_EEVEE_NEXT"):
         try:
             scene.render.engine = e

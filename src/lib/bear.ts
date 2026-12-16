@@ -58,7 +58,7 @@ export const RARITIES = {
 type Colour = { id: string; label: string; main: string; second: string };
 /** main = fur, second = muzzle and inner ears. */
 export const FURS: Colour[] = [
-  { id: "honey", label: "Honey", main: "#c9793f", second: "#f3c08c" },
+  { id: "honey", label: "Honey", main: "#d98f52", second: "#ffe3be" },
   { id: "cocoa", label: "Cocoa", main: "#8a5a3e", second: "#e0b48c" },
   { id: "midnight", label: "Midnight", main: "#5c4a4a", second: "#c9aa94" },
   { id: "sand", label: "Sand", main: "#e8c08a", second: "#fff0d6" },
