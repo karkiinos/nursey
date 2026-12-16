@@ -13,8 +13,8 @@ export type BearScene = {
 };
 
 // Where the right arm starts, rests and reaches. Keep in step with scripts/build-bear.py.
-const SHOULDER = new THREE.Vector3(0.6, 1.42, 0.02);
-const PAW = new THREE.Vector3(1.03, 0.8, 0.1);
+const SHOULDER = new THREE.Vector3(0.66, 1.38, 0.02);
+const PAW = new THREE.Vector3(0.98, 0.7, 0.1);
 const HOLD = new THREE.Vector3(1.0, 1.04, 0.64);
 const BOTH = new THREE.Vector3(0.72, 1.0, 0.8);
 const TOP_WITH_CAP = 3.42;
@@ -102,7 +102,7 @@ export async function createBearScene(
     const fur = FURS.find((f) => f.id === look.fur) ?? FURS[0];
     const shirtId = look.shirt ?? (document.documentElement.dataset.theme === "blush" ? "pink" : "blue");
     const shirt = SHIRTS.find((s) => s.id === shirtId) ?? SHIRTS[0];
-    const colours = { Fur: fur.main, FurLight: fur.second, Shirt: shirt.main, Trim: shirt.second };
+    const colours = { Fur: fur.main, FurLight: fur.second, Shirt: shirt.main };
     for (const [name, colour] of Object.entries(colours)) paintable.get(name)?.forEach((m) => m.color.set(colour));
     render();
   }

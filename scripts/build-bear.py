@@ -4,7 +4,7 @@
 
 --export writes public/bear/*.glb. --renders writes PNG pictures (item thumbnails, crate, fallback poses)
 for scripts/pack-bear-art.py. Coordinates use the viewer's +Y up, +Z forward convention.
-Material names Fur, FurLight, Shirt and Trim are recoloured in the browser (src/components/bearScene.ts).
+Material names Fur, FurLight and Shirt are recoloured in the browser (src/components/bearScene.ts).
 """
 import sys
 from math import cos, sin, pi, radians, copysign, atan2
@@ -67,8 +67,8 @@ def paint(name, color, rough=.7, metal=0, glow=0):
 
 # name: hex, roughness, metal
 P = {
-    "Fur": ("D98F52",), "FurLight": ("FFE3BE",), "Blush": ("FF7F8E",), "Shirt": ("A9C8FA",), "Trim": ("86AEF2",),
-    "Eye": ("1B1413", .25), "Shine": ("FFFFFF", .3), "Nose": ("5A2D22", .35), "Mouth": ("3B2019", .6),
+    "Fur": ("C4692F", .85), "FurLight": ("F6C48F", .85), "Blush": ("FF6F6A",), "Shirt": ("A9C8FA",), "Trim": ("86AEF2",),
+    "Eye": ("1B1413", .25), "Shine": ("FFFFFF", .3), "Nose": ("5B2C19", .6), "Mouth": ("2A1510", .7),
     "White": ("FFFDF8",), "Cream": ("FFF0D2",), "Red": ("F2545B",), "DeepRed": ("CF3646",),
     "Pink": ("FF9CC2",), "HotPink": ("F25C97",), "Lilac": ("C7A8F5",), "Violet": ("8F68DC",),
     "Sky": ("8CC9FF",), "Blue": ("3F82F0",), "Navy": ("2F3F73",), "Mint": ("9BE3C0",),
@@ -273,38 +273,49 @@ def mix(a, b, t):
     return [x + (y - x) * t for x, y in zip(a, b)]
 
 
+def edge(n):
+    """Hand-painted look: colour deepens where the form turns away."""
+    return .80 + .20 * min(1, max(0, n.z) * 1.5)
+
+
 def head_paint(p, n):
-    c = mix([1, 1, 1], (.93, .87, .83), (p.y - 2.6) / .6)
-    k = 1 + .02 * noise(p, 7)
-    return [x * k for x in c]
+    k = edge(n) * (1 + .035 * noise(p, 6))
+    return [k * 1.03, k * k ** .25, k * k ** .35]
 
 
 def fur_paint(p, n):
-    k = 1 + .04 * noise(p, 8)
-    return [k, k, k]
+    k = edge(n) * (1 + .04 * noise(p, 8))
+    return [k, k * k ** .2, k * k ** .3]
+
+
+def sleeve_paint(p, n):
+    k = (.90 + .10 * max(0, n.z)) * (1 + .03 * noise(p, 9))
+    return [k, k, k ** .6]
 
 
 def knit(p, n):
-    k = 1 - .045 * (1 - cos(atan2(p.x, p.z) * 34)) / 2 + .03 * noise(p, 6)
-    k *= .90 + .10 * min(1, max(0, (p.y - .35) / .7))
-    return [k, k, k * 1.01]
+    k = 1 - .05 * (1 - cos(atan2(p.x, p.z) * 34)) / 2 + .035 * noise(p, 6)
+    k *= .88 + .12 * max(0, n.z)
+    if abs(p.y - .475) < .012:                                         # stitched hem
+        k *= .84
+    return [k, k, k ** .6]
 
 
 bear = group("Bear")
 head = group("Head", bear, (0, 1.72, 0))
-EYE = (.42, 2.235)
-SHOULDER = (.60, 1.42, .02)
-PAW = (1.03, .80, .10)
+EYE = (.335, 2.215)
+SHOULDER = (.66, 1.38, .02)
+PAW = (.98, .70, .10)
 armL = group("ArmL", bear, (-SHOULDER[0], SHOULDER[1], SHOULDER[2]))
 armR = group("ArmR", bear, SHOULDER)
 book = group("OpenBook", bear, (0, 1.0, .9))
 
-# Soft marshmallow head: round cheeks, big low eyes, tiny muzzle.
+# Simple storybook face: small plain eyes close together, a big low muzzle and one little smile.
 face = loft(head, "Fur", [
-    (1.50, .24, .22, .02), (1.53, .56, .50, .02), (1.66, .88, .75, .03), (1.90, 1.09, .90, .03),
-    (2.20, 1.13, .94, .03), (2.52, 1.05, .88, .02), (2.80, .88, .74, 0), (3.00, .64, .54, -.02),
-    (3.09, .30, .26, -.03),
-], n=44, sub=3, sq=2.12, shade=head_paint)
+    (1.48, .26, .24, .02), (1.51, .62, .54, .02), (1.64, .89, .76, .03), (1.90, 1.02, .87, .03),
+    (2.22, 1.045, .90, .03), (2.54, .99, .85, .02), (2.81, .84, .72, 0), (3.00, .60, .52, -.02),
+    (3.08, .28, .24, -.03),
+], n=44, sub=3, sq=2.2, shade=head_paint)
 surface = BVHTree.FromPolygons([back(v.co + origins[head]) for v in face.data.vertices], [p.vertices[:] for p in face.data.polygons])
 
 
@@ -327,57 +338,49 @@ def cheek(at, r):
             a, b = 1 + j * n + i, 1 + j * n + (i + 1) % n
             faces.append((a, b, b + n, a + n))
     me = pydata(pts, faces)
-    add(head, "Blush", me, shade=lambda p, _: [1, 1, 1, .78 * max(0, 1 - ((p.x - at[0]) / r[0]) ** 2 - ((p.y - at[1]) / r[1]) ** 2) ** 1.2])
+    add(head, "Blush", me, shade=lambda p, _: [1, 1, 1, .24 * max(0, 1 - ((p.x - at[0]) / r[0]) ** 2 - ((p.y - at[1]) / r[1]) ** 2) ** 1.2])
 
 
 for s in (-1, 1):
-    ball(head, "Fur", (s * .80, 2.93, -.06), (.37, .37, .22), (0, 0, -s * 18), n=24, shade=fur_paint)
-    ball(head, "FurLight", (s * .81, 2.915, .085), (.235, .235, .15), (0, s * 10, -s * 18), n=20)
+    ball(head, "Fur", (s * .76, 2.93, -.06), (.35, .35, .21), (0, 0, -s * 16), n=24, shade=fur_paint)
+    ball(head, "Fur", (s * .765, 2.915, .085), (.215, .215, .13), (0, s * 8, -s * 16), n=20, shade=lambda p, n: [.80, .70, .66])
     e, en = on_face(s * EYE[0], EYE[1])
     turn = atan2(en.x, en.z) * 180 / pi
     eye = group("EyeL" if s < 0 else "EyeR", head, e)
-    ball(eye, "Eye", e, (.118, .155, .055), (0, turn, 0), n=24)
+    ball(eye, "Eye", e, (.088, .110, .042), (0, turn, 0), n=20)
     q = Euler((0, radians(turn), 0)).to_matrix()
-    ball(eye, "Shine", e + q @ Vector((-.035, .058, .046)), (.044, .050, .016), (0, turn, 0), n=14)
-    ball(eye, "Shine", e + q @ Vector((.040, -.062, .046)), (.021, .023, .012), (0, turn, 0), n=10)
-    cheek((s * .70, 1.985), (.25, .17))
-ball(head, "FurLight", (0, 1.985, .88), (.315, .215, .155), n=26)
-loft(head, "Nose", [(-.055, .02, .02), (-.035, .05, .045), (.015, .100, .06), (.048, .088, .052), (.062, .04, .025)],
-     n=20, sub=3, sq=2.1, T=xf((0, 2.075, 1.005), (-8, 0, 0)))
-tube(head, "Mouth", [(-.115, 1.965, 1.016), (-.060, 1.925, 1.030), (0, 1.958, 1.036), (.060, 1.925, 1.030), (.115, 1.965, 1.016)], .0135, res=5)
+    ball(eye, "Shine", e + q @ Vector((-.022, .040, .034)), (.018, .021, .010), (0, turn, 0), n=10)
+    cheek((s * .62, 1.95), (.27, .20))
+ball(head, "FurLight", (0, 1.915, .80), (.42, .26, .225), n=28, shade=lambda p, n: [1, 1 - .10 * (1 - max(0, n.z)), 1 - .2 * (1 - max(0, n.z))])
+ball(head, "Nose", (0, 2.055, .995), (.118, .070, .052), n=20)
+tube(head, "Mouth", [(-.165, 1.905, 1.008), (-.09, 1.842, 1.020), (0, 1.818, 1.022), (.09, 1.842, 1.020), (.165, 1.905, 1.008)], .0165, res=5)
 
-# Chunky knit polo.
+# Big plain sweater with a flat collar.
 loft(bear, "Shirt", [
-    (.30, .55, .46), (.31, .80, .67), (.40, .915, .77), (.65, .905, .765), (1.0, .82, .68),
-    (1.35, .68, .55), (1.62, .50, .42), (1.70, .30, .28),
+    (.28, .66, .52), (.29, .86, .69), (.35, .945, .76), (.455, .965, .775), (.475, .965, .775), (.495, .965, .775),
+    (.75, .955, .745), (1.05, .90, .675), (1.32, .80, .57), (1.53, .62, .455), (1.66, .34, .30),
 ], n=68, sub=2, sq=2.35, shade=knit)
-loft(bear, "Trim", [(.275, .74, .61), (.28, .87, .73), (.345, .945, .80), (.43, .93, .785), (.45, .86, .72)],
-     n=36, sub=2, sq=2.35)
 for s in (-1, 1):
-    # Collar points folding over the chest.
-    flap = [(0, .10), (.40, .16), (.47, .03), (.22, -.20), (.03, -.01)]
-    shape(bear, "Trim", [(s * x, y) for x, y in flap][::s], .018, xf((0, 1.46, .575), (-24, s * 22, 0)), .022)
-    ball(bear, "White", (0, 1.30 - .17 * (s + 1) / 2, .605 + .035 * (s + 1)), (.034, .034, .018), n=12)
+    flap = [(0, .12), (.50, .16), (.60, .04), (.30, -.20), (.02, -.03)]
+    shape(bear, "Shirt", [(s * x, y) for x, y in flap][::s], .012, xf((0, 1.455, .60), (-26, s * 24, 0)), .018)
     # Stubby legs and paws with painted toe lines.
     loft(bear, "Fur", [(.02, .22, .30, .14), (.0, .30, .40, .14), (.09, .345, .455, .14), (.24, .31, .40, .10),
                        (.42, .25, .28, 0), (.50, .20, .22, 0)], n=22, sub=2, sq=2.4, T=xf((s * .43, 0, 0)), shade=fur_paint)
     for t in (-.11, .11):
         x = s * .43 + t
-        tube(bear, "Nose", [(x, .205, .555), (x, .14, .592), (x, .075, .59)], .011)
+        tube(bear, "Nose", [(x, .185, .568), (x, .13, .594), (x, .075, .59)], .009)
 
 d = Vector(PAW) - Vector(SHOULDER)
 for s, arm in ((-1, armL), (1, armR)):
-    tilt = s * 90 - s * (90 - 34.7)
+    tilt = s * 25.2
     # Built pointing down from the shoulder, then swung outwards.
     T = xf((s * SHOULDER[0], SHOULDER[1], SHOULDER[2]), (-7, 0, tilt))
-    loft(arm, "Shirt", [(.16, .06, .06), (.13, .19, .20), (0, .275, .28), (-.25, .285, .29), (-.47, .275, .28), (-.53, .24, .245)],
-         n=24, sub=2, sq=2.3, T=T, shade=fur_paint)
-    loft(arm, "Trim", [(-.45, .25, .255), (-.46, .295, .30), (-.52, .305, .31), (-.575, .29, .295), (-.585, .22, .225)],
-         n=24, sub=1, sq=2.3, T=T)
-    loft(arm, "Fur", [(-.52, .20, .20), (-.62, .235, .235), (-.76, .245, .25), (-.88, .19, .20), (-.92, .08, .08)],
+    loft(arm, "Shirt", [(.20, .06, .06), (.16, .20, .20), (.02, .275, .275), (-.25, .275, .28), (-.46, .265, .27), (-.60, .27, .275), (-.625, .22, .225)],
+         n=24, sub=2, sq=2.3, T=T, shade=sleeve_paint)
+    loft(arm, "Fur", [(-.56, .18, .18), (-.66, .215, .22), (-.78, .225, .235), (-.89, .175, .19), (-.93, .08, .08)],
          n=22, sub=2, sq=2.3, T=T, shade=fur_paint)
     for k in (-.075, .075):
-        tube(arm, "Nose", [(k, -.765, .248), (k, -.83, .232), (k, -.88, .185)], .010, T=T)
+        tube(arm, "Nose", [(k, -.79, .232), (k, -.85, .208), (k, -.89, .165)], .008, T=T)
 
 # Open book for the reading pose; both paws swing in to hold it.
 for s in (-1, 1):
@@ -543,19 +546,19 @@ def bucket(g):
 @item("face")
 def glasses(g):
     for s in (-1, 1):
-        T = xf((s * .42, 2.235, .955), (0, s * 14, 0))
-        tube(g, "DarkBrown", [(.245 * sin(a), .245 * cos(a), 0) for a in (2 * pi * i / 14 for i in range(14))], .026, True, T=T)
-        tube(g, "DarkBrown", [(s * .65, 2.27, .90), (s * .97, 2.33, .62), (s * 1.12, 2.36, .10)], .022)
-    tube(g, "DarkBrown", [(-.18, 2.26, 1.005), (0, 2.295, 1.02), (.18, 2.26, 1.005)], .024)
+        T = xf((s * .345, 2.215, .955), (0, s * 11, 0))
+        tube(g, "DarkBrown", [(.215 * sin(a), .215 * cos(a), 0) for a in (2 * pi * i / 14 for i in range(14))], .026, True, T=T)
+        tube(g, "DarkBrown", [(s * .55, 2.25, .90), (s * .89, 2.32, .60), (s * 1.04, 2.36, .10)], .022)
+    tube(g, "DarkBrown", [(-.135, 2.24, .995), (0, 2.275, 1.01), (.135, 2.24, .995)], .024)
 
 
 def shades(g, outline, m, lens):
     for s in (-1, 1):
-        T = xf((s * .42, 2.235, .975), (0, s * 14, 0))
+        T = xf((s * .35, 2.215, .975), (0, s * 11, 0))
         puff(g, m, outline(.28), .022, T, .03)
         puff(g, lens, outline(.215), .012, T @ Matrix.Translation((0, 0, .045)), .01)
-        tube(g, m, [(s * .64, 2.28, .91), (s * .97, 2.33, .62), (s * 1.12, 2.36, .10)], .024)
-    tube(g, m, [(-.18, 2.28, 1.02), (0, 2.30, 1.03), (.18, 2.28, 1.02)], .026)
+        tube(g, m, [(s * .58, 2.26, .92), (s * .90, 2.32, .61), (s * 1.04, 2.36, .10)], .024)
+    tube(g, m, [(-.12, 2.26, 1.01), (0, 2.28, 1.02), (.12, 2.26, 1.01)], .026)
 
 
 @item("face")
@@ -571,12 +574,12 @@ def stars(g):
 @item("face")
 def facemask(g):
     crease = lambda a, t: .0
-    ball(g, "Sky", (0, 1.95, .86), (.45, .285, .30), n=28)
-    for y, z, w in ((2.04, 1.15, .24), (1.95, 1.166, .27), (1.86, 1.15, .24)):
+    ball(g, "Sky", (0, 1.90, .85), (.47, .315, .30), n=28)
+    for y, z, w in ((2.00, 1.142, .24), (1.90, 1.157, .27), (1.80, 1.142, .24)):
         tube(g, "White", [(-w, y, z - .10), (-w * .5, y, z - .02), (0, y, z), (w * .5, y, z - .02), (w, y, z - .10)], .012)
     for s in (-1, 1):
-        tube(g, "White", [(s * .38, 2.04, .97), (s * .86, 2.14, .72), (s * 1.14, 2.28, .10)], .018)
-        tube(g, "White", [(s * .38, 1.84, .95), (s * .88, 1.86, .64), (s * 1.10, 1.95, .10)], .018)
+        tube(g, "White", [(s * .40, 1.99, .96), (s * .82, 2.10, .70), (s * 1.055, 2.28, .10)], .018)
+        tube(g, "White", [(s * .40, 1.80, .93), (s * .82, 1.82, .62), (s * 1.02, 1.93, .10)], .018)
 
 
 @item("neck")
@@ -822,7 +825,7 @@ def export(root, name):
 
 
 body = [o for o in meshes(bear) if o.parent != book]
-bake(body, [o for o in body if o.data.materials[0].name not in ("Blush", "Eye", "Shine")])   # no smudges around the eyes
+bake(body, [o for o in body if o.data.materials[0].name not in ("Blush", "Eye", "Shine", "Nose", "Mouth")])   # no smudges around the features
 bake(meshes(book), meshes(book))
 built = {}
 for name, (slot, fn) in items.items():
@@ -947,7 +950,7 @@ if RENDERS:
     kit = ["cap", "stethoscope"]
     pose("sky-idle", kit, 418)
     pose("sky-read", kit, 418, reading=True)
-    for n, c in (("Shirt", "FFB3D1"), ("Trim", "F48AB5")):
+    for n, c in (("Shirt", "FFB3D1"),):
         x = next(k for k in mats[n].node_tree.nodes if k.type == "MIX")
         x.inputs[6].default_value = [((int(c[i:i + 2], 16) / 255 + .055) / 1.055) ** 2.4 for i in (0, 2, 4)] + [1]
     pose("blush-idle", kit, 418)
