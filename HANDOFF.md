@@ -142,3 +142,18 @@ Only `src/lib/ai.ts` and `src/app/api/chat/route.ts` call Claude. To use Google'
 - `/closet` ("My bear") dresses it. One free crate per day in the student's time zone, never a duplicate.
   The server picks the prize (`/api/bear`) and saves it in `users/{uid}.bear`. Crates can't be bought.
 - `StudyBear plain` is the standard bear for public pages; everywhere else it shows the student's own.
+
+## Visual study (December 18, 2026, branch `bear-closet`)
+
+- `/visual`: a 3D skeleton to turn, tap and search, with bones, muscles and connective tissue (143 parts).
+  `/visual/[id]`: 19 lessons with Learn it (type the name with hints, then from memory), Test: type it and Test: find it.
+- Text and answers: `src/lib/anatomyParts.ts`. Lessons: `SETS` in `src/lib/anatomy.ts`. 3D engine: `src/components/anatomyScene.ts`.
+- No AI calls, no cost per use, not Pro-gated. Needs login like the other study pages.
+- Scores and review dates are per device (`nursely_visual_v1` in localStorage, `src/lib/visual.ts`), not synced to the account.
+- Models: BodyParts3D, CC BY 4.0. **The credit line at the bottom of `/visual` must stay.** Z-Anatomy was rejected: its licence
+  would mean opening our source code or paying.
+- Made by hand in `scripts/build-anatomy.py`, so shapes are approximate: patellar ligament, MCL, LCL, ACL, PCL, meniscus,
+  pubic symphysis, rectus abdominis, latissimus dorsi, masseter, temporalis.
+- To rebuild: download `isa_BP3D_4.0_obj_99.zip` and `isa_element_parts.txt` from BodyParts3D, then run
+  `scripts/build-anatomy.py` (writes `public/anatomy/*.glb`). `scripts/render-anatomy-art.py` (Blender) renders the lesson pictures.
+- The anatomy facts were written by Claude and have not been checked by a nursing instructor.

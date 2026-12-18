@@ -33,6 +33,7 @@ const WORKSPACE_ROUTES = [
   "/account",
   "/folder",
   "/closet",
+  "/visual",
 ];
 
 /** Only drawn inside the workspace, so public pages never ask for a bear. */
@@ -114,6 +115,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       { href: "/library", label: "Library", icon: "books" },
       { href: "/review", label: "Exam review", icon: "target" },
       { href: "/cards", label: "Flashcards", icon: "cards" },
+      { href: "/visual", label: "Visual study", icon: "skull" },
       { href: "/closet", label: "My bear", icon: "bear" },
     ] as const;
 
@@ -154,7 +156,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <nav aria-label="Study">
             {navItems.map((item) => {
               const active =
-                path === item.href || (item.href === "/library" && /^\/(lecture|folder|quiz)\//.test(path));
+                path === item.href || (item.href === "/visual" && path.startsWith("/visual/")) || (item.href === "/library" && /^\/(lecture|folder|quiz)\//.test(path));
               return (
                 <Link
                   key={item.href}
@@ -164,7 +166,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                   aria-label={item.label}
                   aria-current={active ? "page" : undefined}
                 >
-                  {item.icon === "bear" ? <span aria-hidden className="study-toy bear-face" /> : <StudyToy name={item.icon} size={34} />}
+                  {item.icon === "bear" || item.icon === "skull" ? <span aria-hidden className={`study-toy ${item.icon}-face`} /> : <StudyToy name={item.icon} size={34} />}
                   {!narrow && item.label}
                   {!narrow && item.href === "/review" && profile.plan !== "pro" && <small>Pro</small>}
                   {item.href === "/closet" && <CrateBadge />}
@@ -280,6 +282,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 </button>
               </div>
               <ul className="mt-4 space-y-3 text-sm text-ink-soft">
+                <li className="tile tile-sky">
+                  <div className="font-extrabold text-ink">💀 Visual study</div>
+                  <div className="text-xs">
+                    Turn a 3D skeleton, tap bones, muscles and ligaments, then test yourself by name.
+                  </div>
+                </li>
                 <li className="tile tile-peach">
                   <div className="font-extrabold text-ink">🐻 Dress up your bear</div>
                   <div className="text-xs">

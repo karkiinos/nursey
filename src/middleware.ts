@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 // Pages that need a real account (when Firebase is set up).
 // (/lecture and /quiz only show what is saved in that browser; the AI routes check the account themselves.)
-const ACCOUNT_ROUTES = ["/calendar", "/library", "/review", "/cards", "/upload", "/account", "/folder", "/closet"];
+const ACCOUNT_ROUTES = ["/calendar", "/library", "/review", "/cards", "/upload", "/account", "/folder", "/closet", "/visual"];
 
 export async function middleware(req: NextRequest) {
   const path = req.nextUrl.pathname;
