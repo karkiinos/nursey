@@ -65,7 +65,7 @@ def paint(name, color, rough=.7, metal=0, glow=0):
     return m
 
 
-# name: hex, roughness, metal
+# name: hex, roughness, metal, glow
 P = {
     "Fur": ("C4692F", .85), "FurLight": ("F6C48F", .85), "Blush": ("FF6F6A",), "Shirt": ("A9C8FA",), "Trim": ("86AEF2",),
     "Eye": ("1B1413", .25), "Shine": ("FFFFFF", .3), "Nose": ("5B2C19", .6), "Mouth": ("2A1510", .7),
@@ -76,6 +76,8 @@ P = {
     "Orange": ("FF9A48",), "Brown": ("8A5433",), "DarkBrown": ("553021",), "Bun": ("F4A340", .4),
     "Black": ("2B2833", .5), "Steel": ("D5DCEA", .3, .3), "Tube": ("53648C", .5),
     "Wood": ("E3A86B",), "WoodDark": ("BF7F48",), "Tea": ("D9A273", .35), "Glass": ("DFF1FF", .2),
+    "Denim": ("6C97D8",), "DenimDark": ("4A73B8",),
+    "NeonOrange": ("FF5A1F", .45, 0, .25), "NeonYellow": ("F6FF4A", .45, 0, .3), "NeonGreen": ("7DFF6A", .35, 0, .55),
 }
 
 
@@ -356,7 +358,7 @@ ball(head, "Nose", (0, 2.055, .995), (.118, .070, .052), n=20)
 tube(head, "Mouth", [(-.165, 1.905, 1.008), (-.09, 1.842, 1.020), (0, 1.818, 1.022), (.09, 1.842, 1.020), (.165, 1.905, 1.008)], .0165, res=5)
 
 # Big plain sweater with a flat collar.
-loft(bear, "Shirt", [
+shirt_body = loft(bear, "Shirt", [
     (.28, .66, .52), (.29, .86, .69), (.35, .945, .76), (.455, .965, .775), (.475, .965, .775), (.495, .965, .775),
     (.75, .955, .745), (1.05, .90, .675), (1.32, .80, .57), (1.53, .62, .455), (1.66, .34, .30),
 ], n=68, sub=2, sq=2.35, shade=knit)
@@ -733,6 +735,223 @@ def cape(g):
     ball(g, "Gold", (0, 1.37, .76), (.10, .10, .05), n=14)
 
 
+# Jackets go over the shirt, which still shows down the open front. Parts named On<Pivot> are hung on that
+# pivot by the app, so sleeves swing with the arms.
+TORSO = [(.28, .66, .52), (.35, .945, .76), (.495, .965, .775), (.75, .955, .745), (1.05, .90, .675), (1.32, .80, .57), (1.53, .62, .455), (1.66, .34, .30)]
+
+
+def torso(y):
+    for (y0, a0, b0), (y1, a1, b1) in zip(TORSO, TORSO[1:]):
+        if y <= y1:
+            t = max(0, (y - y0) / (y1 - y0))
+            return a0 + (a1 - a0) * t, b0 + (b1 - b0) * t
+    return TORSO[-1][1:]
+
+
+def coat(g, m, bottom, top, off, gap=(.30, .46), rows=22, n=56, thick=.035, shade=None):
+    """An open-fronted shell around the body. off(t) = how far it stands off the shirt, gap = front opening (hem, neck)."""
+    pts, faces = [], []
+    for inner in (0, 1):
+        for j in range(rows):
+            t = j / (rows - 1)
+            y = bottom + (top - bottom) * t
+            rx, rz = torso(y)
+            o = off(t) - inner * thick
+            half = gap[0] + (gap[1] - gap[0]) * t
+            for i in range(n):
+                a = half + (2 * pi - 2 * half) * i / (n - 1)
+                s, c = sin(a), cos(a)
+                pts.append(((rx + o) * copysign(abs(s) ** (2 / 2.35), s), y, (rz + o) * copysign(abs(c) ** (2 / 2.35), c)))
+    k = rows * n
+    for j in range(rows - 1):
+        for i in range(n - 1):
+            a = j * n + i
+            faces += [(a, a + 1, a + n + 1, a + n), (k + a, k + a + n, k + a + n + 1, k + a + 1)]
+    rim = list(range(n)) + [j * n + n - 1 for j in range(1, rows)] + [(rows - 1) * n + i for i in range(n - 2, -1, -1)] + [j * n for j in range(rows - 2, 0, -1)]
+    for a, b in zip(rim, rim[1:] + rim[:1]):
+        faces.append((b, a, a + k, b + k))
+    return add(g, m, pydata(pts, faces), shade=shade)
+
+
+def sleeves(g, m, cuff, off=.035, rings=None, ripple=None):
+    for s in (-1, 1):
+        arm = group("OnArmL" if s < 0 else "OnArmR", g, (s * SHOULDER[0], SHOULDER[1], SHOULDER[2]))
+        T = xf((s * SHOULDER[0], SHOULDER[1], SHOULDER[2]), (-7, 0, s * 25.2))
+        r = rings or [(.22, .06, .06), (.18, .20, .20), (.02, .275, .275), (-.25, .275, .28), (-.46, .265, .27), (-.56, .265, .27)]
+        loft(arm, m, [(y, a + off, b + off) for y, a, b in r], n=28, sub=2 if not rings else 3, sq=2.3, T=T, shade=sleeve_paint, ripple=ripple)
+        loft(arm, cuff, [(-.54, .25 + off, .255 + off), (-.56, .285 + off, .29 + off), (-.65, .28 + off, .285 + off), (-.67, .20 + off, .205 + off)], n=28, sub=2, sq=2.3, T=T)
+
+
+def front(y, x, lift):
+    """A spot on the front of a jacket: position and how it leans."""
+    rx, rz = torso(y)
+    k = min(.98, abs(x) / (rx + lift))
+    z = (rz + lift) * (1 - k ** 2.35) ** (1 / 2.35)
+    return Vector((x, y, z)), atan2(x * 1.1, z * 1.6) * 180 / pi
+
+
+def collar(g, m, s=1.0):
+    for d in (-1, 1):
+        flap = [(0, .13), (.46, .20), (.66, .06), (.46, -.22), (.10, -.10)]
+        shape(g, m, [(d * x * s, y * s) for x, y in flap][::d], .018, xf((d * .10, 1.45, .645), (-28, d * 26, 0)), .03)
+
+
+@item("top")
+def denim(g):
+    coat(g, "Denim", .56, 1.60, lambda t: .045, shade=sleeve_paint)
+    coat(g, "DenimDark", .50, .62, lambda t: .062, (.30, .306), rows=5)
+    sleeves(g, "Denim", "DenimDark")
+    collar(g, "DenimDark")
+    for s in (-1, 1):
+        p, yaw = front(1.02, s * .56, .062)
+        rbox(g, "DenimDark", p, (.30, .26, .035), .015, (-12, yaw, 0))
+        rbox(g, "Denim", p + Vector((0, .10, .015)), (.32, .09, .04), .015, (-12, yaw, 0))
+        ball(g, "Gold", p + Vector((0, .085, .045)), (.022, .022, .014), n=8)
+    for y in (.56, .74, .92, 1.10):
+        p, yaw = front(y, .345, .075)
+        ball(g, "Gold", p, (.028, .028, .016), (0, yaw, 0), n=10)
+    p, yaw = front(.76, -.60, .07)
+    puff(g, "HotPink", heart(.095), .006, xf(p, (-6, yaw, -8)), .014)
+
+
+@item("top")
+def puffer(g):
+    rolls = 5
+    coat(g, "Lilac", .48, 1.58, lambda t: .035 + .085 * abs(sin(pi * rolls * t)) ** .6, rows=46, shade=sleeve_paint)
+    r = []
+    for i in range(25):
+        t = i / 24
+        y = .20 - .76 * t
+        base = .275 * min(1, (t * 6 + .12)) ** .5
+        r.append((y, base + .055 * abs(sin(pi * 4 * t)) ** .6, base + .055 * abs(sin(pi * 4 * t)) ** .6))
+    sleeves(g, "Lilac", "Violet", .02, r[::-1])
+    tube(g, "Lilac", [(.40, 1.46, .60), (.66, 1.53, .32), (.70, 1.56, -.05), (.45, 1.56, -.46), (0, 1.56, -.58), (-.45, 1.56, -.46), (-.70, 1.56, -.05), (-.66, 1.53, .32), (-.40, 1.46, .60)], .125)
+    for s in (-1, 1):
+        tube(g, "Violet", [front(y, s * x, .075)[0] for y, x in ((.50, .31), (.80, .33), (1.10, .34), (1.36, .34))], .026)
+
+
+@item("top")
+def varsity(g):
+    coat(g, "Red", .56, 1.60, lambda t: .045, shade=sleeve_paint)
+    coat(g, "Cream", .47, .62, lambda t: .062, (.30, .306), rows=6)
+    sleeves(g, "Cream", "Red")
+    tube(g, "Cream", [(.36, 1.40, .64), (.62, 1.51, .34), (.67, 1.54, -.05), (.44, 1.54, -.44), (0, 1.54, -.55), (-.44, 1.54, -.44), (-.67, 1.54, -.05), (-.62, 1.51, .34), (-.36, 1.40, .64)], .062)
+    p, yaw = front(1.04, .56, .065)
+    T = xf(p, (-12, yaw, 0))
+    for q in (((-.085, -.12, .02), (-.085, .12, .02)), ((-.085, .12, .02), (.085, -.12, .02)), ((.085, -.12, .02), (.085, .12, .02))):   # N for Nursely
+        tube(g, "White", list(q), .036, T=T)
+    for y in (.56, .74, .92, 1.10):
+        p, yaw = front(y, .345, .075)
+        ball(g, "White", p, (.032, .032, .018), (0, yaw, 0), n=10)
+
+
+chest = BVHTree.FromPolygons(*[[f(x) for x in seq] for f, seq in ((lambda v: back(v.co + origins[bear]), shirt_body.data.vertices), (lambda p: p.vertices[:], shirt_body.data.polygons))])
+
+
+def sticker(g, draw):
+    """One on the sweater and a small one by the eye."""
+    hit, n, *_ = chest.ray_cast(Vector((-.45, .70, 4)), Vector((0, 0, -1)))
+    yaw, lean = atan2(n.x, n.z) * 180 / pi, -atan2(n.y, (n.x ** 2 + n.z ** 2) ** .5) * 180 / pi
+    draw(g, xf(hit + n * .035, (lean, yaw, 9), 1))
+    on = group("OnHead", g, (0, 1.72, 0))
+    p, n = on_face(-.60, 2.55, .022)
+    yaw, lean = atan2(n.x, n.z) * 180 / pi, -atan2(n.y, (n.x ** 2 + n.z ** 2) ** .5) * 180 / pi
+    draw(on, xf(p, (lean, yaw, 14), .62))
+
+
+def burst(r, n=12, k=.84):
+    return [(r * (1 if i % 2 == 0 else k) * sin(pi * i / n), r * (1 if i % 2 == 0 else k) * cos(pi * i / n)) for i in range(2 * n)]
+
+
+@item("sticker")
+def hot(g):
+    def draw(p, T):
+        puff(p, "White", burst(.275), .004, T, .012)
+        puff(p, "NeonOrange", burst(.245), .008, T @ Matrix.Translation((0, 0, .008)), .014)
+        up = T @ Matrix.Translation((0, 0, .032))
+        for line in (((-.155, -.065, 0), (-.155, .065, 0)), ((-.085, -.065, 0), (-.085, .065, 0)), ((-.155, 0, 0), (-.085, 0, 0)),
+                     ((.085, .065, 0), (.175, .065, 0)), ((.13, .065, 0), (.13, -.065, 0))):
+            tube(p, "NeonYellow", list(line), .0185, T=up)
+        tube(p, "NeonYellow", [(.045 * sin(a), .065 * cos(a), 0) for a in (2 * pi * i / 10 for i in range(10))], .0185, True, T=up)
+    sticker(g, draw)
+
+
+@item("sticker")
+def smiley(g):
+    def draw(p, T):
+        round_ = lambda r: [(r * sin(2 * pi * i / 30), r * cos(2 * pi * i / 30)) for i in range(30)]
+        puff(p, "White", round_(.225), .004, T, .012)
+        puff(p, "Yellow", round_(.20), .008, T @ Matrix.Translation((0, 0, .008)), .014)
+        up = T @ Matrix.Translation((0, 0, .03))
+        for s in (-1, 1):
+            ball(p, "Eye", up @ Vector((s * .065, .05, 0)), (.02, .034, .012), n=10)
+        tube(p, "Eye", [(-.105, -.02, 0), (-.06, -.08, 0), (0, -.1, 0), (.06, -.08, 0), (.105, -.02, 0)], .014, T=up)
+    sticker(g, draw)
+
+
+@item("sticker")
+def goldstar(g):
+    def draw(p, T):
+        puff(p, "White", star(.275, .60), .004, T, .012)
+        puff(p, "Gold", star(.235, .56), .010, T @ Matrix.Translation((0, 0, .008)), .02)
+    sticker(g, draw)
+
+
+@item("neck")
+def bandana(g):
+    tube(g, "Sky", [(.50 * sin(a) * 1.22, 1.485 - .05 * cos(a), .50 * cos(a) * 1.18 + .04) for a in (2 * pi * i / 16 for i in range(16))], .075, True)
+    T = xf((0, 1.40, .672), (-19, 0, 0))
+    puff(g, "Sky", [(-.50, .06), (0, .10), (.50, .06), (.30, -.18), (.06, -.45), (0, -.48), (-.06, -.45), (-.30, -.18)][::-1], .012, T, .022)
+    for x, y in ((-.30, -.02), (-.10, .0), (.10, .0), (.30, -.02), (-.19, -.14), (0, -.14), (.19, -.14), (-.09, -.27), (.09, -.27), (0, -.38)):
+        ball(g, "White", T @ Vector((x, y, .030)), (.026, .026, .010), (-19, 0, 0), n=8)
+
+
+@item("neck")
+def kandi(g):
+    colours = ("HotPink", "NeonYellow", "Sky", "Mint", "Orange", "Violet", "White")
+    for k, (w, drop, lift) in enumerate(((.50, .40, 0), (.56, .56, .02))):
+        n = 23 + 4 * k
+        for i in range(n):
+            t = -1 + 2 * i / (n - 1)
+            y = 1.52 - drop * cos(t * 1.5) - .02 * k
+            ball(g, colours[(i + 3 * k) % 7], (w * sin(t * 1.5), y, torso(y)[1] * (1 - .30 * abs(t) ** 2.2) + .05 + lift), .046, n=8)
+    puff(g, "Yellow", star(.14, .56), .014, xf((0, .86, .80), (-8, 0, 0)), .035)
+
+
+@item("hat")
+def headphones(g):
+    tube(g, "White", [(-1.13, 2.30, .06), (-1.10, 2.66, .16), (-.86, 3.00, .24), (-.45, 3.19, .25), (0, 3.235, .25), (.45, 3.19, .25), (.86, 3.00, .24), (1.10, 2.66, .16), (1.13, 2.30, .06)], .062, res=6)
+    tube(g, "HotPink", [(-.45, 3.135, .25), (0, 3.175, .25), (.45, 3.135, .25)], .075, res=6)
+    for s in (-1, 1):
+        ball(g, "Cream", (s * 1.075, 2.22, .05), (.10, .27, .27), n=20)
+        ball(g, "HotPink", (s * 1.175, 2.22, .05), (.12, .235, .235), n=20)
+        puff(g, "White", heart(.12), .008, xf((s * 1.292, 2.22, .05), (0, s * 90, 0)), .016)
+
+
+@item("hat")
+def bunny(g):
+    tube(g, "White", [(-.98, 2.62, .12), (-.80, 2.95, .20), (-.42, 3.13, .22), (0, 3.16, .22), (.42, 3.13, .22), (.80, 2.95, .20), (.98, 2.62, .12)], .05, res=6)
+    ball(g, "White", (-.30, 3.56, .18), (.165, .47, .10), (0, 0, 9), n=22)
+    ball(g, "Pink", (-.295, 3.55, .255), (.092, .34, .045), (0, 0, 9), n=18)
+    ball(g, "White", (.30, 3.36, .18), (.165, .28, .10), (0, 0, -12), n=22)        # one ear flops over
+    ball(g, "Pink", (.30, 3.36, .255), (.092, .20, .045), (0, 0, -12), n=18)
+    ball(g, "White", (.52, 3.53, .26), (.27, .145, .10), (0, 0, -24), n=22)
+    flower(g, (-.02, 3.22, .29), (-8, 0, 0), "Pink", 1.1)
+
+
+@item("hold")
+def glowstick(g):
+    x, y, z = HOLD + Vector((0, 0, .20))
+    T = xf((x, y, z), (0, 0, -16))
+    tube(g, "NeonGreen", [(0, -.12, 0), (0, .30, 0), (0, .74, 0)], .062, T=T)
+    ball(g, "NeonGreen", T @ Vector((0, .75, 0)), .064, n=12)
+    tube(g, "HotPink", [(0, -.26, 0), (0, -.08, 0)], .075, T=T)
+    tube(g, "White", [(0, -.28, 0), (-.06, -.40, 0), (0, -.50, .02), (.06, -.40, 0), (0, -.28, 0)], .014, T=T)
+    for a in (-55, -20, 20, 55):                                    # little light rays
+        r = radians(a)
+        tube(g, "NeonYellow", [(.17 * sin(r), .74 + .17 * cos(r), 0), (.27 * sin(r), .74 + .27 * cos(r), 0)], .017, T=T)
+
+
 # ------------------------------------------------------------------ the crate
 def build_crate():
     g = group("Crate")
@@ -945,7 +1164,7 @@ if RENDERS:
         pose("look-side", [], 500, (-.8, .2, 1))
         pose("look-read", [], 500, reading=True)
     for name, (slot, g) in built.items():
-        shot(f"item-{name}", [g], 320, {"back": (.35, .15, -1 if name == "backpack" else 1), "hold": (-.2, .35, 1)}.get(slot, (-.35, .28, 1)))
+        shot(f"item-{name}", [o for o in g.children if o.type == "MESH"] if slot == "sticker" else [g], 320, {"back": (.35, .15, -1 if name == "backpack" else 1), "hold": (-.2, .35, 1), "sticker": (-.35, .05, 1)}.get(slot, (-.35, .28, 1)))
         pose(f"worn-{name}", [name], 360, frame=((0, 1.9, 0), 4.4))
     kit = ["cap", "stethoscope"]
     pose("sky-idle", kit, 418)

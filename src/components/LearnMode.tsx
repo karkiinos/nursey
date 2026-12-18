@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { useKept } from "@/lib/kept";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, type Lecture, type Question } from "@/lib/db";
 import { isCorrect } from "@/lib/study";
@@ -17,15 +18,15 @@ export default function LearnMode({ lecture }: { lecture: Lecture }) {
   const cards = useLiveQuery(() => db.cards.where({ lectureId: lecture.id }).toArray(), [lecture.id]) || [];
   const progress = useLiveQuery(() => db.learnProgress.where({ lectureId: lecture.id }).toArray(), [lecture.id]) || [];
 
-  const [activeTopic, setActiveTopic] = useState<string | null>(null);
-  const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [cardIdx, setCardIdx] = useState(0);
+  const [activeTopic, setActiveTopic] = useKept<string | null>(`nursely_learn:${lecture.id}:activeTopic`, null);
+  const [step, setStep] = useKept<1 | 2 | 3>(`nursely_learn:${lecture.id}:step`, 1);
+  const [cardIdx, setCardIdx] = useKept(`nursely_learn:${lecture.id}:cardIdx`, 0);
   const [flipped, setFlipped] = useState(false);
-  const [qIdx, setQIdx] = useState(0);
-  const [sel, setSel] = useState<number[]>([]);
-  const [checked, setChecked] = useState(false);
-  const [rightCount, setRightCount] = useState(0);
-  const [finished, setFinished] = useState(false);
+  const [qIdx, setQIdx] = useKept(`nursely_learn:${lecture.id}:qIdx`, 0);
+  const [sel, setSel] = useKept<number[]>(`nursely_learn:${lecture.id}:sel`, []);
+  const [checked, setChecked] = useKept(`nursely_learn:${lecture.id}:checked`, false);
+  const [rightCount, setRightCount] = useKept(`nursely_learn:${lecture.id}:rightCount`, 0);
+  const [finished, setFinished] = useKept(`nursely_learn:${lecture.id}:finished`, false);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
 
   const progMap = new Map(progress.map((p) => [p.topic, p]));

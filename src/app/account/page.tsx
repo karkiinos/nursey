@@ -7,6 +7,7 @@ import { lecturesUsed, PRICING, refreshAccount, useStudentProfile, type BillingC
 import { openBillingPortal, signOut, startCheckout, useResetOnBackForward } from "@/lib/billing";
 import { clearDeviceData } from "@/lib/deviceData";
 import LogoutDialog from "@/components/LogoutDialog";
+import { reloadBear } from "@/lib/useBear";
 
 const PROGRAMS: StudentProfile["program"][] = ["BSN", "ADN", "ABSN", "LPN/LVN", "MSN"];
 
@@ -69,6 +70,7 @@ export default function SettingsPage() {
       if (!res.ok) throw new Error(data.error || "Something went wrong. Please try again.");
       setCode("");
       await refreshAccount();
+      reloadBear(); // the code also opens the whole closet
     } catch (e) {
       setCodeError((e as Error).message);
     }

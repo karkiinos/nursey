@@ -16,6 +16,7 @@ import {
 import { StudyToy } from "./StudyArt";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { returnTo, useLibraryLink } from "@/lib/kept";
 import { useStudentProfile } from "@/lib/plans";
 import Navbar, { NurseyLogo } from "./Navbar";
 import HeardFromModal from "./HeardFromModal";
@@ -34,6 +35,7 @@ const WORKSPACE_ROUTES = [
   "/folder",
   "/closet",
   "/visual",
+  "/notes",
 ];
 
 /** Only drawn inside the workspace, so public pages never ask for a bear. */
@@ -43,6 +45,7 @@ function CrateBadge() {
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
+  const libraryHref = useLibraryLink(path);
   const { profile, hydrated } = useStudentProfile();
   const [collapsed, setCollapsedState] = useState(false);
   // Remember the sidebar choice between visits.
@@ -115,6 +118,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       { href: "/library", label: "Library", icon: "books" },
       { href: "/review", label: "Exam review", icon: "target" },
       { href: "/cards", label: "Flashcards", icon: "cards" },
+      { href: "/notes", label: "My notes", icon: "notes" },
       { href: "/visual", label: "Visual study", icon: "skull" },
       { href: "/closet", label: "My bear", icon: "bear" },
     ] as const;
@@ -160,8 +164,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               return (
                 <Link
                   key={item.href}
-                  href={item.href}
-                  onClick={closeMenu}
+                  href={item.href === "/library" ? libraryHref : item.href}
+                  onClick={() => {
+                    closeMenu();
+                    if (item.href === "/library") returnTo(libraryHref);
+                  }}
                   title={narrow ? item.label : undefined}
                   aria-label={item.label}
                   aria-current={active ? "page" : undefined}
@@ -285,19 +292,25 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 <li className="tile tile-sky">
                   <div className="font-extrabold text-ink">💀 Visual study</div>
                   <div className="text-xs">
-                    Turn a 3D skeleton, tap bones, muscles and ligaments, then test yourself by name.
+                    Turn a 3D skeleton, then take the new typed tests where the part glows green.
                   </div>
                 </li>
                 <li className="tile tile-peach">
                   <div className="font-extrabold text-ink">🐻 Dress up your bear</div>
                   <div className="text-xs">
-                    Open a free crate every day, collect cute items and style your study buddy in My bear.
+                    New in the daily crate: jackets, rave stickers, a little scarf, bunny ears and more.
                   </div>
                 </li>
                 <li className="tile tile-mint">
                   <div className="font-extrabold text-ink">🌸 Learn Mode (Beta)</div>
                   <div className="text-xs">
                     Master one nursing topic at a time: Clinical Snapshot → Quick Recall → NCLEX Check.
+                  </div>
+                </li>
+                <li className="tile tile-butter">
+                  <div className="font-extrabold text-ink">📝 My notes</div>
+                  <div className="text-xs">
+                    All your highlights and notes in one place. Tap a highlight to remove it.
                   </div>
                 </li>
                 <li className="tile tile-lilac">

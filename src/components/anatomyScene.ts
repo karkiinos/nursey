@@ -25,7 +25,16 @@ export interface Focus {
   zoom?: number;
   pull?: number;
 }
+/** One model in the deck: what it shows and where it is seen from. */
+export interface Card {
+  look: Look;
+  focus: Focus;
+}
 export interface AnatomyScene {
+  /** Puts card `at` in the middle with its neighbours waiting at the sides, sliding there from the card before. */
+  deck: (cards: Card[], at: number) => Promise<void>;
+  /** The green part flashes. */
+  cheer: () => void;
   show: (look: Look) => Promise<void>;
   focus: (to: Focus, instant?: boolean) => void;
   zoom: (by: number) => void;
@@ -47,6 +56,9 @@ const MARKS: Record<Mark, string> = { target: "#22b36b", wrong: "#f0525f" };
 const FOV = 28;
 /** The trunk stays whole when the left limbs are hidden: half a pelvis looks broken. */
 const WHOLE = new Set(["true-ribs", "false-ribs", "floating-ribs", "hip-bone", "costal-cartilage", "levator-ani"]);
+
+// Models already downloaded are reused when a test opens its own canvas.
+THREE.Cache.enabled = true;
 
 export async function createAnatomyScene(canvas: HTMLCanvasElement, onPick?: (id: string) => void): Promise<AnatomyScene | null> {
   const gl = canvas.getContext("webgl2", { alpha: true, antialias: true });
@@ -73,7 +85,8 @@ export async function createAnatomyScene(canvas: HTMLCanvasElement, onPick?: (id
     if (!frame && !gone)
       frame = requestAnimationFrame(() => {
         frame = 0;
-        renderer.render(scene, camera);
+        if (cards.length) renderDeck();
+        else renderer.render(scene, camera);
       });
   };
   controls.addEventListener("change", draw);
@@ -138,6 +151,11 @@ export async function createAnatomyScene(canvas: HTMLCanvasElement, onPick?: (id
     const { PART } = await import("@/lib/anatomyParts");
     await Promise.all([...new Set(next.visible.map((id) => PART.get(id)?.layer).filter((l) => !!l))].map((l) => load(l)));
     if (gone || mine !== turn) return;
+    apply(next);
+    draw();
+  }
+
+  function apply(next: Look) {
     look = next;
     const visible = new Set(next.visible);
     for (const piece of pieces) {
@@ -154,7 +172,6 @@ export async function createAnatomyScene(canvas: HTMLCanvasElement, onPick?: (id
       }
       if (piece.ghost) piece.ghost.visible = ghostly;
     }
-    draw();
   }
 
   function bounds(ids?: string[]) {
@@ -166,16 +183,22 @@ export async function createAnatomyScene(canvas: HTMLCanvasElement, onPick?: (id
   const spot = new THREE.Spherical();
   let move: gsap.core.Tween | undefined;
   let last: Focus | null = null;
-  function focus(to: Focus, instant = false) {
+  /** Where the camera goes for a focus, measured from what is drawn now. */
+  function aim(to: Focus) {
     const box = bounds(to.id ? [to.id] : to.fit);
-    if (box.isEmpty()) return;
-    last = to;
+    if (box.isEmpty()) return null;
     const target = box.getCenter(new THREE.Vector3());
     const size = box.getSize(new THREE.Vector3());
     if (to.id && to.pull) target.lerp(bounds().getCenter(new THREE.Vector3()), to.pull);
     const radius = Math.max(to.zoom ?? 0, (Math.max(size.x, size.y, size.z) / 2) * (to.id ? 1.25 : 1.2));
     const distance = radius / Math.tan(THREE.MathUtils.degToRad(FOV / 2)) / Math.min(1, camera.aspect);
-    const end = new THREE.Spherical().setFromVector3(new THREE.Vector3(...FROM[to.view]));
+    return { target, distance, end: new THREE.Spherical().setFromVector3(new THREE.Vector3(...FROM[to.view])) };
+  }
+  function focus(to: Focus, instant = false) {
+    const aimed = aim(to);
+    if (!aimed) return;
+    last = to;
+    const { target, distance, end } = aimed;
     spot.setFromVector3(camera.position.clone().sub(controls.target));
     // Turn the short way round.
     const by = THREE.MathUtils.euclideanModulo(end.theta - spot.theta + Math.PI, Math.PI * 2) - Math.PI;
@@ -203,6 +226,116 @@ export async function createAnatomyScene(canvas: HTMLCanvasElement, onPick?: (id
     } else move = gsap.to(step, { t: 1, duration: 0.85, ease: "power3.inOut", onUpdate: place });
   }
 
+  // The deck. Every model is the same meshes drawn again with its own colours, camera and spot on the canvas.
+  let cards: Card[] = [];
+  const slide = { at: 0 };
+  let seen = "";
+  let sliding: gsap.core.Tween | undefined;
+  /** Puts the camera where card i is seen from; `swing` turns it, so models spin into place. */
+  function pose(i: number, swing = 0, back = 0) {
+    const aimed = aim(cards[i].focus);
+    if (!aimed) return;
+    const at = new THREE.Spherical(aimed.distance * (1.12 + back), aimed.end.phi, aimed.end.theta + swing);
+    camera.position.setFromSpherical(at).add(aimed.target);
+    camera.lookAt(aimed.target);
+    camera.near = Math.max(0.005, at.radius / 60);
+    camera.far = at.radius + 4;
+    camera.updateProjectionMatrix();
+    return aimed.target;
+  }
+  function renderDeck() {
+    const { clientWidth: w, clientHeight: h } = canvas;
+    const settled = !sliding?.isActive();
+    const now = THREE.MathUtils.clamp(Math.round(slide.at), 0, cards.length - 1);
+    const saved = { position: camera.position.clone(), turn: camera.quaternion.clone(), near: camera.near, far: camera.far };
+    const restore = () => {
+      camera.position.copy(saved.position);
+      camera.quaternion.copy(saved.turn);
+      Object.assign(camera, { near: saved.near, far: saved.far });
+      camera.updateProjectionMatrix();
+    };
+    renderer.autoClear = false;
+    renderer.clear();
+    const order = cards.map((_, i) => i).filter((i) => Math.abs(i - slide.at) < 1.9 && i !== now);
+    for (const i of [...order, now]) {
+      const off = i - slide.at;
+      const far = Math.min(1, Math.abs(off));
+      const size = THREE.MathUtils.lerp(1, 0.4, far);
+      apply(cards[i].look);
+      // The middle model keeps the angle she turned it to.
+      if (i === now && settled) restore();
+      else pose(i, -off * 0.95, far * 0.45); // the waiting ones are seen whole
+      renderer.setViewport(w / 2 + off * Math.max(w * 0.37, 120) - (w * size) / 2, h * 0.5 - (h * size) / 2, w * size, h * size);
+      renderer.clearDepth();
+      renderer.render(scene, camera);
+    }
+    renderer.setViewport(0, 0, w, h);
+    restore();
+  }
+  async function deck(next: Card[], at: number) {
+    const mine = ++turn;
+    const { PART } = await import("@/lib/anatomyParts");
+    const parts = new Set(next.flatMap((c) => c.look.visible));
+    await Promise.all([...new Set([...parts].map((id) => PART.get(id)?.layer).filter((l) => !!l))].map((l) => load(l)));
+    if (gone || mine !== turn) return;
+    const before = cards.length ? Math.round(slide.at) : -1;
+    cards = next;
+    const arrive = () => {
+      apply(cards[at].look);
+      const target = pose(at);
+      if (target) controls.target.copy(target);
+      controls.update();
+      draw();
+    };
+    if (before === at) {
+      // Same model, maybe a new place to look (showing where a missed part is).
+      const to = JSON.stringify(cards[at].focus);
+      if (!sliding && to !== seen) {
+        apply(cards[at].look);
+        focus(cards[at].focus);
+      }
+      seen = to;
+      draw();
+      return;
+    }
+    seen = JSON.stringify(cards[at].focus);
+    move?.kill();
+    sliding?.kill();
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (calm) {
+      slide.at = at;
+      return arrive();
+    }
+    // The first model flies in from the side.
+    if (before < 0) slide.at = at - 0.9;
+    controls.enabled = false;
+    sliding = gsap.to(slide, {
+      at,
+      duration: 0.75,
+      ease: "power3.out",
+      onUpdate: draw,
+      onComplete: () => {
+        sliding = undefined;
+        controls.enabled = true;
+        arrive();
+      },
+    });
+  }
+  const glow = { on: 0.16 };
+  function cheer() {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    gsap.fromTo(glow, { on: 1.1 }, {
+      on: 0.16,
+      duration: 0.8,
+      ease: "power2.out",
+      overwrite: true,
+      onUpdate: () => {
+        materials.forEach((m, id) => id.endsWith("-target") && (m.emissiveIntensity = glow.on));
+        draw();
+      },
+    });
+  }
+
   function resize() {
     const { clientWidth: w, clientHeight: h } = canvas;
     if (!w || !h) return;
@@ -211,7 +344,12 @@ export async function createAnatomyScene(canvas: HTMLCanvasElement, onPick?: (id
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    if (last && before !== Math.min(1, camera.aspect)) focus(last, true);
+    if (cards.length && !sliding) {
+      const i = Math.round(slide.at);
+      apply(cards[i].look);
+      const target = pose(i);
+      if (target) controls.target.copy(target);
+    } else if (last && before !== Math.min(1, camera.aspect)) focus(last, true);
     draw();
   }
   const observer = new ResizeObserver(resize);
@@ -249,6 +387,8 @@ export async function createAnatomyScene(canvas: HTMLCanvasElement, onPick?: (id
   return {
     show,
     focus,
+    deck,
+    cheer,
     zoom(by) {
       move?.kill();
       const offset = camera.position.clone().sub(controls.target);
@@ -259,6 +399,8 @@ export async function createAnatomyScene(canvas: HTMLCanvasElement, onPick?: (id
     dispose() {
       gone = true;
       move?.kill();
+      sliding?.kill();
+      gsap.killTweensOf(glow);
       cancelAnimationFrame(frame);
       observer.disconnect();
       controls.dispose();

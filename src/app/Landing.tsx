@@ -121,6 +121,7 @@ const studentLinks = [
   ["Today", "/calendar"],
   ["Exam review", "/review"],
   ["Flashcards", "/cards"],
+  ["Visual study", "/visual"],
   ["Pricing", "/pricing"],
 ];
 

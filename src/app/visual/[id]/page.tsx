@@ -1,15 +1,14 @@
 "use client";
 
-import { use, useState } from "react";
+import { use } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import AnatomyLesson from "@/components/AnatomyLesson";
-import { SETS } from "@/lib/anatomy";
+import { MIXES, SETS } from "@/lib/anatomy";
 
 export default function VisualSetPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const [round, setRound] = useState(0);
-  const set = SETS.find((s) => s.id === id);
+  const set = [...SETS, ...MIXES].find((s) => s.id === id);
 
   return (
     <div className="visual">
@@ -17,7 +16,7 @@ export default function VisualSetPage({ params }: { params: Promise<{ id: string
         <ArrowLeft size={16} aria-hidden /> Visual study
       </Link>
       {set ? (
-        <AnatomyLesson key={`${id}-${round}`} set={set} onRestart={() => setRound(round + 1)} />
+        <AnatomyLesson key={id} set={set} />
       ) : (
         <div className="card-cute rounded-3xl p-8 text-center">
           <h1 className="font-display text-2xl font-extrabold text-ink">That lesson doesn&apos;t exist</h1>

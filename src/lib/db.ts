@@ -251,6 +251,11 @@ export async function addHighlight(lectureId: string, text: string, from: string
   await editHighlights(lectureId, (list) => (list.some((h) => h.text === text) ? list : [...list, { id: uid(), text, from, at: Date.now() }]));
 }
 
+/** Puts removed highlights back (Undo). */
+export async function restoreHighlights(lectureId: string, back: Highlight[]) {
+  await editHighlights(lectureId, (list) => [...list, ...back.filter((b) => !list.some((h) => h.id === b.id))].sort((a, b) => a.at - b.at));
+}
+
 export async function updateHighlight(lectureId: string, id: string, note: string) {
   await editHighlights(lectureId, (list) => list.map((h) => (h.id === id ? { ...h, note: note.trim() || undefined } : h)));
 }

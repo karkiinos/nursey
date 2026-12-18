@@ -2,10 +2,10 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { EyeOff, Search, Undo2, X } from "lucide-react";
+import { ArrowRight, EyeOff, Search, Undo2, X } from "lucide-react";
 import AnatomyViewer from "@/components/AnatomyViewer";
 import type { Focus } from "@/components/anatomyScene";
-import { LAYERS, SETS, plain } from "@/lib/anatomy";
+import { LAYERS, MIXES, SETS, plain } from "@/lib/anatomy";
 import { PART, PARTS, type Layer } from "@/lib/anatomyParts";
 import { useVisualProgress } from "@/lib/visual";
 
@@ -56,6 +56,30 @@ export default function VisualStudyPage() {
         <h1 className="font-display text-2xl font-extrabold text-ink sm:text-3xl">Visual study</h1>
         <p className="mt-0.5 text-sm text-ink-soft">See it on a real 3D body, then type it from memory.</p>
       </div>
+
+      <section className="test-hero" aria-labelledby="test-title">
+        <div className="test-words">
+          <h2 id="test-title">Test yourself</h2>
+          <p>A part glows green. Type its name from memory.</p>
+          <div className="test-go">
+            <Link href="/visual/skull-hidden?go=learn" className="main">
+              Try the six hidden skull bones <ArrowRight size={18} aria-hidden />
+            </Link>
+            {MIXES.map((m) => (
+              <Link key={m.id} href={`/visual/${m.id}?go=type`}>
+                {m.title}
+                {progress[m.id] && <b>{progress[m.id].best}%</b>}
+              </Link>
+            ))}
+          </div>
+        </div>
+        <div className="test-demo" aria-hidden>
+          <span className="side left" />
+          <span className="skull" />
+          <span className="side right" />
+          <p><span>sphenoid</span></p>
+        </div>
+      </section>
 
       <section className="card-cute body-card" aria-label="Explore the body">
         <AnatomyViewer look={look} focus={focus} onPick={setPicked} label="3D human body. Drag to turn it, tap a part to see its name. You can also use the search box.">

@@ -135,18 +135,26 @@ Only `src/lib/ai.ts` and `src/app/api/chat/route.ts` call Claude. To use Google'
 
 ## My bear and the daily crate (December 16, 2026)
 
-- New mascot and 29 wearable items, all modelled by `scripts/build-bear.py` (headless Blender 5.x). To change or add one:
+- New mascot and 40 wearable items, all modelled by `scripts/build-bear.py` (headless Blender 5.x). To change or add one:
   edit that script and `ITEMS` in `src/lib/bear.ts`, then run
   `blender --background --factory-startup --python scripts/build-bear.py -- --export --renders DIR` and
   `python scripts/pack-bear-art.py DIR`. Item ids must match in both files.
 - `/closet` ("My bear") dresses it. One free crate per day in the student's time zone, never a duplicate.
   The server picks the prize (`/api/bear`) and saves it in `users/{uid}.bear`. Crates can't be bought.
+- Closet slots include `top` (jackets) and `sticker`. In the models, parts named `OnHead`, `OnArmL` and `OnArmR` move with the
+  head and arms (`pin` in `bearScene.ts`). Neck, sticker and back items are pushed out a little when a jacket is worn.
+- Accounts using the owner's testing code (`users/{uid}.unlimited`) can wear every item. Nothing is saved as owned, so it
+  goes away when the code is turned off (`closet()` in `src/app/api/bear/route.ts`). Never write the code in this repo.
 - `StudyBear plain` is the standard bear for public pages; everywhere else it shows the student's own.
 
 ## Visual study (December 18, 2026, branch `bear-closet`)
 
 - `/visual`: a 3D skeleton to turn, tap and search, with bones, muscles and connective tissue (143 parts).
   `/visual/[id]`: 19 lessons with Learn it (type the name with hints, then from memory), Test: type it and Test: find it.
+- Tests open full screen in `src/components/AnatomyStage.tsx` (model in the middle, neighbours at the sides, on-screen keyboard,
+  "Now from memory" pause, results). `deck()` in `anatomyScene.ts` draws the sliding models. `?go=learn|type|find` opens one directly.
+- `MIXES` in `src/lib/anatomy.ts` are the 10-part mixed tests in the "Test yourself" banner. `public/anatomy/test.webp` is its skull,
+  rendered by `scripts/render-anatomy-art.py`.
 - Text and answers: `src/lib/anatomyParts.ts`. Lessons: `SETS` in `src/lib/anatomy.ts`. 3D engine: `src/components/anatomyScene.ts`.
 - No AI calls, no cost per use, not Pro-gated. Needs login like the other study pages.
 - Scores and review dates are per device (`nursely_visual_v1` in localStorage, `src/lib/visual.ts`), not synced to the account.
@@ -157,6 +165,13 @@ Only `src/lib/ai.ts` and `src/app/api/chat/route.ts` call Claude. To use Google'
 - To rebuild: download `isa_BP3D_4.0_obj_99.zip` and `isa_element_parts.txt` from BodyParts3D, then run
   `scripts/build-anatomy.py` (writes `public/anatomy/*.glb`). `scripts/render-anatomy-art.py` (Blender) renders the lesson pictures.
 - The anatomy facts were written by Claude and have not been checked by a nursing instructor.
+
+## Notes, highlights and the Library menu item (December 18, 2026)
+
+- `/notes` ("My notes") lists every lecture's notes and highlights. Same data as the lecture's My notes tab.
+- Tapping or selecting a highlight offers "Remove highlight" with Undo (`Highlightable` in `StudyNotes.tsx`).
+- `src/lib/kept.ts` remembers, until the browser tab closes, what Library had open (lecture, folder or quiz), its tab, the
+  Learn step and the scroll position. The Library menu item goes back there; tapping it again shows the list.
 
 ## Site icon and analytics (December 18, 2026, branch `bear-closet`)
 

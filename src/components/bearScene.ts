@@ -129,6 +129,28 @@ export async function createBearScene(
   }
 
   const worn = new Map<Slot, { id: string; object: THREE.Object3D }>();
+  // Sleeves and cheek stickers: pieces named On<Pivot> hang on that pivot, so they move with the arm or head.
+  const pivots: Record<string, THREE.Object3D> = { OnHead: head, OnArmL: armL, OnArmR: armR };
+  const pinned = new Map<THREE.Object3D, THREE.Object3D[]>();
+  function pin(object: THREE.Object3D) {
+    const found: [THREE.Object3D, THREE.Object3D][] = [];
+    object.traverse((o) => {
+      const to = pivots[/^On(Head|ArmL|ArmR)(?!.*Mesh)/.exec(o.name)?.[0] ?? ""];
+      if (to) found.push([o, to]);
+    });
+    for (const [o, to] of found) {
+      o.position.set(0, 0, 0);
+      to.add(o);
+    }
+    pinned.set(object, found.map(([o]) => o));
+  }
+  function takeOff(object: THREE.Object3D) {
+    for (const o of [object, ...(pinned.get(object) ?? [])]) {
+      o.removeFromParent();
+      free(o);
+    }
+    pinned.delete(object);
+  }
   let dressing = 0;
   let gone = false;
   let handsFull = false;
@@ -148,8 +170,7 @@ export async function createBearScene(
     wanted.forEach(({ slot, id }, i) => {
       const old = worn.get(slot);
       if (old && old.id !== id) {
-        old.object.removeFromParent();
-        free(old.object);
+        takeOff(old.object);
         worn.delete(slot);
       }
       const object = loaded[i];
@@ -157,8 +178,12 @@ export async function createBearScene(
       const onHead = slot === "hat" || slot === "face";
       if (onHead) object.position.copy(head.position).negate();
       (onHead ? head : body).add(object);
+      pin(object);
       worn.set(slot, { id, object });
     });
+    // A jacket is thicker than the sweater, so what sits on top of it moves out a little.
+    const puffed = { puffer: 1.12, denim: 1.07, varsity: 1.07 }[worn.get("top")?.id ?? ""] ?? 1;
+    for (const slot of ["neck", "sticker", "back"] as const) worn.get(slot)?.object.scale.set(1 + (puffed - 1) / 2, 1, puffed);
     const holding = worn.get("hold")?.id;
     handsFull = reading || holding === "buns";
     restL.identity();

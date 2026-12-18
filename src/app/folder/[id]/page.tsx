@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, deleteFolder, moveLecture, type Folder, type Lecture } from "@/lib/db";
 import { isWritingFolderGuide, writeFolderGuide } from "@/lib/client";
+import { useKept } from "@/lib/kept";
 import { startExamReview, startMissed } from "@/lib/study";
 import { courseBadgeClass } from "@/lib/plans";
 import { Md, SourceProvider } from "@/components/Source";
@@ -32,14 +33,14 @@ function FolderView({ id }: { id: string }) {
   const router = useRouter();
   const search = useSearchParams();
   // An unknown ?tab= (old or mistyped link) opens the class quiz instead of a blank page.
-  const [tab, setTab] = useState<Tab>(() => TABS.find(([k]) => k === search.get("tab"))?.[0] ?? "quiz");
+  const [tab, setTab] = useKept<Tab>(`nursely_tab:${id}`, TABS.find(([k]) => k === search.get("tab"))?.[0] ?? "quiz");
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
   const folder = useLiveQuery(() => db.folders.get(id), [id]);
   const lectures = useLiveQuery(async () => (await db.lectures.where({ folderId: id }).toArray()).sort((a, b) => a.createdAt - b.createdAt), [id]);
 
   if (folder === undefined || lectures === undefined) return null;
-  if (!folder) return <p className="text-center text-ink-soft">Folder not found.</p>;
+  if (!folder) return <p className="text-center text-ink-soft">Folder not found. <Link href="/library" className="font-bold text-brand-700 underline">Back to Library</Link></p>;
 
   const ready = lectures.filter((l) => l.status === "ready");
 

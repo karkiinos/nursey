@@ -92,6 +92,12 @@ export async function rollCrate(): Promise<{ prize: string; keep: () => void }> 
   return { prize: result.prize, keep };
 }
 
+/** Ask the account again, after something there changed what the bear can wear. */
+export function reloadBear() {
+  request = null;
+  load();
+}
+
 /** After logging out: the next student on this browser starts from their own bear. */
 export function forgetBear() {
   clearTimeout(saveTimer);

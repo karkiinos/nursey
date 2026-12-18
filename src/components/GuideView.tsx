@@ -3,6 +3,7 @@ import StudyBear from "@/components/StudyBear";
 import { Headphones, SkipBack, SkipForward, Pause } from "lucide-react";
 import { StudyToy, type ToyName } from "./StudyArt";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useKept } from "@/lib/kept";
 import type { Lecture } from "@/lib/db";
 import { buildGuide, isWritingFullGuide, writeFullGuide } from "@/lib/client";
 import { useStudentProfile } from "@/lib/plans";
@@ -27,7 +28,7 @@ const SECTION_ICONS: Record<string, ToyName> = {
 };
 
 export default function GuideView({ lecture }: { lecture: Lecture }) {
-  const [mode, setMode] = useState<"quick" | "full">("quick");
+  const [mode, setMode] = useKept<"quick" | "full">(`nursely_guide:${lecture.id}`, "quick");
   const switcher = (
     <div className="guide-choice" role="group" aria-label="Study guide length">
       <button aria-pressed={mode === "quick"} onClick={() => setMode("quick")}>Quick review</button>

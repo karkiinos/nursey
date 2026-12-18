@@ -83,6 +83,19 @@ export const LAYERS: { id: Layer; label: string }[] = [
   { id: "tissue", label: "Connective tissue" },
 ];
 
+/** Surprise tests: each round takes `MIX_SIZE` random parts from the lessons. */
+export const MIX_SIZE = 10;
+const taught = (layer?: Layer) => [...new Set(SETS.filter((s) => !layer || s.layer === layer).flatMap((s) => s.parts))];
+export const MIXES: StudySet[] = [
+  { id: "mix-all", title: "Mix of everything", about: "Any bone, muscle or ligament", layer: "bones", zoom: 0.2, parts: taught() },
+  { id: "mix-bones", title: "Bones mix", about: "From skull to toes", layer: "bones", zoom: 0.2, parts: taught("bones") },
+  { id: "mix-muscles", title: "Muscles mix", about: "The big movers and the deep ones", layer: "muscles", zoom: 0.2, parts: taught("muscles") },
+  { id: "mix-tissue", title: "Connective tissue mix", about: "Ligaments, tendons and cartilage", layer: "tissue", zoom: 0.2, parts: taught("tissue") },
+];
+export const isMix = (set: StudySet) => set.id.startsWith("mix-");
+/** The lesson that teaches a part: it knows how to show it. */
+export const lessonOf = (id: string) => SETS.find((s) => s.parts.includes(id))!;
+
 export const around = (set: StudySet) => set.around ?? PARTS.filter((p) => p.layer === "bones").map((p) => p.id);
 
 /** Parts that cover `id`, so it couldn't be tapped. */

@@ -3,7 +3,8 @@
     blender --background --factory-startup --python scripts/render-anatomy-art.py -- SETS_JSON OUT_DIR
 
 SETS_JSON is the SETS list from src/lib/anatomy.ts saved as JSON, with `around` filled in and `view` = the first part's view.
-Writes 00.png, 01.png... and icon.png. They are packed (5 across, 240px each) into public/anatomy/sets.webp and icon.webp.
+Writes 00.png, 01.png... and icon.png. They are packed (5 across, 240px each) into public/anatomy/sets.webp and icon.webp;
+test.png (the Test banner) becomes test.webp.
 """
 import json
 import sys
@@ -39,7 +40,7 @@ WHOLE = {"true-ribs", "false-ribs", "floating-ribs", "hip-bone", "costal-cartila
 PLAIN = (.82, .8, .75, 1)
 
 
-def shoot(name, parts, around, one_side, view):
+def shoot(name, parts, around, one_side, view, green=None):
     shown, lo, hi = [], [9] * 3, [-9] * 3
     for o in bpy.data.objects:
         if o.type != "MESH":
@@ -47,6 +48,8 @@ def shoot(name, parts, around, one_side, view):
         part, _, side = o.name.partition("_")
         o.hide_render = part not in set(parts) | set(around) or bool(one_side and side == "L" and part not in WHOLE)
         o.color = COLOR[o["layer"]] if part in parts else PLAIN
+        if green:  # the Test banner: one glowing bone in a pale skull
+            o.color = (.1, .75, .38, 1) if part == green else (.9, .91, .93, 1)
         if part in parts and not o.hide_render:
             shown.append(o)
     for o in shown:
@@ -71,3 +74,4 @@ for i, s in enumerate(sets):
 for c in COLOR:
     COLOR[c] = (.93, .88, .78, 1)
 shoot("icon", sets[0]["parts"], sets[0]["around"], False, "corner")
+shoot("test", sets[0]["parts"], sets[0]["around"], False, "corner", "sphenoid")

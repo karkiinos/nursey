@@ -2,10 +2,12 @@
 import StudyBear from "@/components/StudyBear";
 import { BookOpen, Brain, ListChecks, Layers, MessagesSquare, Network, NotebookPen, Paperclip } from "lucide-react";
 import { Component, Suspense, use, useEffect, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, deleteLecture, moveLecture, type Lecture as LectureRow } from "@/lib/db";
 import { isLectureRunning, retryLecture } from "@/lib/client";
+import { useKept } from "@/lib/kept";
 import { startQuiz } from "@/lib/study";
 import { courseBadgeClass } from "@/lib/plans";
 import { SourceProvider } from "@/components/Source";
@@ -153,8 +155,17 @@ export default function LecturePage({ params }: { params: Promise<{ id: string }
 function Lecture({ id }: { id: string }) {
   const router = useRouter();
   const search = useSearchParams();
-  // An unknown ?tab= (old or mistyped link) opens the study guide instead of a blank page.
-  const [tab, setTab] = useState<Tab>(() => TABS.find(([k]) => k === search.get("tab"))?.[0] ?? "guide");
+  const [savedTab, setTab] = useKept<Tab>(`nursely_tab:${id}`, "guide");
+  // A link with ?tab= opens that tab the first time; after that, the one she picked stays open.
+  const asked = TABS.find(([k]) => k === search.get("tab"))?.[0];
+  const [followLink, setFollowLink] = useState(!!asked);
+  useEffect(() => {
+    if (followLink && asked) {
+      setTab(asked);
+      setFollowLink(false);
+    }
+  }, [followLink, asked, setTab]);
+  const tab = followLink && asked ? asked : savedTab;
   const lecture = useLiveQuery(() => db.lectures.get(id), [id]);
   const folders = useLiveQuery(() => db.folders.orderBy("createdAt").toArray(), []);
   const [editing, setEditing] = useState(false);
@@ -178,7 +189,7 @@ function Lecture({ id }: { id: string }) {
   };
 
   if (lecture === undefined) return null;
-  if (!lecture) return <p className="text-center text-ink-soft">Lecture not found.</p>;
+  if (!lecture) return <p className="text-center text-ink-soft">Lecture not found. <Link href="/library" className="font-bold text-brand-700 underline">Back to Library</Link></p>;
 
   // The study guide opens as soon as it exists; the quiz and flashcards finish behind it.
   if (lecture.status !== "ready" && !lecture.guide) {
@@ -235,6 +246,7 @@ function Lecture({ id }: { id: string }) {
     <SourceProvider>
       <div className="page-band lesson-title">
         <StudyBear reading />
+        <Link href="/library" className="mb-1 inline-block text-xs font-bold text-ink/70 hover:text-brand-700">← Library</Link>
         {editing ? (
           <input
             autoFocus

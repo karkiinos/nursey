@@ -1,7 +1,7 @@
 // The student's bear: what exists, what it wears, and how the daily crate picks a prize.
 // Shared by the browser and the server (/api/bear). Models: scripts/build-bear.py -> public/bear/<id>.glb.
 
-export type Slot = "hat" | "face" | "neck" | "hold" | "back";
+export type Slot = "hat" | "face" | "neck" | "top" | "sticker" | "hold" | "back";
 export type Rarity = "starter" | "common" | "rare" | "super";
 
 /** Keep this order: public/bear/items.webp is a 6-wide grid in the same order. */
@@ -19,16 +19,27 @@ export const ITEMS = [
   { id: "frog", name: "Froggy hat", slot: "hat", rarity: "super" },
   { id: "crown", name: "Royal crown", slot: "hat", rarity: "super" },
   { id: "halo", name: "Halo", slot: "hat", rarity: "super" },
+  { id: "bunny", name: "Bunny ears", slot: "hat", rarity: "common" },
+  { id: "headphones", name: "Heart headphones", slot: "hat", rarity: "rare" },
   { id: "glasses", name: "Study glasses", slot: "face", rarity: "common" },
   { id: "facemask", name: "Clinical mask", slot: "face", rarity: "common" },
   { id: "hearts", name: "Heart glasses", slot: "face", rarity: "rare" },
   { id: "stars", name: "Star glasses", slot: "face", rarity: "rare" },
   { id: "scarf", name: "Winter scarf", slot: "neck", rarity: "common" },
+  { id: "bandana", name: "Little scarf", slot: "neck", rarity: "common" },
   { id: "bowtie", name: "Dotty bow tie", slot: "neck", rarity: "common" },
   { id: "locket", name: "Heart locket", slot: "neck", rarity: "rare" },
+  { id: "kandi", name: "Rave beads", slot: "neck", rarity: "rare" },
+  { id: "denim", name: "Denim jacket", slot: "top", rarity: "common" },
+  { id: "varsity", name: "Varsity jacket", slot: "top", rarity: "rare" },
+  { id: "puffer", name: "Cloud puffer", slot: "top", rarity: "super" },
+  { id: "smiley", name: "Smiley stickers", slot: "sticker", rarity: "common" },
+  { id: "goldstar", name: "Gold star stickers", slot: "sticker", rarity: "common" },
+  { id: "hot", name: "HOT stickers", slot: "sticker", rarity: "rare" },
   { id: "coffee", name: "Night-shift coffee", slot: "hold", rarity: "common" },
-  { id: "daisy", name: "Big daisy", slot: "hold", rarity: "common" },
+  { id: "daisy", name: "Big daisy", slot: "hold", rarity: "rare" },
   { id: "boba", name: "Boba tea", slot: "hold", rarity: "rare" },
+  { id: "glowstick", name: "Glow stick", slot: "hold", rarity: "rare" },
   { id: "plushie", name: "Heart plushie", slot: "hold", rarity: "rare" },
   { id: "buns", name: "Fresh buns", slot: "hold", rarity: "rare" },
   { id: "balloon", name: "Heart balloon", slot: "hold", rarity: "super" },
@@ -44,6 +55,8 @@ export const SLOTS: { id: Slot; label: string }[] = [
   { id: "hat", label: "Hats" },
   { id: "face", label: "Face" },
   { id: "neck", label: "Neck" },
+  { id: "top", label: "Jackets" },
+  { id: "sticker", label: "Stickers" },
   { id: "hold", label: "Paws" },
   { id: "back", label: "Back" },
 ];
@@ -124,6 +137,9 @@ export function readBear(saved: unknown): BearState {
   const owned = ITEMS.filter((i) => i.rarity === "starter" || had.includes(i.id)).map((i) => i.id as string);
   return { ...cleanLook(s, owned), owned, lastCrate: typeof s.lastCrate === "string" ? s.lastCrate : "" };
 }
+
+/** The owner's testing code: every item, without writing them to the account, so turning the code off undoes it. */
+export const unlockAll = (bear: BearState): BearState => ({ ...bear, owned: ITEMS.map((i) => i.id) });
 
 export const itemsLeft = (owned: string[]) => ITEMS.length - owned.length;
 

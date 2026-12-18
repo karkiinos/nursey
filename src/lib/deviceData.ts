@@ -1,5 +1,6 @@
 "use client";
 import { db } from "./db";
+import { forgetKept } from "./kept";
 
 /** Nursely's own keys in this browser's localStorage (profile, streaks, theme, sidebar, tips…). */
 const OWN_KEY = /^(nursey|nursely)[_-]/;
@@ -11,6 +12,7 @@ const OWN_KEY = /^(nursey|nursely)[_-]/;
  */
 export async function clearDeviceData() {
   await db.transaction("rw", db.tables, () => Promise.all(db.tables.map((t) => t.clear())));
+  forgetKept();
   try {
     const keys: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {

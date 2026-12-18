@@ -1,23 +1,30 @@
 "use client";
-import { Highlighter, Layers, NotebookPen, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { Eraser, Highlighter, Layers, NotebookPen, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { addHighlight, addOwnCard, db, deleteHighlight, updateHighlight, type Card, type Highlight, type Lecture } from "@/lib/db";
+import { addHighlight, addOwnCard, db, deleteHighlight, restoreHighlights, updateHighlight, type Card, type Highlight, type Lecture } from "@/lib/db";
 import StudyDialog from "./StudyDialog";
 
 const MAX_HIGHLIGHT = 800;
 
 // ---------- Highlighting ----------
 
+const squash = (s: string) => s.replace(/\s+/g, "").toLowerCase();
+type Mark = { text: string; range: Range };
+type Picked = { text: string; x: number; y: number; on: Highlight[]; isNew: boolean };
+
 /**
  * Wrap study text so the student can select some of it and save it as a highlight or turn it into a flashcard.
- * Saved highlights are painted yellow wherever the same words appear again.
+ * Saved highlights are painted yellow wherever the same words appear again. Tap one (or select over it) to remove it.
  */
 export function Highlightable({ lectureId, from, children }: { lectureId: string; from: string; children: ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
-  const [picked, setPicked] = useState<{ text: string; x: number; y: number } | null>(null);
+  const [picked, setPicked] = useState<Picked | null>(null);
+  const marks = useRef<Mark[]>([]);
+  const saved = useRef<Highlight[]>([]);
   const [cardText, setCardText] = useState<string | null>(null);
-  const [toast, setToast] = useState("");
+  const [toast, setToast] = useState<{ say: string; notes?: boolean; undo?: Highlight[] } | null>(null);
   const highlights = useLiveQuery(async () => (await db.lectures.get(lectureId))?.highlights ?? [], [lectureId]);
 
   useEffect(() => {
@@ -28,33 +35,44 @@ export function Highlightable({ lectureId, from, children }: { lectureId: string
       timer = setTimeout(() => {
         const s = window.getSelection();
         const text = s?.toString().replace(/\s+/g, " ").trim() ?? "";
-        if (!s?.rangeCount || s.isCollapsed || text.length < 3 || !root.current?.contains(s.getRangeAt(0).commonAncestorContainer)) return setPicked(null);
-        const box = s.getRangeAt(0).getBoundingClientRect();
+        if (!s?.rangeCount || !root.current?.contains(s.getRangeAt(0).commonAncestorContainer)) return setPicked(null);
+        const range = s.getRangeAt(0);
+        const under = marks.current.filter((m) => touches(m.range, range));
+        const on = saved.current.filter((h) => under.some((m) => m.text === squash(h.text)));
+        // A plain tap only matters on a highlight.
+        if (s.isCollapsed ? !on.length : text.length < 3) return setPicked(null);
+        const box = (s.isCollapsed ? under[0].range : range).getBoundingClientRect();
         setPicked({
           text: text.slice(0, MAX_HIGHLIGHT),
+          on,
+          isNew: !s.isCollapsed && !on.some((h) => squash(h.text).includes(squash(text))),
           x: Math.min(Math.max(box.left + box.width / 2, 150), window.innerWidth - 150),
           y: Math.min(Math.max(box.bottom + 10, 10), window.innerHeight - 60),
         });
       }, 250);
     };
     const hide = () => setPicked(null);
+    const box = root.current;
     document.addEventListener("selectionchange", look);
+    box?.addEventListener("click", look); // tapping the same spot twice doesn't change the selection
     window.addEventListener("scroll", hide, true);
     return () => {
       clearTimeout(timer);
       document.removeEventListener("selectionchange", look);
+      box?.removeEventListener("click", look);
       window.removeEventListener("scroll", hide, true);
     };
   }, []);
 
   useEffect(() => {
     if (!root.current || !highlights) return;
-    return paintHighlights(root.current, highlights.map((h) => h.text));
+    saved.current = highlights;
+    return paintHighlights(root.current, highlights.map((h) => h.text), (found) => (marks.current = found));
   }, [highlights]);
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(""), 2500);
+    const t = setTimeout(() => setToast(null), toast.notes || toast.undo ? 6000 : 2500);
     return () => clearTimeout(t);
   }, [toast]);
 
@@ -74,20 +92,35 @@ export function Highlightable({ lectureId, from, children }: { lectureId: string
           style={{ left: picked.x, top: picked.y }}
           onPointerDown={(e) => e.preventDefault() /* keeps the text selected */}
         >
-          <button
-            onClick={async () => {
-              const { text } = picked;
-              done();
-              await addHighlight(lectureId, text, from);
-              setToast("Highlight saved to My notes");
-            }}
-            className="flex items-center gap-1.5 rounded-full px-3 py-2 hover:bg-white/15"
-          >
-            <Highlighter size={14} /> Highlight
-          </button>
+          {picked.isNew && (
+            <button
+              onClick={async () => {
+                const { text } = picked;
+                done();
+                await addHighlight(lectureId, text, from);
+                setToast({ say: "Highlight saved", notes: true });
+              }}
+              className="flex items-center gap-1.5 rounded-full px-3 py-2 hover:bg-white/15"
+            >
+              <Highlighter size={14} /> Highlight
+            </button>
+          )}
+          {picked.on.length > 0 && (
+            <button
+              onClick={async () => {
+                const { on } = picked;
+                done();
+                for (const h of on) await deleteHighlight(lectureId, h.id);
+                setToast({ say: on.length > 1 ? `${on.length} highlights removed` : "Highlight removed", undo: on });
+              }}
+              className="flex items-center gap-1.5 rounded-full px-3 py-2 hover:bg-white/15"
+            >
+              <Eraser size={14} /> Remove highlight
+            </button>
+          )}
           <button
             onClick={() => {
-              setCardText(picked.text);
+              setCardText(picked.text || picked.on[0].text);
               done();
             }}
             className="flex items-center gap-1.5 rounded-full px-3 py-2 hover:bg-white/15"
@@ -97,24 +130,42 @@ export function Highlightable({ lectureId, from, children }: { lectureId: string
         </div>
       )}
       {cardText !== null && (
-        <CardDialog lectureId={lectureId} back={cardText} onClose={() => setCardText(null)} onSaved={() => setToast("Flashcard saved")} />
+        <CardDialog lectureId={lectureId} back={cardText} onClose={() => setCardText(null)} onSaved={() => setToast({ say: "Flashcard saved" })} />
       )}
       {toast && (
-        <div role="status" className="pop-in fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full bg-ink px-5 py-2.5 text-sm font-bold text-white shadow-lg">
-          {toast}
+        <div role="status" className="pop-in fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 whitespace-nowrap rounded-full bg-ink px-5 py-2.5 text-sm font-bold text-white shadow-lg">
+          {toast.say}
+          {toast.notes && <Link href={`/notes?lecture=${lectureId}`} className="underline underline-offset-4">Open My notes</Link>}
+          {toast.undo && (
+            <button
+              onClick={() => {
+                void restoreHighlights(lectureId, toast.undo!);
+                setToast(null);
+              }}
+              className="underline underline-offset-4"
+            >
+              Undo
+            </button>
+          )}
         </div>
       )}
     </div>
   );
 }
 
+/** Do these two ranges share any text (or does a tap land inside)? */
+const touches = (mark: Range, sel: Range) =>
+  mark.startContainer.isConnected &&
+  (sel.collapsed
+    ? mark.isPointInRange(sel.startContainer, sel.startOffset)
+    : mark.compareBoundaryPoints(Range.START_TO_END, sel) > 0 && mark.compareBoundaryPoints(Range.END_TO_START, sel) < 0);
+
 /** Colours saved highlights without touching the page's own elements. Browsers without this feature just don't colour them. */
-function paintHighlights(root: HTMLElement, texts: string[]) {
+function paintHighlights(root: HTMLElement, texts: string[], onFound: (marks: Mark[]) => void) {
   if (typeof CSS === "undefined" || !("highlights" in CSS) || typeof window.Highlight === "undefined") return;
-  const squash = (s: string) => s.replace(/\s+/g, "").toLowerCase();
   const wanted = [...new Set(texts.map(squash))].filter((t) => t.length > 2);
   const paint = () => {
-    const ranges: Range[] = [];
+    const found: Mark[] = [];
     if (wanted.length) {
       // All the text with spaces removed, remembering where each letter came from, so a match can cross bold text and links.
       let all = "";
@@ -133,11 +184,12 @@ function paintHighlights(root: HTMLElement, texts: string[]) {
           range.setStart(...at[i]);
           const [node, offset] = at[i + w.length - 1];
           range.setEnd(node, offset + 1);
-          ranges.push(range);
+          found.push({ text: w, range });
         }
       }
     }
-    CSS.highlights.set("nursely", new window.Highlight(...ranges));
+    CSS.highlights.set("nursely", new window.Highlight(...found.map((m) => m.range)));
+    onFound(found);
   };
   paint();
   let timer: ReturnType<typeof setTimeout>;
