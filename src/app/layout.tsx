@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/dm-sans";
 import AppShell from "@/components/AppShell";
+import SiteAnalytics from "@/components/SiteAnalytics";
 import "./globals.css";
 
 import "./workspace.css";
@@ -25,6 +26,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="min-h-screen font-sans antialiased">
         <AppShell>{children}</AppShell>
+        <SiteAnalytics />
       </body>
     </html>
   );

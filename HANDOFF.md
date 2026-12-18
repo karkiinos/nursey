@@ -157,3 +157,10 @@ Only `src/lib/ai.ts` and `src/app/api/chat/route.ts` call Claude. To use Google'
 - To rebuild: download `isa_BP3D_4.0_obj_99.zip` and `isa_element_parts.txt` from BodyParts3D, then run
   `scripts/build-anatomy.py` (writes `public/anatomy/*.glb`). `scripts/render-anatomy-art.py` (Blender) renders the lesson pictures.
 - The anatomy facts were written by Claude and have not been checked by a nursing instructor.
+
+## Site icon and analytics (December 18, 2026, branch `bear-closet`)
+
+- The browser icon is the Nursely heart: `icon.svg`, `favicon.ico` and `apple-icon.png` in `src/app`. They replaced the stock Vercel triangle.
+- Vercel Web Analytics (`src/components/SiteAnalytics.tsx`): page views only, no cookies. It drops everything after `?` and `#`
+  (share links hold the whole quiz there) and hides lecture, quiz and folder ids. Keep that filter.
+- It records nothing until Web Analytics is turned on for the project in the Vercel dashboard and the site is deployed.

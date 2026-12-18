@@ -4,7 +4,7 @@ export default function PrivacyPage() {
   return (
     <div className="card-cute mx-auto max-w-3xl space-y-4 rounded-3xl p-7 text-sm leading-relaxed text-ink-soft">
       <h1 className="font-display text-4xl font-extrabold text-ink">Privacy Policy</h1>
-      <p className="text-xs text-ink-mute">Effective December 14, 2026 · Nursely</p>
+      <p className="text-xs text-ink-mute">Effective December 18, 2026 · Nursely</p>
       <p>This page explains what Nursely stores, where it goes, and what stays on your device.</p>
       <h2 className="font-bold text-brand-900">1. What stays on your device</h2>
       <p>
@@ -28,7 +28,7 @@ export default function PrivacyPage() {
       </p>
       <h2 className="font-bold text-brand-900">6. Cookies and hosting</h2>
       <p>
-        We use a login cookie to keep you signed in. Nursely is hosted on Vercel, which, like most hosts, processes technical details such as IP addresses to run the site.
+        We use a login cookie to keep you signed in. Nursely is hosted on Vercel, which, like most hosts, processes technical details such as IP addresses to run the site. We also use Vercel Web Analytics to count visits: which pages are opened, the site that linked to us, the country, and the type of device and browser. It uses no cookies, and we do not send it your name, email or study content.
       </p>
       <h2 className="font-bold text-brand-900">7. No selling of your data</h2>
       <p>
