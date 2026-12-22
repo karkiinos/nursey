@@ -1,14 +1,13 @@
 "use client";
-import StudyBear from "@/components/StudyBear";
 import BearItem from "@/components/BearItem";
 import Coin from "@/components/Coin";
 import { useState, useRef, useEffect } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import RetypedHeadline from "@/components/RetypedHeadline";
 import StudyPreview from "@/components/StudyPreview";
 import CurrentYear from "@/components/CurrentYear";
-import { DEMO } from "@/lib/anatomy";
-import { DEFAULT_BEAR, itemById, RARITIES, type BearLook } from "@/lib/bear";
+import { itemById, RARITIES } from "@/lib/bear";
 import { FREE_VISUAL_MINUTES, PRICING, useStudentProfile } from "@/lib/plans";
 import {
   ArrowRight,
@@ -22,14 +21,11 @@ import {
   Play,
   Check,
 } from "lucide-react";
-import { gsap } from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 
-// The 3D models only load once someone asks to play.
-const AnatomyStage = dynamic(() => import("@/components/AnatomyStage"), { ssr: false });
+// Nothing on this page runs 3D or a script while it scrolls, so it stays smooth on cheap phones.
+// The anatomy game only loads once someone asks to play.
+const AnatomyDemo = dynamic(() => import("@/components/AnatomyDemo"), { ssr: false });
 
-/** What the bear on this page wears. */
-const DRESSED_UP: BearLook = { ...DEFAULT_BEAR, wear: { hat: "halo", neck: "locket", back: "wings" } };
 const PRIZES = ["dandelion", "strawberry", "frog", "crown"];
 /** Pictures in public/anatomy/sets.webp, five in a row. */
 const LESSONS = [["Skull", 0], ["Chest", 9], ["Hand", 5], ["Shoulder", 11], ["Neck", 8], ["Knee", 16]] as const;
@@ -197,32 +193,6 @@ function Header() {
 }
 
 function Sky() {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const target = canvas.current;
-    if (!target) return;
-    let closed = false;
-    let dispose: (() => void) | undefined;
-    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    function start() {
-      if (motion.matches || !target) return;
-      import("@/components/skyScene").then(({ mountSky }) => {
-        if (!closed && !motion.matches && !dispose) dispose = mountSky(target);
-      });
-    }
-    function change() {
-      dispose?.();
-      dispose = undefined;
-      start();
-    }
-    start();
-    motion.addEventListener("change", change);
-    return () => {
-      closed = true;
-      motion.removeEventListener("change", change);
-      dispose?.();
-    };
-  }, []);
   return (
     <div aria-hidden className="art">
       <svg viewBox="0 0 1440 630" preserveAspectRatio="none">
@@ -259,7 +229,6 @@ function Sky() {
           <i key={name} />
         ))}
       </div>
-      <canvas ref={canvas} />
     </div>
   );
 }
@@ -270,75 +239,39 @@ export default function FrontPage() {
   const play = () => setPlaying(true);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    gsap.registerPlugin(ScrollTrigger);
-    const mm = gsap.matchMedia();
-    mm.add(
-      "(prefers-reduced-motion: no-preference)",
-      () => {
-        gsap.from(".intro > *", {
-          opacity: 0,
-          y: 18,
-          duration: 0.65,
-          stagger: 0.085,
-          ease: "power3.out",
-        });
-        gsap.to(".art", {
-          yPercent: () => (window.innerWidth < 740 ? 0 : 10),
-          ease: "none",
-          scrollTrigger: {
-            invalidateOnRefresh: true,
-            trigger: ".sky",
-            start: "top top",
-            end: "bottom top",
-            scrub: 0.65,
-          },
-        });
-        gsap.from(".preview-frame", {
-          transformPerspective: 1400,
-          rotateX: 4,
-          scale: 0.973,
-          transformOrigin: "center top",
-          ease: "none",
-          scrollTrigger: { trigger: ".preview-frame", start: "top bottom", end: "top 40%", scrub: 0.5 },
-        });
-        root.current?.querySelectorAll(".reveal").forEach((block) => {
-          gsap.from(block.querySelectorAll(":scope > :not(.mascot)"), {
-            y: 40,
-            opacity: 0,
-            duration: 0.75,
-            stagger: 0.1,
-            ease: "power3.out",
-            clearProps: "transform,opacity",
-            scrollTrigger: { trigger: block, start: "top 92%", once: true },
-          });
-        });
-        root.current?.querySelectorAll(".toy, .mascot, .floating-heart").forEach((item, i) => {
-          gsap.fromTo(
-            item,
-            { rotation: i % 2 ? -14 : 14, y: 24 },
-            {
-              rotation: i % 2 ? 8 : -8,
-              y: -16,
-              ease: "none",
-              scrollTrigger: {
-                trigger: item.parentElement,
-                start: "top bottom",
-                end: "bottom top",
-                scrub: 0.7,
-              },
-            },
-          );
-        });
-        gsap.from(".final-cta h2", {
-          y: 60,
-          scale: 0.88,
-          ease: "power2.out",
-          scrollTrigger: { trigger: ".final-cta", start: "top 90%", end: "center 60%", scrub: 0.6 },
-        });
-      },
-      root,
+    const page = root.current!;
+    const parts = page.querySelectorAll(".sky, section");
+    // near: load the section's pictures. off: out of view, so its small animations rest.
+    const near = new IntersectionObserver(
+      (seen) =>
+        seen.forEach(({ isIntersecting, target }) => {
+          if (!isIntersecting) return;
+          target.classList.add("near");
+          near.unobserve(target);
+        }),
+      { rootMargin: "700px 0px" },
     );
-    return () => mm.revert();
+    const awake = new IntersectionObserver((seen) => seen.forEach(({ isIntersecting, target }) => target.classList.toggle("off", !isIntersecting)));
+    parts.forEach((part) => {
+      near.observe(part);
+      awake.observe(part);
+    });
+    // Blocks below the first screen rise in once.
+    const rise = new IntersectionObserver(
+      (seen) =>
+        seen.forEach(({ isIntersecting, target }) => {
+          if (!isIntersecting) return;
+          target.classList.remove("waiting");
+          rise.unobserve(target);
+        }),
+      { rootMargin: "0px 0px -8% 0px" },
+    );
+    page.querySelectorAll(".reveal").forEach((block) => {
+      if (block.getBoundingClientRect().top < innerHeight) return;
+      block.classList.add("waiting");
+      rise.observe(block);
+    });
+    return () => [near, awake, rise].forEach((o) => o.disconnect());
   }, []);
   return (
     <div className="landing" ref={root}>
@@ -346,11 +279,7 @@ export default function FrontPage() {
         <Header />
         <Sky />
         <div className="intro">
-          <h1>
-            Study what your
-            <br />
-            professor <span>actually taught.</span>
-          </h1>
+          <RetypedHeadline />
           <p>
             Your slides become a study guide, flashcards and NCLEX-style quizzes. Learn your bones and muscles on a
             3D body, too. <strong>Try one lecture on us.</strong>
@@ -416,14 +345,17 @@ export default function FrontPage() {
         </section>
         <section className="rewards">
           <div className="shell reveal">
-            <h2>A reason to come back every day.</h2>
-            <p>Your study bear gets a chest every day. Win coins and things to wear, from a droopy dandelion to angel wings.</p>
+            <h2>Make the bear yours.</h2>
+            <p>Pick its fur, its hat, even its drink. <br className="off-phone" />Open chests for coins and new things to wear.</p>
             <div className="reward-bear">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/bear/chest-closed.webp" alt="A daily chest" width={480} height={480} loading="lazy" />
-              <StudyBear outfit={DRESSED_UP} className="mascot" />
+              <img src="/bear/frog-bear.webp" alt="A brown bear in a froggy hat and study glasses, holding boba tea" width={620} height={620} loading="lazy" />
+              <span className="mascot">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/bear/angel.webp" alt="The study bear with angel wings, a halo and a heart locket" width={860} height={860} loading="lazy" />
+              </span>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/bear/chest-golden.webp" alt="A golden chest for seven days in a row" width={480} height={480} loading="lazy" />
+              <img src="/bear/strawberry-bear.webp" alt="A pink bear in a strawberry hat, holding a heart plushie" width={620} height={620} loading="lazy" />
             </div>
             <ul className="prizes">
               <li className="prize-coins"><Coin size={78} /><strong>Coins</strong><span>Spend them in the closet</span></li>
@@ -550,7 +482,7 @@ export default function FrontPage() {
           </Link>
         </section>
       </main>
-      {playing && <AnatomyStage set={DEMO} mode="type" onClose={() => setPlaying(false)} />}
+      {playing && <AnatomyDemo onClose={() => setPlaying(false)} />}
       <footer className="shell">
         <div>
           <Logo />

@@ -424,6 +424,7 @@ for _ in range(10):
 add("muscles", "temporalis", sheet(grid, .007))
 
 # ---------------------------------------------------------------- write the files
+# Afterwards run scripts/shrink-anatomy.mjs, which makes them light enough for phones.
 
 
 def write_glb(path, meshes):
