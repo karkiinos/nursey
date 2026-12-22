@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useSyncExternalStore } from "react";
-import { DEFAULT_BEAR, dayIn, itemsLeft, openCrate, readBear, type BearLook, type BearState } from "./bear";
+import { DEFAULT_BEAR, buyItem, dayIn, openChest, readBear, streakOn, type BearLook, type BearState, type Reward } from "./bear";
 
 // One shared copy of the student's bear for every bear on the page. The account (/api/bear) is the truth;
 // localStorage only lets the right outfit show straight away. Without accounts (local testing) it is the store.
@@ -70,26 +70,37 @@ export function dressBear(patch: Partial<BearLook>) {
   saveTimer = setTimeout(save, 600);
 }
 
-/** Opens today's crate and returns the prize's id. The bear doesn't own it on screen until `keep()` is called. */
-export async function rollCrate(): Promise<{ prize: string; keep: () => void }> {
+async function post(body: object, problem: string) {
+  const res = await fetch("/api/bear", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  }).catch(() => null);
+  if (!res?.ok) throw new Error(problem);
+  return (await res.json()) as { reward: Reward | null; bear: BearState };
+}
+
+/** Opens today's chest. The prize isn't in the closet on screen until `keep()` is called. */
+export async function rollChest(): Promise<{ reward: Reward; keep: () => void }> {
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  let result: { prize: string | null; bear: BearState };
-  if (localOnly) result = openCrate(bear, dayIn(timeZone)) ?? { prize: null, bear };
-  else {
-    const res = await fetch("/api/bear", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ timeZone }),
-    }).catch(() => null);
-    if (!res?.ok) throw new Error("Couldn't open the crate. Check your connection and try again.");
-    result = await res.json();
-  }
-  const keep = () => set({ ...bear, owned: result.bear.owned, lastCrate: result.bear.lastCrate });
-  if (!result.prize) {
+  const result: { reward: Reward | null; bear: BearState } = localOnly
+    ? (openChest(bear, dayIn(timeZone)) ?? { reward: null, bear })
+    : await post({ timeZone }, "Couldn't open the chest. Check your connection and try again.");
+  const { owned, lastCrate, coins, streak } = result.bear;
+  const keep = () => set({ ...bear, owned, lastCrate, coins, streak });
+  if (!result.reward) {
     keep();
-    throw new Error("You've already opened today's crate. Come back tomorrow!");
+    throw new Error("You've already opened today's chest. Come back tomorrow!");
   }
-  return { prize: result.prize, keep };
+  return { reward: result.reward, keep };
+}
+
+/** Buys something with coins. */
+export async function buyForBear(id: string) {
+  const problem = "Couldn't buy that. Check your connection and try again.";
+  const next = localOnly ? buyItem(bear, id) : (await post({ buy: id }, problem)).bear;
+  if (!next) throw new Error(problem);
+  set({ ...bear, owned: next.owned, coins: next.coins });
 }
 
 /** Ask the account again, after something there changed what the bear can wear. */
@@ -119,5 +130,13 @@ export function useBear(plain = false) {
     if (!plain) load();
   }, [plain]);
   const state = plain ? DEFAULT_BEAR : current;
-  return { bear: state, loaded, failed, crateReady: loaded && itemsLeft(state.owned) > 0 && state.lastCrate < dayIn() };
+  const today = dayIn();
+  return {
+    bear: state,
+    loaded,
+    failed,
+    chestReady: loaded && state.lastCrate < today,
+    /** Which day in a row today's chest is (opened or not). */
+    streak: streakOn(state, today),
+  };
 }

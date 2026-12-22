@@ -4,7 +4,7 @@ export default function PrivacyPage() {
   return (
     <div className="card-cute mx-auto max-w-3xl space-y-4 rounded-3xl p-7 text-sm leading-relaxed text-ink-soft">
       <h1 className="font-display text-4xl font-extrabold text-ink">Privacy Policy</h1>
-      <p className="text-xs text-ink-mute">Effective December 18, 2026 · Nursely</p>
+      <p className="text-xs text-ink-mute">Effective December 21, 2026 · Nursely</p>
       <p>This page explains what Nursely stores, where it goes, and what stays on your device.</p>
       <h2 className="font-bold text-brand-900">1. What stays on your device</h2>
       <p>
@@ -12,7 +12,7 @@ export default function PrivacyPage() {
       </p>
       <h2 className="font-bold text-brand-900">2. What we store in your account</h2>
       <p>
-        We store your email address, your plan and subscription status, and how much of your monthly allowance you have used. We also save how your bear is dressed, the items you have collected and the day you last opened a crate. If you sign in with Google, we also receive basic profile details such as your name. If you send us feedback, we store your message with your email address. Accounts and logins run on Google Firebase. You can delete your account any time from your Account page.
+        We store your email address, your plan and subscription status, and how much of your monthly allowance you have used. We also save how your bear is dressed, the items and coins you have collected, the day you last opened a chest, how many days in a row you opened one, and how much time you spent on anatomy practice today. If you sign in with Google, we also receive basic profile details such as your name. If you send us feedback, we store your message with your email address. Accounts and logins run on Google Firebase. You can delete your account any time from your Account page.
       </p>
       <h2 className="font-bold text-brand-900">3. What is sent to the AI</h2>
       <p>

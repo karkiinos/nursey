@@ -22,6 +22,7 @@ import Navbar, { NurseyLogo } from "./Navbar";
 import HeardFromModal from "./HeardFromModal";
 import LogoutDialog from "./LogoutDialog";
 import CurrentYear from "./CurrentYear";
+import DailyChest from "./DailyChest";
 
 const WORKSPACE_ROUTES = [
   "/calendar",
@@ -39,8 +40,8 @@ const WORKSPACE_ROUTES = [
 ];
 
 /** Only drawn inside the workspace, so public pages never ask for a bear. */
-function CrateBadge() {
-  return useBear().crateReady ? <small className="crate-badge" title="Your daily crate is ready">1<span className="sr-only"> crate ready</span></small> : null;
+function ChestBadge() {
+  return useBear().chestReady ? <small className="crate-badge" title="Your daily chest is ready">1<span className="sr-only"> chest ready</span></small> : null;
 }
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
@@ -176,7 +177,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                   {item.icon === "bear" || item.icon === "skull" ? <span aria-hidden className={`study-toy ${item.icon}-face`} /> : <StudyToy name={item.icon} size={34} />}
                   {!narrow && item.label}
                   {!narrow && item.href === "/review" && profile.plan !== "pro" && <small>Pro</small>}
-                  {item.href === "/closet" && <CrateBadge />}
+                  {item.href === "/closet" && <ChestBadge />}
                 </Link>
               );
             })}
@@ -268,6 +269,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             {children}
           </main>
           <HeardFromModal />
+          <DailyChest path={path} />
         </div>
 
         {logoutOpen && <LogoutDialog onClose={() => setLogoutOpen(false)} />}
@@ -292,13 +294,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 <li className="tile tile-sky">
                   <div className="font-extrabold text-ink">💀 Visual study</div>
                   <div className="text-xs">
-                    Turn a 3D skeleton, then take the new typed tests where the part glows green.
+                    Typed tests now show a dot for every letter, with soft key sounds you can switch off.
                   </div>
                 </li>
                 <li className="tile tile-peach">
-                  <div className="font-extrabold text-ink">🐻 Dress up your bear</div>
+                  <div className="font-extrabold text-ink">🎁 Daily chests and coins</div>
                   <div className="text-xs">
-                    New in the daily crate: jackets, rave stickers, a little scarf, bunny ears and more.
+                    Open a chest every day for coins and things your bear can wear. Day 7 in a row is golden.
                   </div>
                 </li>
                 <li className="tile tile-mint">

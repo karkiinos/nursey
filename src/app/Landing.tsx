@@ -1,10 +1,15 @@
 "use client";
 import StudyBear from "@/components/StudyBear";
+import BearItem from "@/components/BearItem";
+import Coin from "@/components/Coin";
 import { useState, useRef, useEffect } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import StudyPreview from "@/components/StudyPreview";
 import CurrentYear from "@/components/CurrentYear";
-import { useStudentProfile } from "@/lib/plans";
+import { DEMO } from "@/lib/anatomy";
+import { DEFAULT_BEAR, itemById, RARITIES, type BearLook } from "@/lib/bear";
+import { FREE_VISUAL_MINUTES, PRICING, useStudentProfile } from "@/lib/plans";
 import {
   ArrowRight,
   Menu,
@@ -14,9 +19,20 @@ import {
   HeartPulse,
   CircleCheck,
   MonitorSmartphone,
+  Play,
+  Check,
 } from "lucide-react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+
+// The 3D models only load once someone asks to play.
+const AnatomyStage = dynamic(() => import("@/components/AnatomyStage"), { ssr: false });
+
+/** What the bear on this page wears. */
+const DRESSED_UP: BearLook = { ...DEFAULT_BEAR, wear: { hat: "halo", neck: "locket", back: "wings" } };
+const PRIZES = ["dandelion", "strawberry", "frog", "crown"];
+/** Pictures in public/anatomy/sets.webp, five in a row. */
+const LESSONS = [["Skull", 0], ["Chest", 9], ["Hand", 5], ["Shoulder", 11], ["Neck", 8], ["Knee", 16]] as const;
 
 const STEPS = [
   {
@@ -26,8 +42,8 @@ const STEPS = [
   },
   {
     n: "2",
-    title: "Get your study guide",
-    body: "Meds, hold parameters, critical labs, red flags and exam traps, pulled from your slides.",
+    title: "Highlight what matters",
+    body: "Your study guide has the meds, labs, red flags and exam traps. Turn any line into your own flashcard.",
   },
   {
     n: "3",
@@ -107,11 +123,15 @@ const FAQ_ITEMS = [
     q: "Is there an app?",
     a: "It's a website that works on any phone or laptop. On iPhone: Share → Add to Home Screen.",
   },
-  { q: "What's free?", a: "Your first lecture: study guide, quiz and flashcards. No card needed." },
+  {
+    q: "What's free?",
+    a: `Your first lecture with its study guide, quiz and flashcards, plus ${FREE_VISUAL_MINUTES} minutes of anatomy practice and a chest every day. No card needed.`,
+  },
 ];
 
 const navigation = [
   ["How it works", "#how"],
+  ["Anatomy", "#anatomy"],
   ["Features", "#features"],
   ["Pricing", "/pricing"],
   ["FAQ", "#faq"],
@@ -246,6 +266,8 @@ function Sky() {
 
 export default function FrontPage() {
   const [openFaq, setOpenFaq] = useState<number | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const play = () => setPlaying(true);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     gsap.registerPlugin(ScrollTrigger);
@@ -330,13 +352,16 @@ export default function FrontPage() {
             professor <span>actually taught.</span>
           </h1>
           <p>
-            Upload your lecture slides and get a study guide, NCLEX-style quizzes and flashcards made{" "}
-            <strong>only from your material.</strong> Built for nursing students.
+            Your slides become a study guide, flashcards and NCLEX-style quizzes. Learn your bones and muscles on a
+            3D body, too. <strong>Try one lecture on us.</strong>
           </p>
           <div className="ctas">
             <Link className="primary" href="/signup">
-              Start free <ArrowRight size={20} />
+              Try one lecture free <ArrowRight size={20} />
             </Link>
+            <button type="button" className="secondary" onClick={play}>
+              <Play size={17} fill="currentColor" /> Play the anatomy game
+            </button>
           </div>
           <div className="perks">
             <span>
@@ -352,18 +377,8 @@ export default function FrontPage() {
         </div>
       </div>
       <main>
-        <StudyPreview />
-        <section className="student-band shell reveal">
-          <StudyBear plain className="mascot" />
-          <div>
-            <h2>Built with nursing students, not for a pitch deck.</h2>
-            <p>
-              Every feature started as a request from a nursing student mid-semester, and a beta group of
-              nursing students tests every update before you see it.
-            </p>
-          </div>
-        </section>
-        <section id="how" className="wash">
+        <StudyPreview onPlay={play} />
+        <section id="how">
           <div className="shell">
             <h2>Lecture in. Exam out.</h2>
             <div className="three-cols reveal">
@@ -375,6 +390,54 @@ export default function FrontPage() {
                 </article>
               ))}
             </div>
+          </div>
+        </section>
+        <section id="anatomy" className="body-game">
+          <div className="shell reveal">
+            <h2>Know every bone and muscle by heart.</h2>
+            <p>Turn a real 3D body, then type the part that glows green. 45 bones, 52 muscles, and the ligaments your exam loves.</p>
+            <div className="game-demo" aria-hidden>
+              <span className="skull" />
+              <span className="typed">{[..."sphenoid"].map((letter, i) => <i key={i} data-letter={letter} style={{ animationDelay: `${0.6 + i * 0.22}s` }} />)}</span>
+            </div>
+            <button type="button" className="secondary" onClick={play}>
+              <Play size={18} fill="currentColor" /> Play it now
+            </button>
+            <small>Five questions. No account needed.</small>
+            <ul>
+              {LESSONS.map(([name, i]) => (
+                <li key={name}>
+                  <span style={{ backgroundPosition: `${(i % 5) * 25}% ${(Math.floor(i / 5) * 100) / 3}%` }} aria-hidden />
+                  {name}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+        <section className="rewards">
+          <div className="shell reveal">
+            <h2>A reason to come back every day.</h2>
+            <p>Your study bear gets a chest every day. Win coins and things to wear, from a droopy dandelion to angel wings.</p>
+            <div className="reward-bear">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/bear/chest-closed.webp" alt="A daily chest" width={480} height={480} loading="lazy" />
+              <StudyBear outfit={DRESSED_UP} className="mascot" />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/bear/chest-golden.webp" alt="A golden chest for seven days in a row" width={480} height={480} loading="lazy" />
+            </div>
+            <ul className="prizes">
+              <li className="prize-coins"><Coin size={78} /><strong>Coins</strong><span>Spend them in the closet</span></li>
+              {PRIZES.map((id) => {
+                const item = itemById(id)!;
+                return (
+                  <li key={id} className={item.rarity}>
+                    <BearItem id={id} />
+                    <strong>{item.name}</strong>
+                    <span>{RARITIES[item.rarity].label}</span>
+                  </li>
+                );
+              })}
+            </ul>
           </div>
         </section>
         <section className="examples shell">
@@ -426,6 +489,34 @@ export default function FrontPage() {
             </div>
           </div>
         </section>
+        <section className="made-with shell reveal">
+          <h2>Built with nursing students, not for a pitch deck.</h2>
+          <p>
+            Every feature started as a request from a nursing student mid-semester, and a beta group of nursing
+            students tests every update before you see it.
+          </p>
+        </section>
+        <section className="plans shell">
+          <h2>Start free. Go Pro when you need it.</h2>
+          <div className="reveal">
+            <article>
+              <h3>Free</h3>
+              <p className="price">$0</p>
+              <ul>
+                {["One full lecture on us", "Its study guide, quiz and 25 flashcards", `${FREE_VISUAL_MINUTES} minutes of anatomy practice a day`, "A daily chest for your bear"].map((x) => <li key={x}><Check size={18} /> {x}</li>)}
+              </ul>
+              <Link className="secondary" href="/signup">Start free</Link>
+            </article>
+            <article className="pro">
+              <h3>Pro</h3>
+              <p className="price">${PRICING.pro.priceYearlyMonthly}<span> a month, billed yearly</span></p>
+              <ul>
+                {["Every lecture, all semester", "Unlimited anatomy practice", "Up to 100 questions per lecture", "Exam review, Quiz my gaps and exam calendar"].map((x) => <li key={x}><Check size={18} /> {x}</li>)}
+              </ul>
+              <Link className="primary" href="/pricing">See Pro</Link>
+            </article>
+          </div>
+        </section>
         <section id="faq" className="shell">
           <h2>Questions &amp; answers</h2>
           <div className="questions">
@@ -453,12 +544,13 @@ export default function FrontPage() {
             Tonight&apos;s lecture could be <br />
             tomorrow&apos;s exam.
           </h2>
-          <p>Upload one lecture free. Study guide, quiz and flashcards in a few minutes.</p>
+          <p>Try one lecture on us. Study guide, quiz and flashcards in a few minutes.</p>
           <Link href="/signup" className="primary">
-            Start free <ArrowRight size={20} />
+            Try one lecture free <ArrowRight size={20} />
           </Link>
         </section>
       </main>
+      {playing && <AnatomyStage set={DEMO} mode="type" onClose={() => setPlaying(false)} />}
       <footer className="shell">
         <div>
           <Logo />
@@ -505,6 +597,13 @@ export default function FrontPage() {
         </small>
         <small>
           NCLEX® is a registered trademark of NCSBN. Nursely is not affiliated with or endorsed by NCSBN.
+        </small>
+        <small className="model-credit">
+          <span>
+            3D anatomy based on{" "}
+            <a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html" target="_blank" rel="noreferrer">BodyParts3D</a>, © The
+            Database Center for Life Science, licensed under CC BY 4.0. Changed for Nursely.
+          </span>
         </small>
       </footer>
     </div>

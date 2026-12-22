@@ -3,13 +3,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { Check, Flame, X } from "lucide-react";
+import { Check, Flame, Timer, Volume2, VolumeX, X } from "lucide-react";
 import { AnatomyDeck } from "./AnatomyViewer";
 import StudyBear from "./StudyBear";
+import UpgradeModal from "./UpgradeModal";
 import type { Card, Mark } from "./anatomyScene";
-import { MIX_SIZE, SETS, around, covering, isAnswer, isClose, isMix, lessonOf, type StudySet } from "@/lib/anatomy";
+import { DEMO, MIX_SIZE, SETS, around, covering, isAnswer, isClose, isMix, lessonOf, type StudySet } from "@/lib/anatomy";
 import { PART, type Part } from "@/lib/anatomyParts";
+import { FREE_VISUAL_MINUTES, useStudentProfile } from "@/lib/plans";
+import { setShowWord, useShowWord } from "@/lib/showWord";
+import { setSound, sounds, useSoundOn } from "@/lib/sound";
 import { saveScore } from "@/lib/visual";
+import { countSecond, finishCounting, minutesText, secondsLeft, useSecondsLeft } from "@/lib/visualTime";
 
 export type Mode = "learn" | "type" | "find";
 interface Step {
@@ -19,6 +24,9 @@ interface Step {
   /** Missed before, so it doesn't count again. */
   again?: boolean;
 }
+
+/** No key, tap or move for this long: she's away, so the free minutes stop counting. */
+const AWAY_MS = 40_000;
 
 function shuffle<T>(list: readonly T[]) {
   const out = [...list];
@@ -47,15 +55,62 @@ export default function AnatomyStage({ set, mode, onClose }: { set: StudySet; mo
   const [streak, setStreak] = useState(0);
   const [wins, setWins] = useState(0);
   const [warmedUp, setWarmedUp] = useState(false);
+  const [round, setRound] = useState(0);
+
+  // Free: some minutes a day. The question she's on when time runs out can still be finished.
+  const demo = set === DEMO;
+  const { isPro, account } = useStudentProfile();
+  const counted = !demo && account.loaded && !isPro;
+  const left = useSecondsLeft();
+  const question = `${round}-${at}`;
+  const [lastOne, setLastOne] = useState("");
+  const playing = at < steps.length;
+  const timeUp = counted && playing && left <= 0 && lastOne !== question;
+  const lastMove = useRef(0);
+  useEffect(() => {
+    if (!counted || !playing || timeUp) return;
+    lastMove.current = Date.now();
+    const moved = () => {
+      lastMove.current = Date.now();
+    };
+    const events = ["keydown", "pointerdown", "pointermove"] as const;
+    events.forEach((e) => addEventListener(e, moved));
+    const timer = setInterval(() => {
+      if (document.hidden || Date.now() - lastMove.current > AWAY_MS || secondsLeft() <= 0) return;
+      setLastOne(question);
+      countSecond();
+    }, 1000);
+    return () => {
+      clearInterval(timer);
+      events.forEach((e) => removeEventListener(e, moved));
+    };
+  }, [counted, playing, timeUp, question]);
+  useEffect(() => {
+    if (!counted) return;
+    addEventListener("pagehide", finishCounting);
+    return () => {
+      removeEventListener("pagehide", finishCounting);
+      finishCounting();
+    };
+  }, [counted]);
+
+  // With the word in view it's practice, so that round isn't a test score.
+  const showWord = useShowWord();
+  const [peeked, setPeeked] = useState(false);
+  const recalling = !timeUp && steps[at]?.kind === "recall";
+  useEffect(() => {
+    if (showWord && recalling) setPeeked(true);
+  }, [showWord, recalling, round]);
 
   const step = steps[at] as Step | undefined;
   const part = step && PART.get(step.id)!;
-  const pause = !warmedUp && step?.kind === "recall" && steps[at - 1]?.kind === "guide";
+  const pause = !warmedUp && !showWord && step?.kind === "recall" && steps[at - 1]?.kind === "guide";
 
   const start = (next: Mode, ids: readonly string[], practising = false) => {
     setTested(ids);
     setSteps(plan(next, ids));
     setPractice(practising);
+    setPeeked(false);
     setMissed([]);
     setAt(0);
     setResult(null);
@@ -63,14 +118,17 @@ export default function AnatomyStage({ set, mode, onClose }: { set: StudySet; mo
     setNextReview(null);
     setStreak(0);
     setWarmedUp(false);
+    setRound((n) => n + 1);
   };
   const right = () => {
+    sounds.right();
     setResult("right");
     setStreak((n) => n + 1);
     setWins((n) => n + 1);
   };
   const miss = () => {
     if (!step) return;
+    sounds.wrong();
     setResult("shown");
     setStreak(0);
     setMissed((m) => (m.includes(step.id) ? m : [...m, step.id]));
@@ -94,10 +152,10 @@ export default function AnatomyStage({ set, mode, onClose }: { set: StudySet; mo
   const score = Math.round(((tested.length - missed.length) / tested.length) * 100);
   const saved = useRef<Step[] | null>(null);
   useEffect(() => {
-    if (step || practice || saved.current === steps) return;
+    if (step || practice || peeked || demo || saved.current === steps) return;
     saved.current = steps;
     setNextReview(saveScore(set.id, score));
-  }, [step, practice, steps, score, set]);
+  }, [step, practice, peeked, demo, steps, score, set]);
 
   // The page behind stays put and out of reach. Esc leaves.
   const root = useRef<HTMLDivElement>(null);
@@ -105,7 +163,8 @@ export default function AnatomyStage({ set, mode, onClose }: { set: StudySet; mo
     const behind = [...document.body.children].filter((el) => el !== root.current && !el.hasAttribute("inert"));
     behind.forEach((el) => el.setAttribute("inert", ""));
     document.documentElement.classList.add("stage-open");
-    const leave = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    // Esc inside the upgrade window only closes that window.
+    const leave = (e: KeyboardEvent) => e.key === "Escape" && !document.querySelector("dialog[open]") && onClose();
     addEventListener("keydown", leave);
     return () => {
       behind.forEach((el) => el.removeAttribute("inert"));
@@ -160,7 +219,7 @@ export default function AnatomyStage({ set, mode, onClose }: { set: StudySet; mo
           <X size={20} />
         </button>
         <strong>{set.title}</strong>
-        {step && (
+        {step && !timeUp && (
           <>
             <div className="lesson-bar" role="progressbar" aria-label="Progress" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={at}>
               <i style={{ width: `${((at + (result === "right" ? 1 : 0)) / steps.length) * 100}%` }} />
@@ -172,11 +231,20 @@ export default function AnatomyStage({ set, mode, onClose }: { set: StudySet; mo
               </span>
             )}
             <span className="stage-count">{at < firstPass ? `${at + 1} of ${firstPass}` : "Missed ones"}</span>
+            {counted && (
+              <span className={`stage-left ${left <= 60 ? "low" : ""}`} title="Free practice left today">
+                <Timer size={15} aria-hidden /> {left ? minutesText(left) : "Last one"}
+                <span className="sr-only"> of free practice left today</span>
+              </span>
+            )}
           </>
         )}
+        <SoundButton />
       </header>
 
-      {step && part ? (
+      {timeUp ? (
+        <TimeUp right={wins} onClose={onClose} />
+      ) : step && part ? (
         <div className="stage-play">
           <div className={`stage-model ${step.kind}`}>
             <AnatomyDeck
@@ -191,7 +259,7 @@ export default function AnatomyStage({ set, mode, onClose }: { set: StudySet; mo
           {pause ? (
             <div className="lesson-ask stage-pause">
               <p className="lesson-word">Now from memory</p>
-              <p className="lesson-fact">No letters this time. Same {tested.length}, mixed up.</p>
+              <p className="lesson-fact">Just the dots this time, one for each letter. Same {tested.length}, mixed up.</p>
               <button type="button" autoFocus className="btn-pink mt-4 rounded-full px-8 text-sm font-bold" onClick={() => setWarmedUp(true)}>
                 I&apos;m ready
               </button>
@@ -206,12 +274,17 @@ export default function AnatomyStage({ set, mode, onClose }: { set: StudySet; mo
               {result === "shown" && <Continue onClick={next} />}
             </div>
           ) : (
-            <TypeName key={at} part={part} guide={step.kind === "guide"} result={result} onRight={right} onMiss={miss} onNext={next} />
+            <TypeName key={at} part={part} guide={step.kind === "guide" || showWord} show={showWord} result={result} onRight={right} onMiss={miss} onNext={next} />
           )}
         </div>
       ) : (
         <Results
           set={set}
+          peeked={peeked}
+          onHidden={() => {
+            setShowWord(false);
+            start("type", tested);
+          }}
           score={score}
           tested={tested}
           missed={missed}
@@ -223,6 +296,45 @@ export default function AnatomyStage({ set, mode, onClose }: { set: StudySet; mo
       )}
     </div>,
     document.body,
+  );
+}
+
+function SoundButton() {
+  const on = useSoundOn();
+  return (
+    <button
+      type="button"
+      className="stage-close stage-sound"
+      aria-label="Sounds"
+      aria-pressed={on}
+      title={on ? "Turn sounds off" : "Turn sounds on"}
+      onClick={() => {
+        setSound(!on);
+        if (!on) sounds.key();
+      }}
+    >
+      {on ? <Volume2 size={20} /> : <VolumeX size={20} />}
+    </button>
+  );
+}
+
+/** The free minutes for today are used up. */
+function TimeUp({ right, onClose }: { right: number; onClose: () => void }) {
+  const [upgrade, setUpgrade] = useState(false);
+  useEffect(finishCounting, []);
+  return (
+    <div className="stage-timeup">
+      <StudyBear className="stage-bear" />
+      <h1 className="font-display text-3xl font-extrabold text-ink">That&apos;s your {FREE_VISUAL_MINUTES} free minutes for today</h1>
+      <p className="mt-2 text-ink-soft">
+        {right > 0 ? `You just got ${right} right. ` : ""}Come back tomorrow for {FREE_VISUAL_MINUTES} more, or keep going now with Pro. You can still explore the 3D body as much as you like.
+      </p>
+      <div className="mt-6 flex flex-wrap justify-center gap-2.5">
+        <button type="button" autoFocus className="btn-pink rounded-full px-7 text-sm font-bold" onClick={() => setUpgrade(true)}>Get unlimited practice</button>
+        <button type="button" className="btn-soft rounded-full px-6 text-sm font-bold" onClick={onClose}>Done for today</button>
+      </div>
+      {upgrade && <UpgradeModal feature="visual_time" onClose={() => setUpgrade(false)} />}
+    </div>
   );
 }
 
@@ -257,6 +369,8 @@ const CONFETTI = ["#2069ec", "#22b36b", "#ffc53d", "#f25c97", "#8f68dc"];
 
 function Results({
   set,
+  peeked,
+  onHidden,
   score,
   tested,
   missed,
@@ -266,6 +380,9 @@ function Results({
   onClose,
 }: {
   set: StudySet;
+  /** The names were in view, so there is no score. */
+  peeked: boolean;
+  onHidden: () => void;
   score: number;
   tested: readonly string[];
   missed: string[];
@@ -274,7 +391,8 @@ function Results({
   onAgain: () => void;
   onClose: () => void;
 }) {
-  const passed = score >= 80;
+  const passed = !peeked && score >= 80;
+  const demo = set === DEMO;
   const after = SETS[SETS.indexOf(set) + 1];
   return (
     <div className="stage-done">
@@ -290,23 +408,25 @@ function Results({
           <div className="min-w-0">
             <p className="text-sm font-bold text-brand-700">{set.title}</p>
             <h1 className="font-display text-3xl font-extrabold text-ink">
-              {score === 100 ? (tested.length === 1 ? "Got it from memory." : `You know all ${tested.length} from memory.`) : passed ? "Nice work. Almost all of them stuck." : "Good start. A second round will help it stick."}
+              {peeked ? `You practiced all ${tested.length}. Ready to try without the word?` : score === 100 ? (tested.length === 1 ? "Got it from memory." : `You know all ${tested.length} from memory.`) : passed ? "Nice work. Almost all of them stuck." : "Good start. A second round will help it stick."}
             </h1>
-            <dl className="lesson-numbers">
+            {!peeked && <dl className="lesson-numbers">
               <div><dt>First try</dt><dd>{score}%</dd></div>
               <div><dt>Right away</dt><dd>{tested.length - missed.length} of {tested.length}</dd></div>
               {nextReview !== null && <div><dt>Next review</dt><dd>{nextReview === 1 ? "Tomorrow" : `In ${nextReview} days`}</dd></div>}
-            </dl>
+            </dl>}
           </div>
           <StudyBear className="stage-bear" />
         </div>
         <div className="flex flex-wrap gap-2.5">
-          {missed.length > 0 && (
+          {demo && <Link href="/signup" className="btn-pink inline-flex items-center rounded-full px-6 text-sm font-bold">Start free to learn the rest</Link>}
+          {peeked && <button type="button" className={`${demo ? "btn-soft" : "btn-pink"} rounded-full px-6 text-sm font-bold`} onClick={onHidden}>Hide the word and test me</button>}
+          {missed.length > 0 && !demo && !peeked && (
             <button type="button" className="btn-pink rounded-full px-6 text-sm font-bold" onClick={onPractice}>
               Practice the {missed.length} I missed
             </button>
           )}
-          <button type="button" className={`${missed.length ? "btn-soft" : "btn-pink"} rounded-full px-6 text-sm font-bold`} onClick={onAgain}>Go again</button>
+          <button type="button" className={`${missed.length || demo || peeked ? "btn-soft" : "btn-pink"} rounded-full px-6 text-sm font-bold`} onClick={onAgain}>Go again</button>
           {after && !isMix(set) && <Link href={`/visual/${after.id}`} className="btn-soft inline-flex items-center rounded-full px-6 text-sm font-bold">Next: {after.title}</Link>}
           <button type="button" className="btn-soft rounded-full px-6 text-sm font-bold" onClick={onClose}>Done</button>
         </div>
@@ -341,6 +461,7 @@ const KEY_NAMES: Record<string, string> = { Backspace: "delete", Enter: "return"
 function TypeName({
   part,
   guide,
+  show,
   result,
   onRight,
   onMiss,
@@ -348,6 +469,8 @@ function TypeName({
 }: {
   part: Part;
   guide: boolean;
+  /** The whole word stays in view to type over. */
+  show: boolean;
   result: "right" | "shown" | null;
   onRight: () => void;
   onMiss: () => void;
@@ -364,14 +487,19 @@ function TypeName({
 
   const change = (value: string) => {
     if (result) return;
+    if (value.length > text.length) sounds.key();
+    else if (value.length < text.length) sounds.erase();
     setSlip("");
     setText(value);
     if (isAnswer(part, value)) onRight();
   };
   const check = () => {
     if (!text.trim() || result) return;
-    if (guide) return setSlip("Not quite. Follow the letters.");
-    if (isClose(part, text) && !slip) return setSlip("So close. Check your spelling.");
+    const nudge = guide ? "Not quite. Follow the letters." : isClose(part, text) && !slip ? "So close. Check your spelling." : "";
+    if (nudge) {
+      sounds.wrong();
+      return setSlip(nudge);
+    }
     onMiss();
   };
   const light = (key: string, on: boolean) => {
@@ -386,9 +514,10 @@ function TypeName({
     else if (key.length === 1) change(text + key);
   };
 
-  // Hints show the first letter and one dot for each letter left.
+  // One dot for each letter left to type. While learning, the first letter shows too.
   const good = guide && name.toLowerCase().startsWith(text.toLowerCase());
-  const word = result ? name : guide ? text + name.slice(text.length).replace(/[^\s]/g, (c, i) => (!text && i === 0 ? c : "•")) : text;
+  const word = result ? name : show ? text + name.slice(text.length) : text + name.slice(text.length).replace(/[a-z0-9]/gi, (c, i) => (guide && !text && i === 0 ? c : "•"));
+  const sizes = name.split(" ").map((w) => w.replace(/[^a-z0-9]/gi, "").length);
   const typed = result ? word.length : text.length;
   const upNext = guide && good && !result ? name[text.length]?.toLowerCase() : undefined;
   let i = 0;
@@ -401,7 +530,7 @@ function TypeName({
       }}
     >
       <p className="lesson-hint" aria-live="polite">
-        {result === "right" ? "That's it" : result === "shown" ? (text ? `You typed "${text}". It's the:` : "It's the:") : slip || (guide ? `Type the name: ${name}` : "What is the green part called?")}
+        {result === "right" ? "That's it" : result === "shown" ? (text ? `You typed "${text}". It's the:` : "It's the:") : slip || (guide ? (show ? "Type the word" : `Type the name: ${name}`) : `What is the green part called? ${sizes.join(" + ")} letters`)}
       </p>
       <label className="lesson-type">
         <span className="sr-only">Name of the green part</span>
@@ -452,6 +581,9 @@ function TypeName({
             </button>
           )}
           <button type="button" className="lesson-skip" onClick={guide ? onNext : onMiss}>{guide ? "Skip" : "I don't know"}</button>
+          <button type="button" role="switch" aria-checked={show} className="word-switch" onPointerDown={(e) => e.preventDefault()} onClick={() => setShowWord(!show)}>
+            <i aria-hidden /> Show the word
+          </button>
         </div>
       )}
       <div className="stage-keys" aria-hidden>

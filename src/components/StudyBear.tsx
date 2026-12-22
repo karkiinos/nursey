@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { DEFAULT_BEAR } from "@/lib/bear";
+import { DEFAULT_BEAR, itemById, type BearLook } from "@/lib/bear";
 import { useBear } from "@/lib/useBear";
 import type { BearScene } from "./bearScene";
 
@@ -9,11 +9,14 @@ import type { BearScene } from "./bearScene";
 export default function StudyBear({
   reading = false,
   plain = false,
+  outfit,
   spin = false,
   className = "",
 }: {
   reading?: boolean;
   plain?: boolean;
+  /** Show this outfit instead of anyone's own (public pages). Keep the object the same between draws. */
+  outfit?: BearLook;
   /** Drag to turn it around. */
   spin?: boolean;
   className?: string;
@@ -23,7 +26,8 @@ export default function StudyBear({
   const drag = useRef<{ x: number; moved: boolean } | null>(null);
   const [reaction, setReaction] = useState(0);
   const [failed, setFailed] = useState(false);
-  const { bear } = useBear(plain);
+  const { bear: mine } = useBear(plain || Boolean(outfit));
+  const bear: BearLook = outfit ?? mine;
   const look = useRef(bear);
 
   useEffect(() => {
@@ -96,6 +100,8 @@ export default function StudyBear({
     bear.shirt !== null ||
     JSON.stringify(Object.entries(bear.wear).sort()) !== JSON.stringify(Object.entries(DEFAULT_BEAR.wear).sort());
 
+  const legendary = Object.values(bear.wear).some((id) => itemById(id)?.rarity === "legendary");
+
   return (
     <button
       type="button"
@@ -132,6 +138,7 @@ export default function StudyBear({
       }}
       aria-label={spin ? "Your bear. Use the arrow keys to turn it around." : "Play with the Nursely bear"}
     >
+      {legendary && <span className="bear-aura" aria-hidden />}
       <canvas ref={canvas} aria-hidden />
       {reaction > 0 && (
         <span key={reaction} className={reaction % 2 ? "bear-reaction" : "bear-reaction stars"} aria-hidden>

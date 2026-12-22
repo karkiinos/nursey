@@ -4,6 +4,8 @@
 
 --export writes public/bear/*.glb. --renders writes PNG pictures (item thumbnails, crate, fallback poses)
 for scripts/pack-bear-art.py. Coordinates use the viewer's +Y up, +Z forward convention.
+The daily chest replaced the crate (src/components/chestScene.ts), and scripts/build-extras.mjs now makes the wings,
+dandelion, paper hat and twig: run it after --export, or the old wings come back.
 Material names Fur, FurLight and Shirt are recoloured in the browser (src/components/bearScene.ts).
 """
 import sys

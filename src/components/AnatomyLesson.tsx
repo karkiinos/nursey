@@ -1,12 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { Keyboard, MousePointerClick, Sparkles } from "lucide-react";
 import AnatomyStage, { type Mode } from "./AnatomyStage";
 import AnatomyViewer from "./AnatomyViewer";
 import type { Focus } from "./anatomyScene";
 import { MIX_SIZE, around, isMix, type StudySet } from "@/lib/anatomy";
 import { PART } from "@/lib/anatomyParts";
+import { FREE_VISUAL_MINUTES, useStudentProfile } from "@/lib/plans";
+import { minutesText, useSecondsLeft } from "@/lib/visualTime";
 
 const MODES: { id: Mode; icon: typeof Keyboard; title: string; text: string }[] = [
   { id: "learn", icon: Sparkles, title: "Learn it", text: "Type each name with hints, then again from memory" },
@@ -18,6 +21,8 @@ const MODES: { id: Mode; icon: typeof Keyboard; title: string; text: string }[] 
 export default function AnatomyLesson({ set }: { set: StudySet }) {
   const [mode, setMode] = useState<Mode | null>(null);
   const close = useCallback(() => setMode(null), []);
+  const { isPro, account } = useStudentProfile();
+  const left = useSecondsLeft();
 
   // The Test section links straight into a test: /visual/skull-hidden?go=learn
   useEffect(() => {
@@ -49,6 +54,12 @@ export default function AnatomyLesson({ set }: { set: StudySet }) {
             </button>
           ))}
         </div>
+        {account.loaded && !isPro && (
+          <p className="mt-3 text-sm text-ink-soft">
+            {left ? `${minutesText(left)} of free practice left today.` : "Today's free practice is used up."} You get {FREE_VISUAL_MINUTES} minutes every day.{" "}
+            <Link href="/pricing" className="font-bold text-brand-700 underline">Get unlimited</Link>
+          </p>
+        )}
       </div>
       {mode && <AnatomyStage set={set} mode={mode} onClose={close} />}
     </section>

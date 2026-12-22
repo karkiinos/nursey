@@ -12,10 +12,10 @@ const MAX_ACCOUNTS = 3;
 const MAX_WRONG_TRIES = 10;
 const holdersDoc = () => adminDb().collection("config").doc("accessCode");
 
-/** Compares in constant time, so response timing says nothing about how much of a guess was right. */
+/** Capitals don't matter: phones like to add them. Compares in constant time, so response timing says nothing about how much of a guess was right. */
 function sameCode(given: string, expected: string | undefined) {
   if (!expected) return false;
-  const h = (s: string) => createHash("sha256").update(s).digest();
+  const h = (s: string) => createHash("sha256").update(s.toLowerCase()).digest();
   return timingSafeEqual(h(given), h(expected));
 }
 
@@ -27,6 +27,8 @@ export async function POST(req: Request) {
   const given = typeof body?.code === "string" ? body.code.trim() : "";
   if (!given) return Response.json({ error: "Type a code first." }, { status: 400 });
   const expected = process.env.ACCESS_CODE?.trim();
+  // Not her mistake, so it doesn't use up one of her tries.
+  if (!expected) return Response.json({ error: "Codes aren't switched on for this site yet." }, { status: 503 });
 
   try {
     await getProfile(user.uid, user.email); // makes the account row on first use
@@ -49,7 +51,7 @@ export async function POST(req: Request) {
     });
     if (result === "ok") return Response.json({ ok: true });
     if (result === "wrong") return Response.json({ error: "That code isn't right." }, { status: 403 });
-    if (result === "full") return Response.json({ error: "That code has already been used up." }, { status: 403 });
+    if (result === "full") return Response.json({ error: `That code is already on ${MAX_ACCOUNTS} accounts. Turn it off on one of them first.` }, { status: 403 });
     return Response.json({ error: "Too many wrong codes on this account." }, { status: 429 });
   } catch (err) {
     console.error("access code failed", err);

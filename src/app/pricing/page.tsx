@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { PRICING, useStudentProfile, type BillingCycle } from "@/lib/plans";
+import { FREE_VISUAL_MINUTES, PRICING, useStudentProfile, type BillingCycle } from "@/lib/plans";
 import { openBillingPortal, startCheckout, useResetOnBackForward } from "@/lib/billing";
 
 const COMPARISON_ROWS = [
@@ -128,6 +128,8 @@ export default function PricingPage() {
             <li>✓ <strong>Learn Mode</strong> for any 2 topics in your lecture</li>
             <li>✓ <strong>5 Ask-My-Notes tutor</strong> messages</li>
             <li>✓ Take up to <strong>3 shared classmate quizzes</strong></li>
+            <li>✓ <strong>{FREE_VISUAL_MINUTES} minutes of anatomy practice</strong> every day</li>
+            <li>✓ A <strong>daily chest</strong> with coins and outfits for your bear</li>
             <li className="text-ink-mute">✕ Multi-lecture Exam Review &amp; Quiz My Gaps</li>
             <li className="text-ink-mute">✕ Full Learn Mode, Listen Audio &amp; Exam Calendar</li>
           </ul>
@@ -183,6 +185,7 @@ export default function PricingPage() {
             <li>💗 <strong>Upload every lecture</strong> (generous monthly AI allowance)</li>
             <li>🩺 Up to <strong>100 fresh NCLEX MC &amp; SATA questions</strong> per lecture</li>
             <li>📚 <strong>Exam Review</strong> — combine up to 10 lectures into one cumulative test</li>
+            <li>🦴 <strong>Unlimited anatomy practice</strong> on the 3D body</li>
             <li>🎯 <strong>Quiz My Gaps</strong> &amp; <strong>Review Missed</strong> replay</li>
             <li>🌸 <strong>Learn Mode</strong> — step-by-step clinical mastery per topic</li>
             <li>🎧 <strong>Listen Mode</strong> — hands-free audio study guides for commutes</li>

@@ -92,6 +92,8 @@ export const MIXES: StudySet[] = [
   { id: "mix-muscles", title: "Muscles mix", about: "The big movers and the deep ones", layer: "muscles", zoom: 0.2, parts: taught("muscles") },
   { id: "mix-tissue", title: "Connective tissue mix", about: "Ligaments, tendons and cartilage", layer: "tissue", zoom: 0.2, parts: taught("tissue") },
 ];
+/** The taster on the public home page. No account, no time limit, no saved score. */
+export const DEMO: StudySet = { id: "mix-demo", title: "Try it", about: "Five to start", layer: "bones", zoom: 0.2, parts: ["mandible", "femur", "patella", "clavicle", "scapula"] };
 export const isMix = (set: StudySet) => set.id.startsWith("mix-");
 /** The lesson that teaches a part: it knows how to show it. */
 export const lessonOf = (id: string) => SETS.find((s) => s.parts.includes(id))!;
