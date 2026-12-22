@@ -57,18 +57,17 @@
 }
 .landing .art {
   position: absolute;
-  inset: 0 0 -35px;
+  inset: 0;
   max-width: 1600px;
   margin: auto;
   pointer-events: none;
   z-index: -1;
 }
-.landing .art :is(canvas, svg) {
+.landing .art svg {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  filter: drop-shadow(0 14px 12px #3b79c523);
 }
 .landing .home-nav,
 .landing .actions,
@@ -163,6 +162,17 @@
   background: white;
   color: var(--blue);
 }
+/* Easy to hit with a thumb, without moving anything. */
+@media (pointer: coarse) {
+  .landing .actions > :not(.primary) {
+    padding: 14px 10px;
+    margin: -14px -10px;
+  }
+  .landing footer nav a {
+    padding-block: 7px;
+    margin-block: 6px 0;
+  }
+}
 .landing .actions .primary {
   height: 43px;
   padding: 0 21px;
@@ -178,9 +188,39 @@
   letter-spacing: -0.055em;
   word-spacing: 0.035em;
   font-weight: 700;
+  /* Always two lines tall (three on phones), so retyping never moves the page. */
+  min-height: 2.21em;
 }
-.landing h1 span {
-  white-space: nowrap;
+.landing .on-phone {
+  display: none;
+}
+.landing .caret {
+  display: inline-block;
+  position: relative;
+  width: 0;
+}
+.landing .caret::after {
+  content: "";
+  position: absolute;
+  left: 0.07em;
+  bottom: -0.1em;
+  width: 0.055em;
+  height: 0.86em;
+  border-radius: 9px;
+  background: var(--blue);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .landing .caret:not(.typing)::after {
+    animation: caret-blink 1.1s steps(1) infinite;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .landing .caret {
+    display: none;
+  }
+}
+@keyframes caret-blink {
+  50% { opacity: 0; }
 }
 .landing .intro p {
   margin: 32px auto 0;
@@ -362,7 +402,6 @@
 .landing .mascot {
   width: 100%;
   aspect-ratio: 1;
-  filter: drop-shadow(0 22px 15px #3b79c523);
 }
 .landing .wash {
   background: linear-gradient(180deg, #edf7ff, #f6f4ff);
@@ -385,6 +424,63 @@
   max-width: 330px;
   margin-inline: auto;
   text-wrap: pretty;
+}
+/* Pictures wait until their section is close. */
+.landing :is(section, .sky):not(.near) :is(.toy, .bear-item, .skull, .floating-heart, li span) {
+  background-image: none !important;
+}
+/* Only what's on screen moves, and nothing moves behind the anatomy game. */
+.landing .off *,
+.landing .off ::before,
+.landing .off ::after {
+  animation-play-state: paused !important;
+}
+.stage-open .landing {
+  visibility: hidden;
+}
+.landing .reveal > * {
+  transition: opacity 0.6s ease-out, translate 0.7s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+.landing .reveal > :nth-child(2) { transition-delay: 0.08s; }
+.landing .reveal > :nth-child(3) { transition-delay: 0.16s; }
+.landing .reveal > :nth-child(n + 4) { transition-delay: 0.24s; }
+.landing .waiting > * {
+  opacity: 0;
+  translate: 0 34px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .landing .intro > * {
+    animation: intro-in 0.6s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+  }
+  .landing .intro > :nth-child(2) { animation-delay: 0.07s; }
+  .landing .intro > :nth-child(3) { animation-delay: 0.14s; }
+  .landing .intro > :nth-child(4) { animation-delay: 0.21s; }
+  .landing .still i {
+    animation: sky-float 6.5s ease-in-out infinite alternate;
+  }
+  .landing .still i:nth-child(2n) { animation-duration: 8s; animation-delay: -3s; }
+  .landing .still i:nth-child(3n) { animation-duration: 7.2s; animation-delay: -5s; }
+  .landing .reward-bear .mascot img {
+    animation: skull-sway 5s ease-in-out infinite;
+  }
+  /* The browser itself ties these to scrolling, without a script. Older ones just show them still. */
+  @supports (animation-timeline: view()) {
+    .landing :is(.toy, .floating-heart) {
+      animation: toy-drift linear both;
+      animation-timeline: view();
+    }
+  }
+}
+@keyframes intro-in {
+  from { opacity: 0; translate: 0 18px; }
+}
+@keyframes sky-float {
+  from { translate: 0 -7px; rotate: -3deg; }
+  to { translate: 0 8px; rotate: 4deg; }
+}
+@keyframes toy-drift {
+  from { rotate: 12deg; translate: 0 20px; }
+  to { rotate: -8deg; translate: 0 -14px; }
 }
 .landing .toy {
   width: 135px;
@@ -798,7 +894,6 @@
   width: min(66vw, 290px);
   aspect-ratio: 1;
   background: url(/anatomy/test.webp) center / contain no-repeat;
-  filter: drop-shadow(0 26px 24px #06122e80);
   animation: skull-sway 6s ease-in-out infinite;
 }
 @keyframes skull-sway {
@@ -896,20 +991,29 @@
   text-wrap: balance;
 }
 .landing .reward-bear {
-  display: grid;
-  grid-template-columns: 1fr minmax(0, 430px) 1fr;
+  display: flex;
   align-items: end;
-  justify-items: center;
+  justify-content: center;
   max-width: 900px;
-  margin: 26px auto 34px;
+  margin: 10px auto 12px;
 }
 .landing .reward-bear .mascot {
-  max-width: 430px;
+  flex: none;
+  width: 48%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #ffe08ab8, #ffc4e666 55%, transparent);
+}
+.landing .reward-bear .mascot img {
+  width: 100%;
+  margin: 0;
 }
 .landing .reward-bear img {
-  width: min(100%, 210px);
+  /* The same size as the angel, standing just in front of its wings. */
+  position: relative;
+  z-index: 1;
+  width: 28%;
   height: auto;
-  margin-bottom: 8%;
+  margin: 0 -3.5% 5.5%;
 }
 .landing .prizes {
   display: grid;
@@ -1149,9 +1253,13 @@
   .landing h1 {
     font-size: min(10.3vw, 54px);
     line-height: 1.09;
+    min-height: 3.27em;
   }
-  .landing h1 span {
-    display: block;
+  .landing .on-phone {
+    display: inline;
+  }
+  .landing .off-phone {
+    display: none;
   }
   .landing .sky {
     padding-bottom: 50px;
@@ -1354,16 +1462,20 @@
     margin-top: 44px;
   }
   .landing .reward-bear {
+    display: grid;
     grid-template-columns: 1fr 1fr;
-    margin-top: 10px;
+    justify-items: center;
+    margin: 10px auto 34px;
   }
   .landing .reward-bear .mascot {
     grid-area: 1 / 1 / 2 / 3;
+    width: 100%;
     max-width: 320px;
   }
-  .landing .reward-bear img {
-    width: 120px;
-    margin: 0;
+  .landing .reward-bear > img {
+    width: 100%;
+    max-width: 180px;
+    margin: -14px 0 0;
   }
   .landing .prizes {
     grid-template-columns: 1fr 1fr;
@@ -1440,18 +1552,14 @@
     animation: none !important;
   }
 }
-/* First frame and fallback for reduced motion or unavailable WebGL. */
-.landing .art canvas:not(.ready),
-.landing .art:has(.ready) .still {
-  visibility: hidden;
-}
 .landing .still i {
   position: absolute;
   width: 13.889%;
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
   background-size: contain;
-  filter: drop-shadow(0 14px 12px #3b79c523);
+  background-repeat: no-repeat;
+  background-position: center;
 }
 .landing .still i:first-child {
   background-image: url(/sky-scope.webp);

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { gsap } from "gsap";
 import type { Layer, View } from "@/lib/anatomyParts";
 
@@ -81,6 +82,7 @@ export async function createAnatomyScene(canvas: HTMLCanvasElement, onPick?: (id
   // Draw only when something changes.
   let frame = 0;
   let gone = false;
+  const sharpness = () => Math.min(devicePixelRatio, matchMedia("(pointer: coarse)").matches ? 1.75 : 2);
   const draw = () => {
     if (!frame && !gone)
       frame = requestAnimationFrame(() => {
@@ -115,10 +117,10 @@ export async function createAnatomyScene(canvas: HTMLCanvasElement, onPick?: (id
     return m;
   }
 
-  type Piece = { id: string; left: boolean; layer: Layer; mesh: THREE.Mesh; ghost?: THREE.Mesh };
+  type Piece = { id: string; left: boolean; layer: Layer; mesh: THREE.Mesh; box: THREE.Box3; ghost?: THREE.Mesh };
   const pieces: Piece[] = [];
   const loading = new Map<Layer, Promise<void>>();
-  const loader = new GLTFLoader();
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const layerOf = new Map<string, Layer>();
   function load(layer: Layer) {
     let job = loading.get(layer);
@@ -133,8 +135,11 @@ export async function createAnatomyScene(canvas: HTMLCanvasElement, onPick?: (id
           const id = mesh.name.replace(/_[LR]$/, "");
           mesh.visible = false;
           layerOf.set(id, layer);
-          pieces.push({ id, left: side === "L", layer, mesh });
           scene.add(mesh);
+          // Parts never move, so their place and size are worked out once.
+          mesh.updateMatrixWorld(true);
+          mesh.matrixAutoUpdate = mesh.matrixWorldAutoUpdate = false;
+          pieces.push({ id, left: side === "L", layer, mesh, box: new THREE.Box3().setFromObject(mesh) });
         }
       });
       // A failed download can be tried again.
@@ -155,9 +160,16 @@ export async function createAnatomyScene(canvas: HTMLCanvasElement, onPick?: (id
     draw();
   }
 
+  const visibleIn = new WeakMap<Look, Set<string>>();
+  let applied: Look | null = null;
+  let dressed = 0; // how many pieces had arrived then
   function apply(next: Look) {
     look = next;
-    const visible = new Set(next.visible);
+    if (applied === next && dressed === pieces.length) return;
+    applied = next;
+    dressed = pieces.length;
+    let visible = visibleIn.get(next);
+    if (!visible) visibleIn.set(next, (visible = new Set(next.visible)));
     for (const piece of pieces) {
       const { mesh, layer, id } = piece;
       const mark = next.marks?.[id];
@@ -169,6 +181,8 @@ export async function createAnatomyScene(canvas: HTMLCanvasElement, onPick?: (id
         piece.ghost.renderOrder = 5;
         piece.ghost.raycast = () => {};
         mesh.add(piece.ghost);
+        piece.ghost.updateMatrixWorld(true);
+        piece.ghost.matrixAutoUpdate = piece.ghost.matrixWorldAutoUpdate = false;
       }
       if (piece.ghost) piece.ghost.visible = ghostly;
     }
@@ -176,7 +190,7 @@ export async function createAnatomyScene(canvas: HTMLCanvasElement, onPick?: (id
 
   function bounds(ids?: string[]) {
     const box = new THREE.Box3();
-    for (const p of pieces) if (p.mesh.visible && (!ids || ids.includes(p.id))) box.expandByObject(p.mesh);
+    for (const p of pieces) if (p.mesh.visible && (!ids || ids.includes(p.id))) box.union(p.box);
     return box;
   }
 
@@ -228,13 +242,19 @@ export async function createAnatomyScene(canvas: HTMLCanvasElement, onPick?: (id
 
   // The deck. Every model is the same meshes drawn again with its own colours, camera and spot on the canvas.
   let cards: Card[] = [];
+  /** Where each card is seen from. Forgotten when the canvas changes shape. */
+  let aims = new WeakMap<Card, NonNullable<ReturnType<typeof aim>>>();
   const slide = { at: 0 };
   let seen = "";
   let sliding: gsap.core.Tween | undefined;
   /** Puts the camera where card i is seen from; `swing` turns it, so models spin into place. */
   function pose(i: number, swing = 0, back = 0) {
-    const aimed = aim(cards[i].focus);
-    if (!aimed) return;
+    let aimed = aims.get(cards[i]);
+    if (!aimed) {
+      const found = aim(cards[i].focus);
+      if (!found) return;
+      aims.set(cards[i], (aimed = found));
+    }
     const at = new THREE.Spherical(aimed.distance * (1.12 + back), aimed.end.phi, aimed.end.theta + swing);
     camera.position.setFromSpherical(at).add(aimed.target);
     camera.lookAt(aimed.target);
@@ -256,7 +276,8 @@ export async function createAnatomyScene(canvas: HTMLCanvasElement, onPick?: (id
     };
     renderer.autoClear = false;
     renderer.clear();
-    const order = cards.map((_, i) => i).filter((i) => Math.abs(i - slide.at) < 1.9 && i !== now);
+    // Past 1.5 a model has slid off the faded edge, so it is not worth drawing.
+    const order = cards.map((_, i) => i).filter((i) => Math.abs(i - slide.at) < 1.5 && i !== now);
     for (const i of [...order, now]) {
       const off = i - slide.at;
       const far = Math.min(1, Math.abs(off));
@@ -340,9 +361,10 @@ export async function createAnatomyScene(canvas: HTMLCanvasElement, onPick?: (id
     const { clientWidth: w, clientHeight: h } = canvas;
     if (!w || !h) return;
     const before = Math.min(1, camera.aspect);
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setPixelRatio(sharpness());
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
+    aims = new WeakMap();
     camera.updateProjectionMatrix();
     if (cards.length && !sliding) {
       const i = Math.round(slide.at);
@@ -410,6 +432,11 @@ export async function createAnatomyScene(canvas: HTMLCanvasElement, onPick?: (id
       pieces.forEach((p) => p.mesh.geometry.dispose());
       materials.forEach((m) => m.dispose());
       renderer.dispose();
+      // Gone from the page for good (not React's dev re-run, which reuses this canvas): hand the WebGL
+      // context back now. iOS only allows a few and frees them late.
+      setTimeout(() => {
+        if (!canvas.isConnected) renderer.forceContextLoss();
+      });
     },
   };
 }

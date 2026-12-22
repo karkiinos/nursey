@@ -29,6 +29,11 @@ const nextConfig: NextConfig = {
           { key: "Content-Security-Policy", value: "object-src 'none'; base-uri 'self'; frame-ancestors 'none'" },
         ],
       },
+      // The big 3D files: use the saved copy for a day, then check for a newer one in the background.
+      {
+        source: "/:folder(anatomy|bear)/:file(.*\\.glb)",
+        headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
+      },
       // Firebase opens its login helper in a hidden frame on our own pages. Must come after the DENY rule.
       {
         source: "/__/auth/:path*",
