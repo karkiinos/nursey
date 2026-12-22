@@ -20,15 +20,6 @@ export const CJMM_STEPS = [
   "evaluate_outcomes",
 ] as const;
 
-export const CJMM_LABEL: Record<(typeof CJMM_STEPS)[number], string> = {
-  recognize_cues: "Recognize cues",
-  analyze_cues: "Analyze cues",
-  prioritize_hypotheses: "Prioritize hypotheses",
-  generate_solutions: "Generate solutions",
-  take_action: "Take action",
-  evaluate_outcomes: "Evaluate outcomes",
-};
-
 // The trap pattern a question is built on (see prompts.ts). Used to rotate styles.
 export const TRAPS = [
   "two_right_answers",

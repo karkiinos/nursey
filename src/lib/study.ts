@@ -1,6 +1,7 @@
 "use client";
 import { db, uid, questionHistory, topicStats, type Attempt, type Card, type Question } from "./db";
 import { firstQuestionsComing, generateQuestions, onlyOneTab, shuffle } from "./client";
+import { beginJob, dropJob, endJob, jobReady } from "./jobs";
 
 /**
  * Fills a quiz a few questions at a time, so the student can start on the first ones while the rest are written.
@@ -33,6 +34,7 @@ async function fillQuiz(id: string, build: NonNullable<Attempt["build"]>) {
           // The clock starts with the first questions; later ones must not move it (the tutor chat is tied to it).
           ...(a.questionIds.length ? {} : { startedAt: Date.now() }),
         });
+        jobReady(`quiz:${id}`);
       }
       return count - a.questionIds.length - chosen.length;
     });
@@ -52,9 +54,16 @@ async function fillQuiz(id: string, build: NonNullable<Attempt["build"]>) {
   }
   if (left > 0) {
     const sata = Math.min(left, Math.round((sataCount / count) * left));
+    let gone = false;
     await generateQuestions(lectureId, left, sata, { focus, topics, fromNotes }, async (rows) => {
       await add(shuffle(rows), false);
+      const a = await db.attempts.get(id);
+      gone = !a || !!a.finishedAt;
+      if (gone) throw new Error("Discarded"); // stops the batches that haven't started
+    }).catch((e) => {
+      if (!gone) throw e;
     });
+    if (gone) return;
     if (!onlyNew) {
       const { last, seen } = await questionHistory([lectureId]);
       const score = (q: Question) => (last.get(q.id) === false ? 0 : 1 + (seen.get(q.id) || 0));
@@ -64,30 +73,67 @@ async function fillQuiz(id: string, build: NonNullable<Attempt["build"]>) {
   }
 }
 
+/** Adds questions to a quiz that is still being built. False when she discarded or ended it. */
+async function append(id: string, qs: Question[]) {
+  return db.transaction("rw", db.attempts, async () => {
+    const a = await db.attempts.get(id);
+    if (!a || a.finishedAt) return false;
+    const fresh = qs.map((q) => q.id).filter((q) => !a.questionIds.includes(q));
+    if (fresh.length) {
+      await db.attempts.update(id, { questionIds: [...a.questionIds, ...fresh], ...(a.questionIds.length ? {} : { startedAt: Date.now() }) });
+      jobReady(`quiz:${id}`);
+    }
+    return true;
+  });
+}
+
 /**
- * Pick questions the way a good question bank does: never-answered first,
- * then ones she got wrong, then the ones she's seen least. Generates new
- * ones when the bank runs low, so a lecture doesn't repeat for a long time.
+ * Fills an exam review: an even share from each lecture. Questions she has never seen go in at once, mixed together,
+ * so she can start; then new ones are written for the lectures that are short, and older ones fill any gap.
  */
-async function pick(lectureId: string, count: number, sataCount: number) {
-  const all = (await db.questions.where({ lectureId }).toArray()).filter((q) => !q.flagged);
-  const { last, seen } = await questionHistory([lectureId]);
-  const fresh = all.filter((q) => !seen.has(q.id));
-  const need = Math.max(0, count - fresh.length);
-  let created: Question[] = [];
-  if (need > 0) {
-    const sata = Math.min(need, Math.round((sataCount / count) * need));
-    created = await generateQuestions(lectureId, need, sata);
+async function fillReview(id: string, build: NonNullable<Attempt["build"]>) {
+  const ids = (await db.lectures.bulkGet(build.lectures!)).filter((l) => !!l).map((l) => l!.id);
+  if (!ids.length) throw new Error("This exam has no lectures left. Link a lecture to it first.");
+  const share = (i: number) => Math.floor(build.count / ids.length) + (i < build.count % ids.length ? 1 : 0);
+  const usable = async (lectureId: string) => (await db.questions.where({ lectureId }).toArray()).filter((q) => !q.flagged);
+  const chosen = async () => new Set((await db.attempts.get(id))?.questionIds ?? []);
+
+  const already = await chosen();
+  const { last, seen } = await questionHistory(ids);
+  const first: Question[] = [];
+  const short: { lectureId: string; need: number }[] = [];
+  for (const [i, lectureId] of ids.entries()) {
+    const all = await usable(lectureId);
+    const room = share(i) - all.filter((q) => already.has(q.id)).length;
+    if (room <= 0) continue;
+    const fresh = shuffle(all.filter((q) => !seen.has(q.id) && !already.has(q.id)));
+    const sata = fresh.filter((q) => q.type === "sata").slice(0, Math.round(room * 0.3));
+    const pickedNow = [...sata, ...fresh.filter((q) => q.type === "mc").slice(0, room - sata.length)];
+    for (const q of fresh) if (pickedNow.length < room && !pickedNow.includes(q)) pickedNow.push(q);
+    first.push(...pickedNow);
+    if (pickedNow.length < room) short.push({ lectureId, need: room - pickedNow.length });
   }
-  const score = (q: Question) => (!seen.has(q.id) ? 0 : last.get(q.id) === false ? 1 : 2 + (seen.get(q.id) || 0));
-  const pool = [...created, ...shuffle(all).sort((a, b) => score(a) - score(b))];
-  const unique = Array.from(new Map(pool.map((q) => [q.id, q])).values());
-  const sata = unique.filter((q) => q.type === "sata").slice(0, sataCount);
-  const mc = unique.filter((q) => q.type === "mc").slice(0, count - sata.length);
-  const chosen = [...sata, ...mc];
-  // Top up if one type ran short.
-  for (const q of unique) if (chosen.length < count && !chosen.includes(q)) chosen.push(q);
-  return shuffle(chosen);
+  if (!(await append(id, shuffle(first)))) return;
+
+  for (const { lectureId, need } of short) {
+    let left = need;
+    let open = true;
+    await generateQuestions(lectureId, need, Math.round(need * 0.3), {}, async (rows) => {
+      const take = shuffle(rows).slice(0, left);
+      left -= take.length;
+      open = await append(id, take);
+      if (!open) throw new Error("Discarded"); // stops the batches that haven't started
+    }).catch((e) => {
+      if (open) throw e;
+    });
+    if (open && left > 0) {
+      // Missed ones first, then the ones she has seen least.
+      const score = (q: Question) => (last.get(q.id) === false ? 0 : 1 + (seen.get(q.id) || 0));
+      const have = await chosen();
+      open = await append(id, shuffle((await usable(lectureId)).filter((q) => !have.has(q.id))).sort((a, b) => score(a) - score(b)).slice(0, left));
+    }
+    if (!open) return; // discarded: don't write any more
+  }
 }
 
 async function makeAttempt(kind: Attempt["kind"], title: string, lectureIds: string[], qs: Question[], folderId?: string) {
@@ -152,12 +198,24 @@ export async function buildQuiz(id: string) {
       if (!a?.build) return;
       const { error: _old, ...build } = a.build;
       void _old;
+      const key = `quiz:${id}`;
+      const what = build.lectures ? "exam review" : "quiz";
+      beginJob({ key, title: a.title, doing: `Writing your ${what}`, done: `Your ${what} is ready`, href: `/quiz/${id}`, estimateMs: 45_000 + 2_500 * build.count });
       await db.attempts.update(id, { build, ...(a.questionIds.length ? {} : { startedAt: Date.now() }) });
       try {
-        await fillQuiz(id, build);
-        if (!(await db.attempts.get(id))?.questionIds.length) throw new Error("No questions available yet.");
+        await (build.lectures ? fillReview(id, build) : fillQuiz(id, build));
+        const now = await db.attempts.get(id);
+        if (!now || now.finishedAt) {
+          // Thrown away, or ended early: nothing left to announce.
+          if (now) await db.attempts.update(id, { build: undefined });
+          return dropJob(key);
+        }
+        if (!now.questionIds.length) throw new Error("No questions available yet.");
         await db.attempts.update(id, { build: undefined });
+        endJob(key);
       } catch (e) {
+        if (await db.attempts.get(id)) endJob(key, e);
+        else dropJob(key);
         await db.attempts.update(id, { build: { ...build, error: (e as Error).message } });
       }
     });
@@ -191,18 +249,26 @@ export async function weakTopics(lectureId: string) {
   });
 }
 
-/** Exam review: one quiz spread across several lectures. */
+/** Exam review: one quiz spread across several lectures. Opens right away and is written in the background. */
 export async function startExamReview(lectureIds: string[], count: number, title: string, folderId?: string) {
   // Skip lectures deleted since the exam was set up (otherwise the review fails after paying for the others).
   lectureIds = (await db.lectures.bulkGet(lectureIds)).filter((l) => !!l).map((l) => l!.id);
   if (!lectureIds.length) throw new Error("This exam has no lectures left. Link a lecture to it first.");
-  const per = Math.ceil(count / lectureIds.length);
-  const chosen: Question[] = [];
-  for (const id of lectureIds) {
-    const qs = await pick(id, per, Math.round(per * 0.3));
-    chosen.push(...qs);
-  }
-  return makeAttempt("review", title || "Exam review", lectureIds, shuffle(chosen).slice(0, count), folderId);
+  const id = uid();
+  await db.attempts.add({
+    id,
+    kind: "review",
+    title: title || "Exam review",
+    lectureIds,
+    questionIds: [],
+    answers: {},
+    correct: {},
+    startedAt: Date.now(),
+    ...(folderId ? { folderId } : {}),
+    build: { lectureId: lectureIds[0], count, sataCount: Math.round(count * 0.3), lectures: lectureIds },
+  });
+  void buildQuiz(id);
+  return id;
 }
 
 export function isCorrect(q: Question, selected: number[]) {

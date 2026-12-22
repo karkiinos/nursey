@@ -91,7 +91,7 @@ export interface Attempt {
   /** Set when the quiz was started from a class folder (back links return there). */
   folderId?: string;
   /** Present while the quiz's questions are still being written (in the background). questionIds fills up as they arrive. */
-  build?: { lectureId: string; count: number; sataCount: number; focus?: string; topics?: string[]; fromNotes?: boolean; error?: string };
+  build?: { lectureId: string; count: number; sataCount: number; focus?: string; topics?: string[]; fromNotes?: boolean; /** Exam review: every lecture it covers. */ lectures?: string[]; error?: string };
 }
 
 export interface Card extends GenCard {

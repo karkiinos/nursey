@@ -5,13 +5,14 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, deleteFolder, moveLecture, type Folder, type Lecture } from "@/lib/db";
 import { isWritingFolderGuide, writeFolderGuide } from "@/lib/client";
+import { useLiveText } from "@/lib/jobs";
 import { useKept } from "@/lib/kept";
 import { startExamReview, startMissed } from "@/lib/study";
 import { courseBadgeClass } from "@/lib/plans";
 import { Md, SourceProvider } from "@/components/Source";
 import { EstimatedProgress } from "@/components/Progress";
 import Flashcards from "@/components/Flashcards";
-import { QuizSetup } from "@/components/LectureTabs";
+import { InProgressQuizzes, QuizSetup } from "@/components/LectureTabs";
 
 const TABS = [
   ["quiz", "Class quiz"],
@@ -161,7 +162,7 @@ function FolderView({ id }: { id: string }) {
         <>
           {tab === "quiz" && <ClassQuiz folder={folder} lectures={ready} />}
           {tab === "guide" && <ClassGuide folder={folder} lectures={ready} />}
-          {tab === "cards" && <Flashcards lectureIds={ready.map((l) => l.id)} />}
+          {tab === "cards" && <Flashcards lectureIds={ready.map((l) => l.id)} title={folder.name} href={`/folder/${id}?tab=cards`} />}
         </>
       )}
     </SourceProvider>
@@ -254,6 +255,10 @@ function WholeClassQuiz({ folder, lectures }: { folder: Folder; lectures: Lectur
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
   const ids = lectures.map((l) => l.id).filter((id) => !skipped.includes(id));
+  const unfinished = useLiveQuery(
+    async () => (await db.attempts.filter((a) => !a.finishedAt && a.folderId === folder.id).toArray()).sort((a, b) => b.startedAt - a.startedAt),
+    [folder.id],
+  );
 
   const go = async (kind: string, fn: () => Promise<string>) => {
     setBusy(kind);
@@ -267,7 +272,9 @@ function WholeClassQuiz({ folder, lectures }: { folder: Folder; lectures: Lectur
   };
 
   return (
-    <div className="card-cute mx-auto max-w-2xl space-y-4 rounded-3xl p-5">
+    <div className="mx-auto max-w-2xl space-y-4">
+    {!!unfinished?.length && <InProgressQuizzes attempts={unfinished} />}
+    <div className="card-cute space-y-4 rounded-3xl p-5">
       <div>
         <h2 className="font-display text-xl font-bold text-ink">Quiz the whole class</h2>
         <p className="text-sm text-ink-soft">One mixed NCLEX-style quiz spread across the lectures you tick, with questions you haven&apos;t seen or missed first.</p>
@@ -307,7 +314,7 @@ function WholeClassQuiz({ folder, lectures }: { folder: Folder; lectures: Lectur
         onClick={() => go("quiz", () => startExamReview(ids, count, `${folder.name} · class quiz`, folder.id))}
         className="btn-pink w-full rounded-full py-3 text-sm font-bold disabled:opacity-40"
       >
-        {busy === "quiz" ? "Building your class quiz… (new questions can take a minute)" : `Start ${count}-question class quiz ✨`}
+        {busy === "quiz" ? "Opening your class quiz…" : `Start ${count}-question class quiz ✨`}
       </button>
       <button
         disabled={!ids.length || !!busy}
@@ -317,12 +324,13 @@ function WholeClassQuiz({ folder, lectures }: { folder: Folder; lectures: Lectur
         Only questions I&apos;ve missed in this class
       </button>
     </div>
+    </div>
   );
 }
 
 function ClassGuide({ folder, lectures }: { folder: Folder; lectures: Lecture[] }) {
   const status = folder.guideStatus;
-  const text = folder.guide || "";
+  const text = useLiveText(`folderguide:${folder.id}`) ?? (folder.guide || "");
   const writing = status === "writing";
   useEffect(() => {
     if (writing && !isWritingFolderGuide(folder.id)) void writeFolderGuide(folder.id);

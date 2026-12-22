@@ -7,6 +7,9 @@ const FIREBASE_LOGIN_HOST = `https://${process.env.NEXT_PUBLIC_FIREBASE_PROJECT_
 
 const nextConfig: NextConfig = {
   devIndicators: false,
+  // Lecture, quiz and folder pages hold nothing from the server (it is all on the device), so going back to one
+  // within 10 minutes doesn't need to ask again.
+  experimental: { staleTimes: { dynamic: 600 } },
   // Bundle Firebase's server library instead of loading it from node_modules: one of its parts (jose 6)
   // can only be import()-ed, which Node 22.11 can't do from require(). Bundling sidesteps that.
   transpilePackages: ["firebase-admin", "jwks-rsa", "jose"],

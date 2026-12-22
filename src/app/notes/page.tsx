@@ -2,12 +2,12 @@
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useLiveQuery } from "dexie-react-hooks";
 import { ChevronDown } from "lucide-react";
 import StudyBear from "@/components/StudyBear";
 import { StudyToy } from "@/components/StudyArt";
 import { MyNotes } from "@/components/StudyNotes";
 import { db, type Lecture } from "@/lib/db";
+import { useSaved } from "@/lib/useSaved";
 
 export default function NotesPage() {
   return (
@@ -23,7 +23,7 @@ const highlightCount = (l: Lecture) => l.highlights?.length ?? 0;
 function Notes() {
   const search = useSearchParams();
   const [open, setOpen] = useState(() => search.get("lecture") ?? "");
-  const lectures = useLiveQuery(() => db.lectures.orderBy("createdAt").reverse().toArray(), []);
+  const lectures = useSaved("lectures", () => db.lectures.orderBy("createdAt").reverse().toArray());
   if (!lectures) return null;
 
   return (

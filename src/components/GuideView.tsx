@@ -2,10 +2,11 @@
 import StudyBear from "@/components/StudyBear";
 import { Headphones, SkipBack, SkipForward, Pause } from "lucide-react";
 import { StudyToy, type ToyName } from "./StudyArt";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useKept } from "@/lib/kept";
 import type { Lecture } from "@/lib/db";
 import { buildGuide, isWritingFullGuide, writeFullGuide } from "@/lib/client";
+import { runJob, useJob, useLiveText } from "@/lib/jobs";
 import { useStudentProfile } from "@/lib/plans";
 import { Cited, Md } from "./Source";
 import { EstimatedProgress } from "./Progress";
@@ -28,11 +29,14 @@ const SECTION_ICONS: Record<string, ToyName> = {
 };
 
 export default function GuideView({ lecture }: { lecture: Lecture }) {
-  const [mode, setMode] = useKept<"quick" | "full">(`nursely_guide:${lecture.id}`, "quick");
+  const [picked, setPicked] = useKept<"quick" | "full">(`nursely_guide:${lecture.id}`, "quick");
+  // The button changes at once; a long guide is then drawn in small steps, so the page never freezes.
+  const mode = useDeferredValue(picked);
+  const setMode = setPicked;
   const switcher = (
     <div className="guide-choice" role="group" aria-label="Study guide length">
-      <button aria-pressed={mode === "quick"} onClick={() => setMode("quick")}>Quick review</button>
-      <button aria-pressed={mode === "full"} onClick={() => setMode("full")}>Full guide</button>
+      <button aria-pressed={picked === "quick"} onClick={() => setMode("quick")}>Quick review</button>
+      <button aria-pressed={picked === "full"} onClick={() => setMode("full")}>Full guide</button>
     </div>
   );
   return mode === "quick" ? (
@@ -44,7 +48,7 @@ export default function GuideView({ lecture }: { lecture: Lecture }) {
 
 function FullGuide({ lecture }: { lecture: Lecture }) {
   const status = lecture.fullGuideStatus;
-  const text = lecture.fullGuide || "";
+  const text = useLiveText(`fullguide:${lecture.id}`) ?? (lecture.fullGuide || "");
   const writing = status === "writing";
   // Resume if the page was refreshed mid-write (the job lives in this tab only).
   useEffect(() => {
@@ -109,8 +113,7 @@ function FullGuide({ lecture }: { lecture: Lecture }) {
 
 function QuickGuide({ lecture, switcher }: { lecture: Lecture; switcher: React.ReactNode }) {
   const g = lecture.guide;
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
+  const { busy, error: err, startedAt } = useJob(`guide:${lecture.id}`);
   const L = lecture.id;
 
   const sections = useMemo(() => {
@@ -420,16 +423,11 @@ function QuickGuide({ lecture, switcher }: { lecture: Lecture; switcher: React.R
     return s;
   }, [g, L]);
 
-  const regen = async () => {
-    setBusy(true);
-    setErr("");
-    try {
-      await buildGuide(lecture.id);
-    } catch (e) {
-      setErr((e as Error).message);
-    }
-    setBusy(false);
-  };
+  const regen = () =>
+    runJob(
+      { key: `guide:${lecture.id}`, title: lecture.title, doing: "Writing your study guide", done: "Your study guide is ready", href: `/lecture/${lecture.id}?tab=guide`, estimateMs: 70_000 },
+      () => buildGuide(lecture.id),
+    );
 
   if (!g) {
     return (
@@ -437,7 +435,7 @@ function QuickGuide({ lecture, switcher }: { lecture: Lecture; switcher: React.R
         {switcher}<p className="text-ink-soft">No study guide yet.</p>
         {busy ? (
           <div className="mx-auto mt-4 max-w-md">
-            <GuideProgress />
+            <GuideProgress since={startedAt} />
           </div>
         ) : (
           <button onClick={regen} className="btn-pink mt-3 rounded-full px-5 py-2.5 text-sm font-extrabold">
@@ -473,7 +471,7 @@ function QuickGuide({ lecture, switcher }: { lecture: Lecture; switcher: React.R
       <div className="text-center">
         {busy ? (
           <div className="card-cute pastel-butter mx-auto max-w-md rounded-[1.5rem] p-4">
-            <GuideProgress />
+            <GuideProgress since={startedAt} />
           </div>
         ) : (
           <button onClick={regen} className="text-xs font-bold text-ink-mute underline hover:text-ink">
@@ -486,8 +484,9 @@ function QuickGuide({ lecture, switcher }: { lecture: Lecture; switcher: React.R
   );
 }
 
-function GuideProgress() {
-  const [startedAt] = useState(() => Date.now());
+function GuideProgress({ since }: { since?: number }) {
+  const [openedAt] = useState(() => Date.now());
+  const startedAt = since ?? openedAt;
   return (
     <EstimatedProgress
       compact

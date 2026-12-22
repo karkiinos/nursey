@@ -23,6 +23,7 @@ import HeardFromModal from "./HeardFromModal";
 import LogoutDialog from "./LogoutDialog";
 import CurrentYear from "./CurrentYear";
 import DailyChest from "./DailyChest";
+import { JobChip, JobList, JobToast } from "./BackgroundJobs";
 
 const WORKSPACE_ROUTES = [
   "/calendar",
@@ -105,12 +106,18 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     return () => media.removeEventListener("change", apply);
   }, [profile.matchDevice, hydrated]);
 
+  // Work that stopped when Nursely was closed carries on, once the page she opened has settled.
+  const inWorkspace = WORKSPACE_ROUTES.some((r) => path === r || path.startsWith(r + "/"));
+  useEffect(() => {
+    if (!inWorkspace) return;
+    const t = setTimeout(() => void import("@/lib/resume").then((m) => m.resumeUnfinished()).catch(() => {}), 2500);
+    return () => clearTimeout(t);
+  }, [inWorkspace]);
+
   const isAuthPage = path === "/login" || path === "/signup";
   if (isAuthPage || path === "/") return <>{children}</>;
 
-  const isWorkspaceRoute = WORKSPACE_ROUTES.some((r) => path === r || path.startsWith(r + "/"));
-
-  if (isWorkspaceRoute) {
+  if (inWorkspace) {
     const initial = (profile.name || profile.email || "N").trim().charAt(0).toUpperCase();
     const displayHandle = profile.email || profile.name || "Future RN";
 
@@ -182,6 +189,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               );
             })}
           </nav>
+          <JobList path={path} narrow={narrow} onOpen={closeMenu} />
           <div className="rail-bottom">
             <button
               aria-label="What's new"
@@ -248,7 +256,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           {sidebarContent()}
         </aside>
         <div className="study-desk min-w-0 flex-1" data-page={path.split("/")[1]}>
-          <div className="study-mobile sticky top-0 z-30 flex items-center justify-between border-b border-line bg-white/95 px-4 py-3 backdrop-blur md:hidden">
+          <div className="study-mobile sticky top-0 z-30 flex items-center justify-between border-b border-line bg-white px-4 py-3 md:hidden">
             <button onClick={() => setMobileOpen(true)} aria-label="Open menu">
               <Menu />
             </button>
@@ -256,9 +264,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               <NurseyLogo size={28} />
               Nursely
             </Link>
-            <Link href="/upload" aria-label="Upload lecture" className="btn-pink rounded-full p-2">
-              <Plus size={19} />
-            </Link>
+            <div className="flex items-center gap-2">
+              <JobChip path={path} onOpen={() => setMobileOpen(true)} />
+              <Link href="/upload" aria-label="Upload lecture" className="btn-pink rounded-full p-2">
+                <Plus size={19} />
+              </Link>
+            </div>
           </div>
           {mobileOpen && (
             <StudyDialog label="Menu" drawer onClose={closeMenu}>
@@ -270,6 +281,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </main>
           <HeardFromModal />
           <DailyChest path={path} />
+          <JobToast path={path} />
         </div>
 
         {logoutOpen && <LogoutDialog onClose={() => setLogoutOpen(false)} />}
@@ -291,6 +303,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 </button>
               </div>
               <ul className="mt-4 space-y-3 text-sm text-ink-soft">
+                <li className="tile tile-mint">
+                  <div className="font-extrabold text-ink">⏳ No more waiting around</div>
+                  <div className="text-xs">
+                    Start a quiz, guide or exam review, then keep using Nursely. We tell you when it&apos;s ready.
+                  </div>
+                </li>
                 <li className="tile tile-sky">
                   <div className="font-extrabold text-ink">💀 Visual study</div>
                   <div className="text-xs">

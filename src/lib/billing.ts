@@ -19,7 +19,7 @@ export async function startCheckout(cycle: BillingCycle): Promise<string | null>
     return null;
   }
   if (data.code === "login_required") {
-    window.location.href = `/signup?next=${encodeURIComponent("/pricing")}`;
+    window.location.href = `/signup?next=${encodeURIComponent(`/pricing?plan=${cycle}`)}`;
     return null;
   }
   return data.error || "Couldn't open checkout. Please try again.";

@@ -1,15 +1,25 @@
 "use client";
-import { Children, createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { Children, createContext, memo, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { db, type Lecture, type StoredFile } from "@/lib/db";
 
 /** Markdown; pass lectureId to make "Slide 12" style citations clickable. */
 export function Md({ children, lectureId }: { children: string; lectureId?: string }) {
+  const parts = useMemo(() => (/^(```|~~~)/m.test(children) ? [children] : children.split(/\n(?=## )/)), [children]);
+  return (
+    <div className="prose-n">
+      {parts.map((text, i) => (
+        <MdPart key={i} text={text} lectureId={lectureId} />
+      ))}
+    </div>
+  );
+}
+
+const MdPart = memo(function MdPart({ text, lectureId }: { text: string; lectureId?: string }) {
   const cite = (kids: ReactNode) =>
     lectureId ? Children.map(kids, (c) => (typeof c === "string" ? <Cited text={c} lectureId={lectureId} /> : c)) : kids;
   return (
-    <div className="prose-n">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={
@@ -23,11 +33,10 @@ export function Md({ children, lectureId }: { children: string; lectureId?: stri
             : undefined
         }
       >
-        {children}
+        {text}
       </ReactMarkdown>
-    </div>
   );
-}
+});
 
 type Ref = { lectureId: string; kind: "Slide" | "Page" | "Photo"; n: number };
 const Ctx = createContext<(r: Ref) => void>(() => {});

@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { decodeSharedQuiz, type SharedQuizPayload } from "@/lib/share";
-import { CJMM_LABEL } from "@/lib/schemas";
+import { CJMM_LABEL } from "@/lib/labels";
 import { courseBadgeClass, PRICING, useStudentProfile } from "@/lib/plans";
 
 const LETTERS = "ABCDEFGH";

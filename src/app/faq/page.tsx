@@ -49,7 +49,7 @@ const ALL_FAQS: { cat: Exclude<Category, "All">; q: string; a: string }[] = [
   {
     cat: "Pricing",
     q: "How much is Future RN Pro, and can I cancel over break?",
-    a: `Future RN Pro is $${PRICING.pro.priceMonthly}/month or $${PRICING.pro.priceYearlyTotal}/year ($${PRICING.pro.priceYearlyMonthly}/mo — save ${PRICING.pro.savingsPercent}%). Cancel anytime in one click; your saved lectures, guides, and flashcards stay put.`,
+    a: `Future RN Pro is $${PRICING.pro.priceMonthly}/month or $${PRICING.pro.priceYearlyTotal}/year (save ${PRICING.pro.savingsPercent}%). Cancel anytime in one click; your saved lectures, guides, and flashcards stay put.`,
   },
   {
     cat: "The app",

@@ -113,7 +113,7 @@ function FinishingBanner({ lecture, running, questionCount, openQuiz }: { lectur
           {questionCount > 0 && <button onClick={openQuiz} className="btn-pink rounded-full px-5 py-2 text-sm font-bold">Go to quiz</button>}
         </div>
         <EstimatedProgress compact startedAt={lecture.stepAt ?? openedAt} estimateMs={QUIZ_ESTIMATE_MS} messages={FINISHING_MESSAGES} />
-        <p className="mt-2 text-xs text-ink-mute">Keep Nursely open until it&apos;s done. You can use the rest of the app.</p>
+        <p className="mt-2 text-xs text-ink-mute">Use the rest of Nursely while this finishes. We&apos;ll tell you when it&apos;s done.</p>
       </div>
     );
   }
@@ -208,7 +208,7 @@ function Lecture({ id }: { id: string }) {
                 <button onClick={openFirstQuiz} className="btn-pink mt-3 rounded-full px-6 py-2.5 text-sm font-bold">Start the quiz</button>
               </div>
             )}
-            <p className="mt-5 text-sm text-ink-soft">Your study guide and first questions open as soon as they&apos;re ready. Keep Nursely open; you can look at other pages in the app meanwhile.</p>
+            <p className="mt-5 text-sm text-ink-soft">Your study guide opens here as soon as it&apos;s ready. You can use the rest of Nursely while you wait. We&apos;ll tell you when it&apos;s done.</p>
             {!running && (
               <button onClick={() => retryLecture(id)} className="btn-pink mt-5 rounded-full px-5 py-2 text-sm font-bold">
                 This stopped when Nursely was closed. Pick it back up
@@ -332,7 +332,7 @@ function Lecture({ id }: { id: string }) {
         {tab === "guide" && <Highlightable lectureId={id} from="Study guide"><GuideView lecture={lecture} /></Highlightable>}
         {tab === "learn" && <Highlightable lectureId={id} from="Learn"><LearnMode lecture={lecture} /></Highlightable>}
         {tab === "quiz" && <QuizSetup lecture={lecture} />}
-        {tab === "cards" && <Flashcards lectureId={id} />}
+        {tab === "cards" && <Flashcards lectureId={id} title={lecture.title} href={`/lecture/${id}?tab=cards`} />}
         {tab === "ask" && <Highlightable lectureId={id} from="Ask my notes"><Tutor lecture={lecture} /></Highlightable>}
         {tab === "topics" && <Topics lecture={lecture} />}
         {tab === "notes" && <MyNotes lecture={lecture} />}

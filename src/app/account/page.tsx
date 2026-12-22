@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "@/lib/db";
+import PlanPicker from "@/components/PlanPicker";
 import { lecturesUsed, PRICING, refreshAccount, useStudentProfile, type BillingCycle, type StudentProfile, type ThemeLook } from "@/lib/plans";
 import { openBillingPortal, signOut, startCheckout, useResetOnBackForward } from "@/lib/billing";
 import { clearDeviceData } from "@/lib/deviceData";
@@ -23,7 +24,7 @@ export default function SettingsPage() {
   const { profile, account, limits, isPro, update } = useStudentProfile();
   const lectureCount = lecturesUsed(account, useLiveQuery(() => db.lectures.toArray(), []) ?? []);
 
-  const [selectedCycle, setSelectedCycle] = useState<BillingCycle>(profile.billingCycle || "yearly");
+  const [selectedCycle, setSelectedCycle] = useState<BillingCycle>("monthly");
   const [editingProfile, setEditingProfile] = useState(false);
   // null = not being edited, so the box shows the saved name.
   const [nameDraft, setNameDraft] = useState<string | null>(null);
@@ -416,7 +417,7 @@ export default function SettingsPage() {
                 className="btn-pink rounded-full px-5 py-2.5 text-xs font-bold disabled:opacity-50"
               >
                 {billingBusy ? "Opening secure checkout…" : selectedCycle === "yearly"
-                  ? `Upgrade to Pro · $${PRICING.pro.priceYearlyMonthly}/mo`
+                  ? `Upgrade to Pro · $${PRICING.pro.priceYearlyTotal} a year`
                   : `Upgrade to Pro · $${PRICING.pro.priceMonthly} a month`}
               </button>
             )}
@@ -497,45 +498,8 @@ export default function SettingsPage() {
             {account.loaded && !isPro && (
             <div>
               <div className="text-[10px] font-extrabold uppercase tracking-wider text-ink-mute">Select plan</div>
-              <div className="mt-2.5 grid gap-3 sm:grid-cols-2">
-                <button
-                  type="button"
-                  onClick={() => setSelectedCycle("monthly")}
-                  className={`rounded-2xl border-2 p-4 text-center transition ${
-                    selectedCycle === "monthly"
-                      ? "border-brand-600 bg-brand-50/60"
-                      : "border-brand-100 bg-white hover:border-brand-300"
-                  }`}
-                >
-                  <div className="text-xs font-bold text-brand-900">Monthly</div>
-                  <div className="font-display mt-1 text-3xl font-extrabold text-ink">
-                    ${PRICING.pro.priceMonthly}
-                    <span className="font-sans text-xs font-normal text-ink-soft">/mo</span>
-                  </div>
-                  <div className="mt-0.5 text-[11px] text-ink-soft">billed monthly</div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setSelectedCycle("yearly")}
-                  className={`rounded-2xl border-2 p-4 text-center transition ${
-                    selectedCycle === "yearly"
-                      ? "border-brand-600 bg-brand-50/60"
-                      : "border-brand-100 bg-white hover:border-brand-300"
-                  }`}
-                >
-                  <div className="flex items-center justify-center gap-1.5 text-xs font-bold text-brand-900">
-                    <span>Annual</span>
-                    <span className="rounded-full bg-brand-100 px-2 py-0.5 text-[10px] font-extrabold text-brand-700">
-                      Save {PRICING.pro.savingsPercent}%
-                    </span>
-                  </div>
-                  <div className="font-display mt-1 text-3xl font-extrabold text-ink">
-                    ${PRICING.pro.priceYearlyMonthly}
-                    <span className="font-sans text-xs font-normal text-ink-soft">/mo</span>
-                  </div>
-                  <div className="mt-0.5 text-[11px] text-ink-soft">${PRICING.pro.priceYearlyTotal} charged today</div>
-                </button>
+              <div className="mt-2.5">
+                <PlanPicker value={selectedCycle} onChange={setSelectedCycle} />
               </div>
               <p className="mt-2.5 text-center text-[11px] text-ink-mute">
                 Cancel anytime · Your lectures, notes, and flashcards always stay put.

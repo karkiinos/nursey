@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { Eraser, Highlighter, Layers, NotebookPen, Trash2 } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { addHighlight, addOwnCard, db, deleteHighlight, restoreHighlights, updateHighlight, type Card, type Highlight, type Lecture } from "@/lib/db";
 import StudyDialog from "./StudyDialog";
@@ -25,7 +25,11 @@ export function Highlightable({ lectureId, from, children }: { lectureId: string
   const saved = useRef<Highlight[]>([]);
   const [cardText, setCardText] = useState<string | null>(null);
   const [toast, setToast] = useState<{ say: string; notes?: boolean; undo?: Highlight[] } | null>(null);
-  const highlights = useLiveQuery(async () => (await db.lectures.get(lectureId))?.highlights ?? [], [lectureId]);
+  const latest = useLiveQuery(async () => (await db.lectures.get(lectureId))?.highlights ?? [], [lectureId]);
+  // Any change to the lecture reads this list again. Keep the old one when it says the same, so nothing is repainted.
+  const highlightsKey = latest && JSON.stringify(latest);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const highlights = useMemo(() => latest, [highlightsKey]);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;

@@ -51,9 +51,24 @@ export function useLibraryLink(path: string) {
   // Keep her place on the page too.
   useEffect(() => {
     if (!inLibrary(path)) return;
-    const save = () => keep(scrollKey(path), String(Math.round(window.scrollY)));
-    window.addEventListener("scroll", save, { passive: true });
-    return () => window.removeEventListener("scroll", save);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let y = window.scrollY;
+    const save = () => {
+      timer = undefined;
+      keep(scrollKey(path), String(Math.round(y)));
+    };
+    const moved = () => {
+      y = window.scrollY;
+      timer ??= setTimeout(save, 200);
+    };
+    window.addEventListener("scroll", moved, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", moved);
+      if (timer) {
+        clearTimeout(timer);
+        save();
+      }
+    };
   }, [path]);
   return href;
 }

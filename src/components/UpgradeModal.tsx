@@ -1,5 +1,6 @@
 "use client";
 import StudyDialog from "@/components/StudyDialog";
+import PlanPicker from "@/components/PlanPicker";
 import { useState } from "react";
 import Link from "next/link";
 import { GATE_COPY, PRICING, type BillingCycle, type GateFeature } from "@/lib/plans";
@@ -12,7 +13,7 @@ export default function UpgradeModal({
   feature: GateFeature;
   onClose: () => void;
 }) {
-  const [cycle, setCycle] = useState<BillingCycle>("yearly");
+  const [cycle, setCycle] = useState<BillingCycle>("monthly");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const copy = GATE_COPY[feature];
@@ -42,27 +43,7 @@ export default function UpgradeModal({
         </div>
 
         <div className="space-y-4 p-6">
-          <div className="grid grid-cols-2 gap-2 rounded-2xl bg-brand-50 p-1">
-            <button
-              onClick={() => setCycle("yearly")}
-              className={`rounded-xl py-2 text-xs font-bold transition ${
-                cycle === "yearly" ? "bg-white text-brand-700 shadow-xs" : "text-ink-soft"
-              }`}
-            >
-              Yearly · ${PRICING.pro.priceYearlyMonthly}/mo
-              <span className="ml-1 rounded-full bg-brand-100 px-1.5 py-0.5 text-[10px] text-brand-700">
-                Save {PRICING.pro.savingsPercent}%
-              </span>
-            </button>
-            <button
-              onClick={() => setCycle("monthly")}
-              className={`rounded-xl py-2 text-xs font-bold transition ${
-                cycle === "monthly" ? "bg-white text-brand-700 shadow-xs" : "text-ink-soft"
-              }`}
-            >
-              Monthly · ${PRICING.pro.priceMonthly}/mo
-            </button>
-          </div>
+          <PlanPicker value={cycle} onChange={setCycle} />
 
           <ul className="space-y-1.5 text-sm text-ink">
             <li>💗 Unlimited nursing lectures (up to 35/mo fair use)</li>

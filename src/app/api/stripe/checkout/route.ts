@@ -11,7 +11,7 @@ export async function POST(req: Request) {
   if (!user) return Response.json({ error: "Please log in first.", code: "login_required" }, { status: 401 });
 
   const { cycle } = (await req.json().catch(() => ({}))) as { cycle?: string };
-  const lookupKey = cycle === "monthly" ? PRICE_LOOKUP.monthly : PRICE_LOOKUP.yearly;
+  const lookupKey = cycle === "yearly" ? PRICE_LOOKUP.yearly : PRICE_LOOKUP.monthly;
   const profile = await getProfile(user.uid, user.email);
   if (profile.plan === "pro") {
     return Response.json({ error: "You're already on Future RN Pro. Use Manage billing to change plans.", code: "already_pro" }, { status: 409 });

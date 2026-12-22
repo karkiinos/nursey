@@ -401,7 +401,10 @@ export default function FrontPage() {
             </article>
             <article className="pro">
               <h3>Pro</h3>
-              <p className="price">${PRICING.pro.priceYearlyMonthly}<span> a month, billed yearly</span></p>
+              <div className="two-prices">
+                <Link href="/pricing?plan=monthly"><b>Monthly</b><strong>${PRICING.pro.priceMonthly}</strong><span>a month</span></Link>
+                <Link href="/pricing?plan=yearly"><b>Yearly</b><strong>${PRICING.pro.priceYearlyTotal}</strong><span>a year, save {PRICING.pro.savingsPercent}%</span></Link>
+              </div>
               <ul>
                 {["Every lecture, all semester", "Unlimited anatomy practice", "Up to 100 questions per lecture", "Exam review, Quiz my gaps and exam calendar"].map((x) => <li key={x}><Check size={18} /> {x}</li>)}
               </ul>

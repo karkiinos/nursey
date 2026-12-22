@@ -6,8 +6,8 @@ import { FolderPlus, ArrowUpRight } from "lucide-react";
 import { StudyToy } from "@/components/StudyArt";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useLiveQuery } from "dexie-react-hooks";
 import { createFolder, db, moveLecture } from "@/lib/db";
+import { useSaved } from "@/lib/useSaved";
 import { createLecture } from "@/lib/client";
 import { lecturesUsed, courseBadgeClass, NURSING_COURSES, useStudentProfile } from "@/lib/plans";
 import UpgradeModal from "@/components/UpgradeModal";
@@ -25,13 +25,14 @@ const FEATURES_LIST = [
 export default function LibraryPage() {
   const router = useRouter();
   const { account, limits, isPro } = useStudentProfile();
-  const lectures = useLiveQuery(() => db.lectures.orderBy("createdAt").reverse().toArray(), []);
-  const folders = useLiveQuery(() => db.folders.orderBy("createdAt").toArray(), []);
-  const qCounts = useLiveQuery(async () => {
+  const lectures = useSaved("lectures", () => db.lectures.orderBy("createdAt").reverse().toArray());
+  const folders = useSaved("folders", () => db.folders.orderBy("createdAt").toArray());
+  const qCounts = useSaved("question-counts", async () => {
     const m: Record<string, number> = {};
-    await db.questions.each((q) => (m[q.lectureId] = (m[q.lectureId] || 0) + (q.flagged ? 0 : 1)));
+    // Reading them in one go is many times faster than one by one.
+    for (const q of await db.questions.toArray()) m[q.lectureId] = (m[q.lectureId] || 0) + (q.flagged ? 0 : 1);
     return m;
-  }, []);
+  });
 
   const fileRef = useRef<HTMLInputElement>(null);
   const [drag, setDrag] = useState(false);

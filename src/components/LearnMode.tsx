@@ -4,7 +4,7 @@ import { useKept } from "@/lib/kept";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, type Lecture, type Question } from "@/lib/db";
 import { isCorrect } from "@/lib/study";
-import { CJMM_LABEL } from "@/lib/schemas";
+import { CJMM_LABEL } from "@/lib/labels";
 import { recordStudyActivity, useStudentProfile } from "@/lib/plans";
 import { Cited } from "./Source";
 import UpgradeModal from "./UpgradeModal";
