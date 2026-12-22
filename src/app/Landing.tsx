@@ -1,13 +1,10 @@
 "use client";
-import BearItem from "@/components/BearItem";
-import Coin from "@/components/Coin";
 import { useState, useRef, useEffect } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import RetypedHeadline from "@/components/RetypedHeadline";
 import StudyPreview from "@/components/StudyPreview";
 import CurrentYear from "@/components/CurrentYear";
-import { itemById, RARITIES } from "@/lib/bear";
 import { FREE_VISUAL_MINUTES, PRICING, useStudentProfile } from "@/lib/plans";
 import {
   ArrowRight,
@@ -26,7 +23,6 @@ import {
 // The anatomy game only loads once someone asks to play.
 const AnatomyDemo = dynamic(() => import("@/components/AnatomyDemo"), { ssr: false });
 
-const PRIZES = ["dandelion", "strawberry", "frog", "crown"];
 /** Pictures in public/anatomy/sets.webp, five in a row. */
 const LESSONS = [["Skull", 0], ["Chest", 9], ["Hand", 5], ["Shoulder", 11], ["Neck", 8], ["Knee", 16]] as const;
 
@@ -121,7 +117,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "What's free?",
-    a: `Your first lecture with its study guide, quiz and flashcards, plus ${FREE_VISUAL_MINUTES} minutes of anatomy practice and a chest every day. No card needed.`,
+    a: `Your first lecture with its study guide, quiz and flashcards, and ${FREE_VISUAL_MINUTES} minutes of anatomy practice a day. No card needed.`,
   },
 ];
 
@@ -240,7 +236,7 @@ export default function FrontPage() {
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const page = root.current!;
-    const parts = page.querySelectorAll(".sky, section");
+    const parts = page.querySelectorAll(".sky, #try, section");
     // near: load the section's pictures. off: out of view, so its small animations rest.
     const near = new IntersectionObserver(
       (seen) =>
@@ -343,35 +339,6 @@ export default function FrontPage() {
             </ul>
           </div>
         </section>
-        <section className="rewards">
-          <div className="shell reveal">
-            <h2>Make the bear yours.</h2>
-            <p>Pick its fur, its hat, even its drink. <br className="off-phone" />Open chests for coins and new things to wear.</p>
-            <div className="reward-bear">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/bear/frog-bear.webp" alt="A brown bear in a froggy hat and study glasses, holding boba tea" width={620} height={620} loading="lazy" />
-              <span className="mascot">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/bear/angel.webp" alt="The study bear with angel wings, a halo and a heart locket" width={860} height={860} loading="lazy" />
-              </span>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/bear/strawberry-bear.webp" alt="A pink bear in a strawberry hat, holding a heart plushie" width={620} height={620} loading="lazy" />
-            </div>
-            <ul className="prizes">
-              <li className="prize-coins"><Coin size={78} /><strong>Coins</strong><span>Spend them in the closet</span></li>
-              {PRIZES.map((id) => {
-                const item = itemById(id)!;
-                return (
-                  <li key={id} className={item.rarity}>
-                    <BearItem id={id} />
-                    <strong>{item.name}</strong>
-                    <span>{RARITIES[item.rarity].label}</span>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        </section>
         <section className="examples shell">
           <h2>
             Generic AI tests definitions.
@@ -421,13 +388,6 @@ export default function FrontPage() {
             </div>
           </div>
         </section>
-        <section className="made-with shell reveal">
-          <h2>Built with nursing students, not for a pitch deck.</h2>
-          <p>
-            Every feature started as a request from a nursing student mid-semester, and a beta group of nursing
-            students tests every update before you see it.
-          </p>
-        </section>
         <section className="plans shell">
           <h2>Start free. Go Pro when you need it.</h2>
           <div className="reveal">
@@ -435,7 +395,7 @@ export default function FrontPage() {
               <h3>Free</h3>
               <p className="price">$0</p>
               <ul>
-                {["One full lecture on us", "Its study guide, quiz and 25 flashcards", `${FREE_VISUAL_MINUTES} minutes of anatomy practice a day`, "A daily chest for your bear"].map((x) => <li key={x}><Check size={18} /> {x}</li>)}
+                {["One full lecture on us", "Its study guide, quiz and 25 flashcards", `${FREE_VISUAL_MINUTES} minutes of anatomy practice a day`].map((x) => <li key={x}><Check size={18} /> {x}</li>)}
               </ul>
               <Link className="secondary" href="/signup">Start free</Link>
             </article>

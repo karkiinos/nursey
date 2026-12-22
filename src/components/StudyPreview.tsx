@@ -1,13 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import Image from "next/image";
-import { ArrowRight, BookOpen, Check, ChevronLeft, ChevronRight, FileText, Highlighter, Layers, ListChecks, Play, RotateCw } from "lucide-react";
+import { ArrowRight, Bone, BookOpen, Check, ChevronLeft, ChevronRight, FileText, Highlighter, Layers, ListChecks, Play, RotateCw } from "lucide-react";
 
-const TABS = [
-  { title: "Study guide", icon: BookOpen },
-  { title: "Flashcards", icon: Layers },
-  { title: "Practice quiz", icon: ListChecks },
+const SLIDES = [
+  { id: "guide", title: "Study guide", does: "Tap to highlight", icon: BookOpen, says: "Your slides become a study guide." },
+  { id: "cards", title: "Flashcards", does: "Tap to flip", icon: Layers, says: "Highlight a line, get a flashcard." },
+  { id: "quiz", title: "Practice quiz", does: "Pick an answer", icon: ListChecks, says: "Practice with questions like the NCLEX." },
+  { id: "anatomy", title: "Anatomy game", does: "Name the bone", icon: Bone, says: "Learn your bones by playing." },
 ];
 
 /** Lines of the sample study guide. A highlighted line becomes the card next to it. */
@@ -32,7 +33,7 @@ const QUESTION = {
 function Guide({ picked, onPick, onCards }: { picked: number[]; onPick: (line: number) => void; onCards: () => void }) {
   return (
     <>
-      <h3>Digoxin</h3>
+      <h4>Digoxin</h4>
       <p className="source">
         <FileText size={16} /> Lecture 04 · Cardiac Meds.pdf
       </p>
@@ -63,7 +64,7 @@ function Practice() {
   const [answer, setAnswer] = useState<number>();
   return (
     <div className="practice">
-      <h3>{QUESTION.ask}</h3>
+      <h4>{QUESTION.ask}</h4>
       <div>
         {QUESTION.options.map(([name], i) => (
           <button key={name} type="button" aria-pressed={answer === i} className={answer === i ? (i === QUESTION.right ? "right" : "wrong") : ""} onClick={() => setAnswer(i)}>
@@ -94,43 +95,149 @@ function Cards({ picked }: { picked: number[] }) {
         <span className="card-side" aria-hidden={back}><strong>{card.front}</strong><small><RotateCw size={15} /> Tap to flip</small></span>
         <span className="card-side back" aria-hidden={!back}><strong>{card.back}</strong></span>
       </button>
-      <div>
-        <button type="button" aria-label="Previous card" onClick={() => shift(-1)}><ChevronLeft /></button>
-        {at + 1} / {deck.length}
-        <button type="button" aria-label="Next card" onClick={() => shift(1)}><ChevronRight /></button>
-      </div>
+      {deck.length > 1 && (
+        <div>
+          <button type="button" aria-label="Previous card" onClick={() => shift(-1)}><ChevronLeft /></button>
+          {at + 1} / {deck.length}
+          <button type="button" aria-label="Next card" onClick={() => shift(1)}><ChevronRight /></button>
+        </div>
+      )}
     </div>
   );
 }
 
-/** A working piece of Nursely on the home page: highlight the guide, flip the cards, answer the question, or play the anatomy game. */
-export default function StudyPreview({ onPlay }: { onPlay: () => void }) {
-  const [tab, setTab] = useState(0);
-  const [picked, setPicked] = useState<number[]>([]);
-  const pick = (line: number) => setPicked((all) => (all.includes(line) ? all.filter((x) => x !== line) : [...all, line]));
+function Bones({ onPlay }: { onPlay: () => void }) {
   return (
-    <div className="preview-frame" id="try">
-      <div className="preview">
-        <div className="preview-bar">
-          <div role="group" aria-label="See what Nursely makes">
-            {TABS.map(({ title, icon: Icon }, i) => (
-              <button key={title} type="button" onClick={() => setTab(i)} aria-pressed={tab === i}>
-                <Icon size={18} />
-                {title}
-                {i === 1 && picked.length > 0 && <em key={picked.length}>{picked.length}</em>}
-              </button>
-            ))}
-            <button type="button" className="play-tab" onClick={onPlay}>
-              <Play size={16} fill="currentColor" />
-              Anatomy
-            </button>
-          </div>
-        </div>
-        <div key={tab} className="preview-body">
-          <div>{tab === 0 ? <Guide picked={picked} onPick={pick} onCards={() => setTab(1)} /> : tab === 1 ? <Cards picked={picked} /> : <Practice />}</div>
-          <Image src="/heart.webp" alt="" width={300} height={328} unoptimized />
-        </div>
+    <>
+      <Image src="/anatomy/shoulder.webp" alt="A 3D shoulder with one bone glowing green" width={560} height={560} unoptimized />
+      <div className="bone-ask">
+        <h4>What is the green bone called?</h4>
+        <span className="bone-dots" aria-hidden>{[..."scapula"].map((_, i) => <i key={i} />)}</span>
+        <p>Turn the body around, then type the name. Five questions, no account needed.</p>
+        <button type="button" className="play-big" onClick={onPlay}><Play size={20} fill="currentColor" /> Play now</button>
       </div>
+    </>
+  );
+}
+
+/** Nursely to try on the home page. Swipe, drag, or use the big buttons: guide, cards, quiz, anatomy game. */
+export default function StudyPreview({ onPlay }: { onPlay: () => void }) {
+  const [at, setAt] = useState(0);
+  const [picked, setPicked] = useState<number[]>([]);
+  const [hint, setHint] = useState(false);
+  const track = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ x: number; left: number; moved: boolean } | null>(null);
+  const pick = (line: number) => setPicked((all) => (all.includes(line) ? all.filter((x) => x !== line) : [...all, line]));
+
+  const go = (to: number) => {
+    const el = track.current!;
+    const slide = el.children[Math.max(0, Math.min(SLIDES.length - 1, to))] as HTMLElement;
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollTo({ left: slide.offsetLeft - el.offsetLeft - (el.clientWidth - slide.offsetWidth) / 2, behavior: calm ? "instant" : "smooth" });
+  };
+
+  useEffect(() => {
+    const el = track.current!;
+    const middle = new IntersectionObserver(
+      (seen) => seen.forEach((s) => s.isIntersecting && setAt([...el.children].indexOf(s.target))),
+      { root: el, rootMargin: "0px -49% 0px -49%" },
+    );
+    [...el.children].forEach((slide) => middle.observe(slide));
+    const arrive = new IntersectionObserver(
+      ([s]) => {
+        if (!s.isIntersecting) return;
+        setHint(true);
+        arrive.disconnect();
+      },
+      { threshold: 0.5 },
+    );
+    arrive.observe(el);
+    return () => [middle, arrive].forEach((o) => o.disconnect());
+  }, []);
+
+  // Phones and trackpads swipe by themselves; this lets a mouse drag the slides too.
+  const down = (e: PointerEvent) => {
+    drag.current = e.pointerType === "mouse" && e.button === 0 ? { x: e.clientX, left: track.current!.scrollLeft, moved: false } : null;
+  };
+  const move = (e: PointerEvent) => {
+    const d = drag.current;
+    if (!d || !(e.buttons & 1)) return;
+    const by = e.clientX - d.x;
+    if (!d.moved && Math.abs(by) < 8) return;
+    if (!d.moved) {
+      d.moved = true;
+      track.current!.classList.add("dragging");
+      track.current!.setPointerCapture(e.pointerId);
+    }
+    track.current!.scrollLeft = d.left - by;
+  };
+  const start = useRef(0);
+  const up = (e: PointerEvent) => {
+    const d = drag.current;
+    if (!d?.moved) return;
+    const by = e.clientX - d.x;
+    go(Math.abs(by) > 60 ? start.current - Math.sign(by) : start.current);
+    // Snapping back on straight away would jump there instead of sliding.
+    setTimeout(() => track.current?.classList.remove("dragging"), 550);
+    setTimeout(() => (drag.current = null));
+  };
+  /** The end of a drag isn't a click, and a click on a slide at the side brings it to the middle. */
+  const click = (e: MouseEvent) => {
+    const slide = [...track.current!.children].findIndex((s) => s.contains(e.target as Node));
+    const dragged = drag.current?.moved;
+    drag.current = null;
+    if (!dragged && (slide < 0 || slide === at)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (!dragged) go(slide);
+  };
+
+  const inside: ReactNode[] = [
+    <Guide key="guide" picked={picked} onPick={pick} onCards={() => go(1)} />,
+    <Cards key={picked.join()} picked={picked} />,
+    <Practice key="quiz" />,
+    <Bones key="bones" onPlay={onPlay} />,
+  ];
+  return (
+    <div className="tour" id="try">
+      <div className="tour-tabs" role="group" aria-label="See what Nursely makes">
+        {SLIDES.map(({ id, title, does, icon: Icon }, i) => (
+          <button key={id} type="button" className={`tone-${id}`} aria-pressed={at === i} onClick={() => go(i)}>
+            <span><Icon size={25} /></span>
+            <span><b>{title}</b><small>{does}</small></span>
+            {i === 1 && picked.length > 0 && <em key={picked.length}>{picked.length}</em>}
+          </button>
+        ))}
+      </div>
+      <div
+        ref={track}
+        className={hint ? "tour-track hint" : "tour-track"}
+        onPointerDown={(e) => {
+          start.current = at;
+          down(e);
+        }}
+        onPointerMove={move}
+        onPointerUp={up}
+        onClickCapture={click}
+      >
+        {SLIDES.map(({ id, title, says }, i) => (
+          <article key={id} className={`slide tone-${id} ${at === i ? "current" : ""}`} aria-label={title}>
+            <header><h3>{says}</h3></header>
+            <div className="slide-body">
+              {i === 0 ? (
+                <>
+                  <div>{inside[0]}</div>
+                  <Image src="/heart.webp" alt="" width={300} height={328} unoptimized draggable={false} />
+                </>
+              ) : (
+                inside[i]
+              )}
+            </div>
+          </article>
+        ))}
+      </div>
+      {at > 0 && <button type="button" className="tour-arrow prev" aria-label={`Back to ${SLIDES[at - 1].title}`} onClick={() => go(at - 1)}><ChevronLeft size={30} /></button>}
+      {at < SLIDES.length - 1 && <button type="button" className="tour-arrow next" aria-label={`Next: ${SLIDES[at + 1].title}`} onClick={() => go(at + 1)}><ChevronRight size={30} /></button>}
     </div>
   );
 }
