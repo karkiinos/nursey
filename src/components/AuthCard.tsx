@@ -1,6 +1,6 @@
 "use client";
 import StudyBear from "@/components/StudyBear";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -12,6 +12,7 @@ import {
 } from "firebase/auth";
 import { readProfile, refreshAccount, updateProfile } from "@/lib/plans";
 import { firebaseAuth, firebaseConfigured, startServerSession } from "@/lib/firebase/client";
+import { useInsideAnotherApp } from "@/lib/inApp";
 import { NurseyLogo } from "./Navbar";
 
 /** Where to go after logging in. Only ever a page on this site (never another website). */
@@ -40,15 +41,6 @@ function runningStandalone() {
   );
 }
 
-/**
- * The browser built into TikTok, Instagram, etc. Google refuses to log anyone in there, so those
- * visitors are asked to open Nursely in their real browser instead.
- */
-function insideAnotherApp() {
-  return /TikTok|musical_ly|Bytedance|BytedanceWebview|Instagram|FBAN|FBAV|FB_IAB|Snapchat|Pinterest\/|LinkedInApp|Twitter for|; wv\)/i.test(navigator.userAgent);
-}
-const neverChanges = () => () => {};
-
 /** Firebase error codes in plain words. Returns "" for ones to ignore (e.g. the Google popup was closed). */
 function friendlyError(err: unknown): string {
   const code = (err as { code?: string })?.code ?? "";
@@ -73,8 +65,8 @@ function friendlyError(err: unknown): string {
 export default function AuthCard({ initialMode }: { initialMode: "login" | "signup" }) {
   const router = useRouter();
   const [mode, setMode] = useState<"login" | "signup">(initialMode);
-  const inApp = useSyncExternalStore(neverChanges, insideAnotherApp, () => false);
-  const [copied, setCopied] = useState(false);
+  // Inside Instagram, TikTok, etc. InAppGate covers this page: Google refuses logins there.
+  const inApp = useInsideAnotherApp();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -161,15 +153,6 @@ export default function AuthCard({ initialMode }: { initialMode: "login" | "sign
     setBusy(false);
   };
 
-  const copyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(window.location.href);
-      setCopied(true);
-    } catch {
-      setError("Couldn't copy the link. Type www.nursely.me into your browser instead.");
-    }
-  };
-
   const isSignup = mode === "signup";
 
   return (
@@ -190,22 +173,10 @@ export default function AuthCard({ initialMode }: { initialMode: "login" | "sign
           </p>
         </div>
 
-        {inApp && (
-          <div className="mt-6 rounded-2xl bg-brand-50 px-4 py-3 text-center text-sm text-brand-800">
-            <p className="font-bold">Open Nursely in your browser to log in</p>
-            <p className="mt-1 text-xs leading-relaxed">
-              Google doesn&apos;t allow logins inside this app. Tap the menu (••• or share) and choose &quot;Open in browser&quot;, or copy the link and paste it into Safari or Chrome.
-            </p>
-            <button type="button" onClick={copyLink} className="btn-pink mt-3 rounded-full px-5 py-2 text-xs font-bold">
-              {copied ? "Link copied" : "Copy link"}
-            </button>
-          </div>
-        )}
-
         <button
           type="button"
           onClick={onGoogle}
-          disabled={busy}
+          disabled={busy || inApp}
           className="btn-soft mt-6 flex w-full items-center justify-center gap-2.5 rounded-full py-3 text-sm disabled:opacity-50"
         >
           <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden>

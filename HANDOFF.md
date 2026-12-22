@@ -133,14 +133,31 @@ Only `src/lib/ai.ts` and `src/app/api/chat/route.ts` call Claude. To use Google'
 - **How it was tested:** the production build against the Firebase emulators and a fake Claude, in real Chrome: the concurrency cap (20 at once), cancelled streams, upload ids and refunds, the Dexie v5 update on a copy of the live schema, small and 8 MB uploads, the full guide in two tabs, login redirects, logout with removal, and Delete account.
 - **Still not tested:** Delete account with a real Stripe subscription, Google login from an iPhone home-screen app, and Listen on a phone.
 
-## My bear and the daily crate (December 16, 2026)
+## Daily chest, coins, sounds and new home page (December 21, 2026, branch `feat/daily-chest-and-landing`)
 
-- New mascot and 40 wearable items, all modelled by `scripts/build-bear.py` (headless Blender 5.x). To change or add one:
+- **Daily chest** replaces the crate. `ChestDialog.tsx` (drop, tap, prize wheel, reveal) and `chestScene.ts` (Three.js chest, no model file).
+  `DailyChest.tsx` pops it up once a day on Today and Library only, never over studying, and after the "Where did you hear" question.
+- Odds, prices, refunds and the 7-day golden chest are all in `src/lib/bear.ts` (`CHESTS`, `RARITIES`, `WEEK`). The first chest is always the
+  dandelion. Duplicates turn into coins. The server rolls the prize and keeps the coins (`POST /api/bear`). Coins can't be bought with money.
+  If that ever changes, paid random prizes are regulated in some countries: check first.
+- `scripts/build-extras.mjs` (plain Node) makes the wings, dandelion, paper hat and twig. The rest is still from Blender.
+- **Anatomy practice:** Free gets `FREE_VISUAL_MINUTES` (10) a day in `plans.ts`; Pro is unlimited. Only typing/finding counts, not exploring, and the
+  clock stops when she's away. Counted in the browser and saved about once a minute by `/api/visual-time`, so it's a nudge, not a hard lock.
+- **Show the word** (`src/lib/showWord.ts`): a switch on the typing screen that keeps the name in view. Those rounds are practice and save no score.
+- **Testing code:** capitals no longer matter, and the box says so when `ACCESS_CODE` is missing in Vercel.
+- **Sounds:** `src/lib/sound.ts` makes them all in the browser, no audio files. One on/off switch (`nursely_sound`).
+- **Instagram/TikTok:** `InAppGate.tsx` asks visitors to open their real browser, because Google blocks its login there. `src/lib/inApp.ts` has the
+  detection and the links. The iPhone link (`x-safari-https`) isn't documented by Apple, so written steps show if it does nothing.
+- **Home page:** `StudyPreview.tsx` is a working sample (highlight a line, get a flashcard). "Play the anatomy game" opens the real test with
+  `DEMO` from `anatomy.ts`: no account, no timer. The BodyParts3D credit in the footer must stay.
+
+## My bear (December 16, 2026)
+
+- New mascot and 40 wearable items, modelled by `scripts/build-bear.py` (headless Blender 5.x). To change or add one:
   edit that script and `ITEMS` in `src/lib/bear.ts`, then run
   `blender --background --factory-startup --python scripts/build-bear.py -- --export --renders DIR` and
   `python scripts/pack-bear-art.py DIR`. Item ids must match in both files.
-- `/closet` ("My bear") dresses it. One free crate per day in the student's time zone, never a duplicate.
-  The server picks the prize (`/api/bear`) and saves it in `users/{uid}.bear`. Crates can't be bought.
+- `/closet` ("My bear") dresses it. Everything is saved in `users/{uid}.bear`. `lastCrate` is the day of the last chest.
 - Closet slots include `top` (jackets) and `sticker`. In the models, parts named `OnHead`, `OnArmL` and `OnArmR` move with the
   head and arms (`pin` in `bearScene.ts`). Neck, sticker and back items are pushed out a little when a jacket is worn.
 - Accounts using the owner's testing code (`users/{uid}.unlimited`) can wear every item. Nothing is saved as owned, so it

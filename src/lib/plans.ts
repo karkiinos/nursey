@@ -27,6 +27,9 @@ export interface StudentProfile {
   heardFrom?: string; // answer to the one-time "Where did you hear about Nursely?" question
 }
 
+/** Anatomy practice a day on Free. It costs nothing to run, so it's there to bring students back. */
+export const FREE_VISUAL_MINUTES = 10;
+
 export const PRICING = {
   free: {
     name: "Student Starter",
@@ -285,7 +288,8 @@ export type GateFeature =
   | "tutor_limit"
   | "exam_calendar"
   | "share_quiz"
-  | "more_photos";
+  | "more_photos"
+  | "visual_time";
 
 export const GATE_COPY: Record<GateFeature, { title: string; subtitle: string; badge: string }> = {
   more_lectures: {
@@ -332,6 +336,11 @@ export const GATE_COPY: Record<GateFeature, { title: string; subtitle: string; b
     badge: "Pro feature",
     title: "Share quizzes with your nursing study group",
     subtitle: "Send one link to your cohort so everyone practices the exact same professor-specific questions (scores stay private!).",
+  },
+  visual_time: {
+    badge: "Today's free minutes are used",
+    title: "Keep going with unlimited anatomy practice",
+    subtitle: `Free includes ${FREE_VISUAL_MINUTES} minutes a day, and tomorrow you get ${FREE_VISUAL_MINUTES} more. Go Pro to practice bones, muscles and ligaments for as long as you like.`,
   },
   more_photos: {
     badge: "Pro feature",

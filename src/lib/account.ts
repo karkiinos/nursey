@@ -38,8 +38,10 @@ export interface Profile {
   unlimited?: boolean;
   /** Wrong testing codes entered. */
   codeTries?: number;
-  /** Their bear: outfit, collected items and the last crate day (src/lib/bear.ts). */
+  /** Their bear: outfit, collected items, coins and the last chest day (src/lib/bear.ts). */
   bear?: BearState;
+  /** Anatomy practice today, in seconds. Only counted on Free (src/app/api/visual-time). */
+  visual?: { day: string; seconds: number };
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }

@@ -1,6 +1,6 @@
 import { FieldValue } from "firebase-admin/firestore";
 import { currentUser, getProfile, userDoc, type Profile } from "@/lib/account";
-import { cleanLook, dayIn, openCrate, readBear, unlockAll } from "@/lib/bear";
+import { buyItem, cleanLook, dayIn, openChest, readBear, unlockAll } from "@/lib/bear";
 import { adminDb, firebaseConfigured } from "@/lib/firebase/admin";
 
 export const dynamic = "force-dynamic";
@@ -40,20 +40,34 @@ export async function PUT(req: Request) {
   return Response.json({ ok: true });
 }
 
-/** Open today's crate. The server picks the prize, so it can't be rolled twice. */
+/**
+ * Open today's chest ({ timeZone }), or buy an item with coins ({ buy: id }). The server picks the prize and keeps
+ * the coins, inside a transaction, so a chest can't be opened twice and coins can't be spent twice.
+ */
 export async function POST(req: Request) {
   if (!firebaseConfigured()) return notReady();
   const user = await currentUser();
   if (!user) return loginFirst();
-  const body = (await req.json().catch(() => null)) as { timeZone?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as { timeZone?: unknown; buy?: unknown } | null;
+  const buy = typeof body?.buy === "string" ? body.buy : null;
   const day = dayIn(typeof body?.timeZone === "string" ? body.timeZone : "UTC");
   await getProfile(user.uid, user.email);
   const result = await adminDb().runTransaction(async (tx) => {
     const ref = userDoc(user.uid);
-    const bear = full((await tx.get(ref)).data() as Profile);
-    const opened = openCrate(bear, day);
-    if (opened) tx.update(ref, { bear: opened.bear, updatedAt: FieldValue.serverTimestamp() });
-    return opened ?? { prize: null, bear };
+    const p = (await tx.get(ref)).data() as Profile;
+    // What the account really owns: items the testing code lends are never saved as owned.
+    const own = readBear(p.bear);
+    const bought = buy ? buyItem(own, buy) : null;
+    const opened = buy ? null : openChest(own, day);
+    const next = bought ?? opened?.bear;
+    if (next) {
+      const { wear, fur, shirt } = full(p);
+      const bear = { ...next, wear, fur, shirt };
+      tx.update(ref, { bear, updatedAt: FieldValue.serverTimestamp() });
+      p.bear = bear;
+    }
+    return { done: Boolean(next), reward: opened?.reward ?? null, bear: full(p) };
   });
+  if (buy && !result.done) return Response.json({ error: "You can't buy that one right now.", bear: result.bear }, { status: 409 });
   return Response.json(result);
 }

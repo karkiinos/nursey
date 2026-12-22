@@ -1,8 +1,9 @@
-// The student's bear: what exists, what it wears, and how the daily crate picks a prize.
-// Shared by the browser and the server (/api/bear). Models: scripts/build-bear.py -> public/bear/<id>.glb.
+// The student's bear: what exists, what it wears, how the daily chest picks a prize, and what coins buy.
+// Shared by the browser and the server (/api/bear). Models: scripts/build-bear.py and scripts/build-extras.mjs
+// -> public/bear/<id>.glb.
 
 export type Slot = "hat" | "face" | "neck" | "top" | "sticker" | "hold" | "back";
-export type Rarity = "starter" | "common" | "rare" | "super";
+export type Rarity = "starter" | "common" | "rare" | "super" | "legendary";
 
 /** Keep this order: public/bear/items.webp is a 6-wide grid in the same order. */
 export const ITEMS = [
@@ -17,8 +18,8 @@ export const ITEMS = [
   { id: "party", name: "Party hat", slot: "hat", rarity: "rare" },
   { id: "gradcap", name: "Graduation cap", slot: "hat", rarity: "rare" },
   { id: "frog", name: "Froggy hat", slot: "hat", rarity: "super" },
-  { id: "crown", name: "Royal crown", slot: "hat", rarity: "super" },
-  { id: "halo", name: "Halo", slot: "hat", rarity: "super" },
+  { id: "crown", name: "Royal crown", slot: "hat", rarity: "legendary" },
+  { id: "halo", name: "Halo", slot: "hat", rarity: "legendary" },
   { id: "bunny", name: "Bunny ears", slot: "hat", rarity: "common" },
   { id: "headphones", name: "Heart headphones", slot: "hat", rarity: "rare" },
   { id: "glasses", name: "Study glasses", slot: "face", rarity: "common" },
@@ -44,8 +45,11 @@ export const ITEMS = [
   { id: "buns", name: "Fresh buns", slot: "hold", rarity: "rare" },
   { id: "balloon", name: "Heart balloon", slot: "hold", rarity: "super" },
   { id: "backpack", name: "School backpack", slot: "back", rarity: "common" },
-  { id: "wings", name: "Angel wings", slot: "back", rarity: "super" },
+  { id: "wings", name: "Angel wings", slot: "back", rarity: "legendary" },
   { id: "cape", name: "Super nurse cape", slot: "back", rarity: "super" },
+  { id: "dandelion", name: "Droopy dandelion", slot: "hold", rarity: "common" },
+  { id: "paperhat", name: "Crumpled paper hat", slot: "hat", rarity: "common" },
+  { id: "twig", name: "Just a twig", slot: "hold", rarity: "common" },
 ] as const satisfies readonly { id: string; name: string; slot: Slot; rarity: Rarity }[];
 
 export type Item = { id: string; name: string; slot: Slot; rarity: Rarity };
@@ -61,12 +65,40 @@ export const SLOTS: { id: Slot; label: string }[] = [
   { id: "back", label: "Back" },
 ];
 
+/** price = coins to buy one. refund = coins for getting one she already has. */
 export const RARITIES = {
-  starter: { label: "Starter", chance: 0 },
-  common: { label: "Common", chance: 60 },
-  rare: { label: "Rare", chance: 30 },
-  super: { label: "Super rare", chance: 10 },
+  starter: { label: "Starter", price: 0, refund: 0 },
+  common: { label: "Common", price: 10, refund: 3 },
+  rare: { label: "Rare", price: 25, refund: 8 },
+  super: { label: "Super rare", price: 50, refund: 20 },
+  legendary: { label: "Legendary", price: 120, refund: 50 },
 } as const;
+export const RARITY_ORDER: Rarity[] = ["starter", "common", "rare", "super", "legendary"];
+
+/** What a chest can hold, in percent. Shown to students in the closet, so keep both adding up to 100. */
+export type Odds = { coins: number; chance: number } | { rarity: Exclude<Rarity, "starter">; chance: number };
+export const CHESTS: Record<"daily" | "golden", Odds[]> = {
+  daily: [
+    { coins: 5, chance: 35 },
+    { coins: 10, chance: 12 },
+    { coins: 25, chance: 3 },
+    { rarity: "common", chance: 28 },
+    { rarity: "rare", chance: 14 },
+    { rarity: "super", chance: 6 },
+    { rarity: "legendary", chance: 2 },
+  ],
+  golden: [
+    { coins: 15, chance: 25 },
+    { coins: 30, chance: 15 },
+    { rarity: "rare", chance: 35 },
+    { rarity: "super", chance: 18 },
+    { rarity: "legendary", chance: 7 },
+  ],
+};
+/** Every 7th day in a row is a golden chest. */
+export const WEEK = 7;
+/** The first chest ever always holds this. */
+export const FIRST_PRIZE = "dandelion";
 
 type Colour = { id: string; label: string; main: string; second: string };
 /** main = fur, second = muzzle. */
@@ -102,8 +134,11 @@ export type BearLook = {
 };
 export type BearState = BearLook & {
   owned: string[];
-  /** Day the last crate was opened, "YYYY-MM-DD" where the student lives. */
+  /** Day the last chest was opened, "YYYY-MM-DD" where the student lives. */
   lastCrate: string;
+  coins: number;
+  /** Days in a row a chest was opened, up to lastCrate. */
+  streak: number;
 };
 
 export const DEFAULT_BEAR: BearState = {
@@ -112,6 +147,8 @@ export const DEFAULT_BEAR: BearState = {
   shirt: null,
   owned: ["cap", "stethoscope"],
   lastCrate: "",
+  coins: 0,
+  streak: 0,
 };
 
 /** Only real items the student has, in the right place. Never trusts what the browser sent. */
@@ -135,13 +172,18 @@ export function readBear(saved: unknown): BearState {
   const s = saved as Partial<BearState>;
   const had = Array.isArray(s.owned) ? s.owned : [];
   const owned = ITEMS.filter((i) => i.rarity === "starter" || had.includes(i.id)).map((i) => i.id as string);
-  return { ...cleanLook(s, owned), owned, lastCrate: typeof s.lastCrate === "string" ? s.lastCrate : "" };
+  const count = (n: unknown) => (typeof n === "number" && Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0);
+  return {
+    ...cleanLook(s, owned),
+    owned,
+    lastCrate: typeof s.lastCrate === "string" ? s.lastCrate : "",
+    coins: count(s.coins),
+    streak: count(s.streak),
+  };
 }
 
 /** The owner's testing code: every item, without writing them to the account, so turning the code off undoes it. */
 export const unlockAll = (bear: BearState): BearState => ({ ...bear, owned: ITEMS.map((i) => i.id) });
-
-export const itemsLeft = (owned: string[]) => ITEMS.length - owned.length;
 
 /** Today where the student lives. Unknown time zones count as UTC. */
 export function dayIn(timeZone?: string): string {
@@ -152,16 +194,53 @@ export function dayIn(timeZone?: string): string {
   }
 }
 
-/** One crate a day, always something new. Returns null when today's is used or everything is collected. */
-export function openCrate(bear: BearState, day: string, random = Math.random): { prize: string; bear: BearState } | null {
+function dayBefore(day: string) {
+  const d = new Date(`${day}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Which day in a row opening a chest on `day` would be. Missing a day starts again at 1. */
+export function streakOn(bear: Pick<BearState, "lastCrate" | "streak">, day: string) {
+  if (bear.lastCrate >= day) return bear.streak;
+  return bear.lastCrate === dayBefore(day) ? Math.max(bear.streak, 1) + 1 : 1;
+}
+export const isGolden = (streak: number) => streak > 0 && streak % WEEK === 0;
+
+/** duplicate = she already had that item, so it became coins. */
+export type Reward = { item: string; coins?: undefined; duplicate?: undefined } | { coins: number; duplicate?: string; item?: undefined };
+
+function pick(odds: Odds[], random: () => number): Odds {
+  let roll = random() * odds.reduce((sum, o) => sum + o.chance, 0);
+  return odds.find((o) => (roll -= o.chance) < 0) ?? odds[0];
+}
+
+/** One prize from a chest, by its odds. */
+export function rollPrize(golden: boolean, random = Math.random): { item: string } | { coins: number } {
+  const won = pick(CHESTS[golden ? "golden" : "daily"], random);
+  if ("coins" in won) return { coins: won.coins };
+  const items = ITEMS.filter((i) => i.rarity === won.rarity);
+  return { item: items[Math.floor(random() * items.length)].id };
+}
+
+/** One chest a day. Returns null when today's is already open. */
+export function openChest(bear: BearState, day: string, random = Math.random): { reward: Reward; bear: BearState } | null {
   if (bear.lastCrate >= day) return null;
-  const left = (ITEMS as readonly Item[]).filter((i) => !bear.owned.includes(i.id));
-  if (!left.length) return null;
-  const groups = (["common", "rare", "super"] as const)
-    .map((r) => ({ items: left.filter((i) => i.rarity === r), chance: RARITIES[r].chance }))
-    .filter((g) => g.items.length);
-  let roll = random() * groups.reduce((sum, g) => sum + g.chance, 0);
-  const group = groups.find((g) => (roll -= g.chance) < 0) ?? groups[groups.length - 1];
-  const prize = group.items[Math.floor(random() * group.items.length)].id;
-  return { prize, bear: { ...bear, owned: [...bear.owned, prize], lastCrate: day } };
+  const streak = streakOn(bear, day);
+  const first = !bear.lastCrate && !bear.owned.includes(FIRST_PRIZE);
+  const won = first ? { item: FIRST_PRIZE } : rollPrize(isGolden(streak), random);
+  const opened = { ...bear, lastCrate: day, streak };
+  if ("coins" in won) return { reward: won, bear: { ...opened, coins: bear.coins + won.coins } };
+  if (!bear.owned.includes(won.item)) return { reward: won, bear: { ...opened, owned: [...bear.owned, won.item] } };
+  const coins = RARITIES[itemById(won.item)!.rarity].refund;
+  return { reward: { coins, duplicate: won.item }, bear: { ...opened, coins: bear.coins + coins } };
+}
+
+/** Buys an item with coins. Returns null when she has it already or can't afford it. */
+export function buyItem(bear: BearState, id: string): BearState | null {
+  const item = itemById(id);
+  if (!item || bear.owned.includes(id)) return null;
+  const { price } = RARITIES[item.rarity];
+  if (bear.coins < price) return null;
+  return { ...bear, coins: bear.coins - price, owned: [...bear.owned, id] };
 }

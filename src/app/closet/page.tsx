@@ -3,16 +3,24 @@
 import { useState } from "react";
 import { Check, Lock } from "lucide-react";
 import BearItem from "@/components/BearItem";
-import CrateDialog from "@/components/CrateDialog";
+import ChestDialog, { Week } from "@/components/ChestDialog";
+import Coin from "@/components/Coin";
 import StudyBear from "@/components/StudyBear";
-import { FURS, ITEMS, itemsLeft, RARITIES, SHIRTS, SLOTS, type Item, type Slot } from "@/lib/bear";
-import { dressBear, useBear } from "@/lib/useBear";
+import StudyDialog from "@/components/StudyDialog";
+import { CHESTS, FURS, ITEMS, isGolden, RARITIES, RARITY_ORDER, SHIRTS, SLOTS, type Item, type Odds, type Slot } from "@/lib/bear";
+import { sounds } from "@/lib/sound";
+import { buyForBear, dressBear, useBear } from "@/lib/useBear";
+
+const oddsText = (odds: Odds[]) => odds.map((o) => `${"coins" in o ? `${o.coins} coins` : RARITIES[o.rarity].label} ${o.chance}%`).join(" · ");
+/** Commons first, legendaries last. */
+const byRarity = (a: Item, b: Item) => RARITY_ORDER.indexOf(a.rarity) - RARITY_ORDER.indexOf(b.rarity);
 
 export default function ClosetPage() {
-  const { bear, loaded, failed, crateReady } = useBear();
+  const { bear, loaded, failed, chestReady, streak } = useBear();
   const [tab, setTab] = useState<Slot | "colours">("hat");
   const [opening, setOpening] = useState(false);
-  const left = itemsLeft(bear.owned);
+  const [buying, setBuying] = useState<Item | null>(null);
+  const golden = isGolden(streak);
 
   const toggle = (item: Item) => {
     const wear = { ...bear.wear };
@@ -24,8 +32,11 @@ export default function ClosetPage() {
   return (
     <div className="space-y-5">
       <div className="page-intro">
-        <h1 className="font-display text-2xl font-extrabold text-ink sm:text-3xl">My bear</h1>
-        <p className="mt-0.5 text-sm text-ink-soft">Open a crate every day and dress up your study buddy.</p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="font-display text-2xl font-extrabold text-ink sm:text-3xl">My bear</h1>
+          <span className="coin-purse"><Coin size={22} /> {bear.coins} <small>coins</small></span>
+        </div>
+        <p className="mt-0.5 text-sm text-ink-soft">Open a chest every day, collect coins and dress up your study buddy.</p>
       </div>
 
       <div className="closet">
@@ -37,26 +48,30 @@ export default function ClosetPage() {
         <div className="min-w-0 space-y-5">
           <section className="card-cute closet-crate">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={crateReady ? "/bear/crate-closed.webp" : "/bear/crate-open.webp"} alt="" width={480} height={480} className={crateReady ? "ready" : ""} />
+            <img src={golden ? "/bear/chest-golden.webp" : "/bear/chest-closed.webp"} alt="" width={480} height={480} className={chestReady ? "ready" : "used"} />
             <div className="min-w-0 flex-1">
-              <h2 className="font-display text-xl font-extrabold text-ink">Daily crate</h2>
+              <h2 className="font-display text-xl font-extrabold text-ink">{golden ? "Golden chest" : "Daily chest"}</h2>
               <p className="mt-1 text-sm text-ink-soft">
                 {failed
                   ? "Couldn't load your bear. Check your connection and refresh the page."
                   : !loaded
-                    ? "Checking today's crate…"
-                    : left === 0
-                      ? "You've collected everything. Amazing!"
-                      : crateReady
-                        ? "Today's crate is ready. You'll always get something new."
-                        : "You've opened today's crate. Your next one is ready tomorrow."}
+                    ? "Checking today's chest…"
+                    : chestReady
+                      ? "Today's chest is ready. Seven days in a row gets you a golden one."
+                      : "You've opened today's chest. Your next one is ready tomorrow."}
               </p>
-              <button type="button" disabled={!crateReady} onClick={() => setOpening(true)} className="btn-pink mt-3 rounded-full px-6 py-2.5 text-sm font-bold disabled:opacity-50">
-                {crateReady || !loaded ? "Open crate" : left === 0 ? "All collected" : "Opened today"}
+              <button type="button" disabled={!chestReady} onClick={() => setOpening(true)} className="btn-pink mt-3 rounded-full px-6 py-2.5 text-sm font-bold disabled:opacity-50">
+                {chestReady || !loaded ? "Open chest" : "Opened today"}
               </button>
-              <p className="mt-3 text-xs text-ink-mute">
-                Common {RARITIES.common.chance}% · Rare {RARITIES.rare.chance}% · Super rare {RARITIES.super.chance}%
-              </p>
+            </div>
+            <div className="closet-week">
+              <Week streak={streak} />
+              <details>
+                <summary>What&apos;s inside?</summary>
+                <p><strong>Daily:</strong> {oddsText(CHESTS.daily)}</p>
+                <p><strong>Golden:</strong> {oddsText(CHESTS.golden)}</p>
+                <p>Something you already have turns into coins. Chests are free, and coins can only be earned.</p>
+              </details>
             </div>
           </section>
 
@@ -80,23 +95,24 @@ export default function ClosetPage() {
               </div>
             ) : (
               <div className="closet-grid">
-                {ITEMS.filter((i) => i.slot === tab).map((item) => {
+                {(ITEMS as readonly Item[]).filter((i) => i.slot === tab).sort(byRarity).map((item) => {
                   const has = bear.owned.includes(item.id);
                   const on = bear.wear[item.slot] === item.id;
                   return (
                     <button
                       key={item.id}
                       type="button"
-                      disabled={!has}
+                      disabled={!loaded}
                       aria-pressed={has ? on : undefined}
-                      onClick={() => toggle(item)}
-                      className={`closet-item ${has ? "" : "locked"}`}
+                      onClick={() => (has ? toggle(item) : setBuying(item))}
+                      className={`closet-item ${item.rarity} ${has ? "" : "locked"}`}
                     >
                       <BearItem id={item.id} />
                       <strong>{item.name}</strong>
                       <small className={`rarity ${item.rarity}`}>{RARITIES[item.rarity].label}</small>
                       {on && <i className="mark"><Check size={14} strokeWidth={3} aria-label="Wearing" /></i>}
-                      {!has && <i className="mark"><Lock size={13} aria-label="Not found yet" /></i>}
+                      {!has && <i className="mark"><Lock size={13} aria-label="Not yours yet" /></i>}
+                      {!has && <span className="price"><Coin size={16} /> {RARITIES[item.rarity].price}<span className="sr-only"> coins</span></span>}
                     </button>
                   );
                 })}
@@ -106,8 +122,49 @@ export default function ClosetPage() {
         </div>
       </div>
 
-      {opening && <CrateDialog onClose={() => setOpening(false)} />}
+      {opening && <ChestDialog onClose={() => setOpening(false)} />}
+      {buying && <BuyDialog item={buying} coins={bear.coins} onClose={() => setBuying(null)} onBought={() => { dressBear({ wear: { ...bear.wear, [buying.slot]: buying.id } }); setBuying(null); }} />}
     </div>
+  );
+}
+
+function BuyDialog({ item, coins, onClose, onBought }: { item: Item; coins: number; onClose: () => void; onBought: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const { price, label } = RARITIES[item.rarity];
+  const short = price - coins;
+  const buy = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      await buyForBear(item.id);
+      sounds.coin();
+      onBought();
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  };
+  return (
+    <StudyDialog label={`Buy ${item.name}`} onClose={onClose}>
+      <div className="card-cute buy-dialog">
+        <div className={`buy-picture ${item.rarity}`}><BearItem id={item.id} /></div>
+        <span className={`rarity ${item.rarity}`}>{label}</span>
+        <h2 className="font-display mt-2 text-2xl font-extrabold text-ink">{item.name}</h2>
+        <p className="mt-1.5 text-sm text-ink-soft">
+          {short > 0 ? `You need ${short} more ${short === 1 ? "coin" : "coins"}. Your daily chest is the way to get them.` : `You have ${coins} coins. You'd have ${coins - price} left.`}
+        </p>
+        {error && <p role="alert" className="mt-3 text-sm font-semibold text-rose-700">{error}</p>}
+        <div className="mt-5 flex flex-wrap justify-center gap-2.5">
+          {short <= 0 && (
+            <button type="button" disabled={busy} onClick={buy} className="btn-pink inline-flex items-center gap-2 rounded-full px-6 py-2.5 text-sm font-bold disabled:opacity-60">
+              {busy ? "One moment…" : <>Buy for <Coin size={18} /> {price}</>}
+            </button>
+          )}
+          <button type="button" onClick={onClose} className="btn-soft rounded-full px-5 py-2.5 text-sm font-bold">{short > 0 ? "OK" : "Not now"}</button>
+        </div>
+      </div>
+    </StudyDialog>
   );
 }
 

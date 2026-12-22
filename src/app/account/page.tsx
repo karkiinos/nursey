@@ -306,6 +306,10 @@ export default function SettingsPage() {
                   {codeBusy ? "Turning off…" : "Turn off"}
                 </button>
               </>
+            ) : account.loaded && account.configured && !account.signedIn ? (
+              <p className="mt-1 text-xs text-ink-soft">
+                <Link href="/login?next=/account" className="font-bold text-brand-700 underline">Log in</Link> first, then type your code here.
+              </p>
             ) : (
               <form
                 onSubmit={(e) => {
@@ -319,7 +323,7 @@ export default function SettingsPage() {
                   onChange={(e) => setCode(e.target.value)}
                   aria-label="Code"
                   placeholder="Enter code"
-                  autoCapitalize="characters"
+                  autoCapitalize="none"
                   autoComplete="off"
                   spellCheck={false}
                   className="min-w-0 flex-1 rounded-xl border border-brand-200 bg-white px-3 py-2 text-sm"

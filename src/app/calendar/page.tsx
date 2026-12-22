@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ArrowRight, CalendarDays, Check, Plus, X } from "lucide-react";
 import { StudyBuddy, StudyToy } from "@/components/StudyArt";
 import Link from "next/link";
+import ChestDialog from "@/components/ChestDialog";
 import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, uid } from "@/lib/db";
@@ -52,7 +53,8 @@ function findDate(line: string): string | null {
 export default function TodayPage() {
   const router = useRouter();
   const { profile, isPro, update, hydrated } = useStudentProfile();
-  const { crateReady } = useBear();
+  const { chestReady } = useBear();
+  const [chestOpen, setChestOpen] = useState(false);
   const exams = useLiveQuery(() => db.exams.orderBy("examDate").toArray(), []);
   const lectures = useLiveQuery(async () => (await db.lectures.orderBy("createdAt").reverse().toArray()).filter((l) => l.status === "ready"), []);
 
@@ -412,17 +414,18 @@ export default function TodayPage() {
         </div>
 
         <div className="daily-side space-y-6">
-          {crateReady && (
-            <Link href="/closet" className="card-cute crate-today">
+          {chestReady && (
+            <button type="button" onClick={() => setChestOpen(true)} className="card-cute crate-today">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/bear/crate-closed.webp" alt="" width={480} height={480} />
+              <img src="/bear/chest-closed.webp" alt="" width={480} height={480} />
               <span>
-                <strong>Your daily crate is ready!</strong>
-                Open it to dress up your bear
+                <strong>Your daily chest is ready</strong>
+                Coins or something new for your bear
               </span>
               <ArrowRight size={18} />
-            </Link>
+            </button>
           )}
+          {chestOpen && <ChestDialog onClose={() => setChestOpen(false)} />}
           <section className="card-cute">
             <h2 className="flex items-center gap-2.5"><StudyToy name="calendar" size={40} />This week</h2>
             <div className="week-days">

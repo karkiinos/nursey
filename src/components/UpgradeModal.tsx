@@ -68,6 +68,7 @@ export default function UpgradeModal({
             <li>💗 Unlimited nursing lectures (up to 35/mo fair use)</li>
             <li>🩺 Up to 100 fresh NCLEX MC &amp; SATA questions per lecture</li>
             <li>📚 Multi-lecture Exam Review, Quiz My Gaps &amp; Learn Mode</li>
+            <li>🦴 Unlimited anatomy practice on the 3D body</li>
             <li>🎧 Hands-free Listen audio + Exam Calendar + Cohort Share Links</li>
           </ul>
 
