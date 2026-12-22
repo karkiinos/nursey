@@ -1,15 +1,15 @@
 "use client";
 import { useState } from "react";
-import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "@/lib/db";
+import { useSaved } from "@/lib/useSaved";
 import Flashcards from "@/components/Flashcards";
 import { SourceProvider } from "@/components/Source";
 
 export default function AllCards() {
   // "" = every card, "f:<id>" = one class folder, "l:<id>" = one lecture
   const [scope, setScope] = useState("");
-  const folders = useLiveQuery(() => db.folders.orderBy("createdAt").toArray(), []);
-  const lectures = useLiveQuery(() => db.lectures.orderBy("createdAt").reverse().toArray(), []);
+  const folders = useSaved("folders", () => db.folders.orderBy("createdAt").toArray());
+  const lectures = useSaved("lectures", () => db.lectures.orderBy("createdAt").reverse().toArray());
 
   const folderLectureIds = scope.startsWith("f:") ? (lectures || []).filter((l) => l.folderId === scope.slice(2)).map((l) => l.id) : undefined;
   const lectureId = scope.startsWith("l:") ? scope.slice(2) : undefined;

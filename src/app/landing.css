@@ -1655,3 +1655,40 @@
     width: min(17.85%, 94px);
   }
 }
+
+/* Both ways to pay for Pro */
+.landing .plans .two-prices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 14px 0 22px;
+}
+.landing .plans .two-prices a {
+  padding: 14px 16px;
+  border-radius: 20px;
+  color: var(--copy);
+  background: #fff;
+  border: 1px solid #b9d5fb;
+}
+.landing .plans .two-prices a:hover {
+  border-color: var(--blue);
+}
+.landing .plans .two-prices :is(b, strong, span) {
+  display: block;
+}
+.landing .plans .two-prices b {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--ink);
+}
+.landing .plans .two-prices strong {
+  margin: 4px 0;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+  color: var(--ink);
+}
+.landing .plans .two-prices span {
+  font-size: 14px;
+}

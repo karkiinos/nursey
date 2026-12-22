@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, uid, type Attempt, type Question } from "@/lib/db";
 import { buildQuiz, isBuildingQuiz, isCorrect, startMissed } from "@/lib/study";
-import { CJMM_LABEL } from "@/lib/schemas";
+import { CJMM_LABEL } from "@/lib/labels";
 import { recordStudyActivity, useStudentProfile } from "@/lib/plans";
 import { encodeSharedQuiz } from "@/lib/share";
 import { Cited, SourceProvider } from "@/components/Source";
@@ -220,12 +220,13 @@ function BuildingQuiz({ attempt, onFinish }: { attempt: Attempt; onFinish?: () =
   const build = attempt.build!;
   const lectureId = attempt.lectureIds[0];
   const ready = attempt.questionIds.length;
+  const back = attempt.folderId ? `/folder/${attempt.folderId}` : build.lectures ? "/review" : `/lecture/${lectureId}?tab=quiz`;
   const [waitingSince] = useState(() => Date.now());
 
   return (
     <div className="mx-auto max-w-2xl">
       <div className="mb-3 text-sm text-ink-soft">
-        <Link href={attempt.folderId ? `/folder/${attempt.folderId}` : `/lecture/${lectureId}`} className="font-bold hover:text-ink">
+        <Link href={back} className="font-bold hover:text-ink">
           ← {attempt.title}
         </Link>
       </div>
@@ -244,8 +245,8 @@ function BuildingQuiz({ attempt, onFinish }: { attempt: Attempt; onFinish?: () =
                   See my results
                 </button>
               ) : (
-                <Link href={`/lecture/${lectureId}?tab=quiz`} className="btn-soft rounded-full px-5 py-2.5 text-sm">
-                  Back to lecture
+                <Link href={back} className="btn-soft rounded-full px-5 py-2.5 text-sm">
+                  Go back
                 </Link>
               )}
             </div>
@@ -254,14 +255,14 @@ function BuildingQuiz({ attempt, onFinish }: { attempt: Attempt; onFinish?: () =
           <>
             <div className="mb-6 text-center">
               <StudyBear reading className="mx-auto mb-4 w-32" />
-              <h1 className="mt-2 text-2xl text-ink">{ready ? "You're fast! More questions are coming" : `Writing your ${build.count}-question quiz`}</h1>
+              <h1 className="mt-2 text-2xl text-ink">{ready ? "You're fast! More questions are coming" : `Writing your ${build.count}-question ${build.lectures ? "exam review" : "quiz"}`}</h1>
               <p className="mt-1 text-sm text-ink-soft">
                 {ready ? (
                   "The next ones are being checked against your slides. They open here by themselves."
                 ) : (
                   <>
-                    The first questions open as soon as they&apos;re ready, and the rest arrive while you answer. You can leave this page; your quiz will be
-                    waiting under <b>Quiz → In progress</b>.
+                    The first questions open here as soon as they&apos;re ready. You can use the rest of Nursely while you wait. We&apos;ll tell you
+                    when you can start.
                   </>
                 )}
               </p>

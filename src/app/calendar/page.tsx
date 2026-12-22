@@ -7,8 +7,8 @@ import { StudyBuddy, StudyToy } from "@/components/StudyArt";
 import Link from "next/link";
 import ChestDialog from "@/components/ChestDialog";
 import { useRouter } from "next/navigation";
-import { useLiveQuery } from "dexie-react-hooks";
 import { db, uid } from "@/lib/db";
+import { useSaved } from "@/lib/useSaved";
 import { startExamReview } from "@/lib/study";
 import { courseBadgeClass, NURSING_COURSES, useStudentProfile } from "@/lib/plans";
 import UpgradeModal from "@/components/UpgradeModal";
@@ -55,10 +55,10 @@ export default function TodayPage() {
   const { profile, isPro, update, hydrated } = useStudentProfile();
   const { chestReady } = useBear();
   const [chestOpen, setChestOpen] = useState(false);
-  const exams = useLiveQuery(() => db.exams.orderBy("examDate").toArray(), []);
-  const lectures = useLiveQuery(async () => (await db.lectures.orderBy("createdAt").reverse().toArray()).filter((l) => l.status === "ready"), []);
+  const exams = useSaved("exams", () => db.exams.orderBy("examDate").toArray());
+  const lectures = useSaved("ready-lectures", async () => (await db.lectures.orderBy("createdAt").reverse().toArray()).filter((l) => l.status === "ready"));
 
-  const lectureCount = useLiveQuery(() => db.lectures.count(), []);
+  const lectureCount = useSaved("lecture-count", () => db.lectures.count());
   const [coachStep, setCoachStepState] = useState<1 | 2 | 0>(0);
   // Show the 2-step tip once, not on every visit.
   useEffect(() => {

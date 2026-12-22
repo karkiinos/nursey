@@ -6,9 +6,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "@/lib/db";
+import { useSaved } from "@/lib/useSaved";
 import { startExamReview, startMissed } from "@/lib/study";
 import { courseBadgeClass, useStudentProfile } from "@/lib/plans";
 import UpgradeModal from "@/components/UpgradeModal";
+import { InProgressQuizzes } from "@/components/LectureTabs";
 
 const EXAMPLE_BARS = [
   { name: "Heart failure", right: 16, total: 20 },
@@ -19,7 +21,11 @@ const EXAMPLE_BARS = [
 export default function ExamReview() {
   const router = useRouter();
   const { isPro } = useStudentProfile();
-  const lectures = useLiveQuery(async () => (await db.lectures.orderBy("createdAt").toArray()).filter((l) => l.status === "ready"), []);
+  const lectures = useSaved("review-lectures", async () => (await db.lectures.orderBy("createdAt").toArray()).filter((l) => l.status === "ready"));
+  const unfinished = useLiveQuery(
+    async () => (await db.attempts.filter((a) => a.kind === "review" && !a.finishedAt && !a.folderId).toArray()).sort((a, b) => b.startedAt - a.startedAt),
+    [],
+  );
   const [picked, setPicked] = useState<string[]>([]);
   const [count, setCount] = useState(50);
   const [title, setTitle] = useState("");
@@ -57,6 +63,8 @@ export default function ExamReview() {
           One quiz across every lecture on your exam, with the questions you&apos;ve missed first.
         </p>
       </div>
+
+      {!!unfinished?.length && <InProgressQuizzes attempts={unfinished} />}
 
       {!isPro ? (
         /* Signature Visual Preview Card for Free Users */
@@ -172,7 +180,7 @@ export default function ExamReview() {
               onClick={() => go("review", () => startExamReview(picked, count, title))}
               className="btn-pink w-full rounded-full py-3 text-sm font-bold disabled:opacity-40"
             >
-              {busy === "review" ? "Building your cumulative review…" : `Start ${count}-question exam review ✨`}
+              {busy === "review" ? "Opening your exam review…" : `Start ${count}-question exam review ✨`}
             </button>
             <button
               disabled={!picked.length || !!busy}

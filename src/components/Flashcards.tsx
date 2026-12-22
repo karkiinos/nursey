@@ -7,13 +7,14 @@ import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, type Card } from "@/lib/db";
 import { generateCards, generateCardsForLectures } from "@/lib/client";
+import { runJob, useJob } from "@/lib/jobs";
 import { schedule, previewIntervals, type Grade } from "@/lib/study";
 import { recordStudyActivity } from "@/lib/plans";
 import { Cited } from "./Source";
 import { AutoSaveText, CardDialog, Highlightable } from "./StudyNotes";
 
 /** One lecture (lectureId), a set of lectures such as a class folder (lectureIds), or every card. */
-export default function Flashcards({ lectureId, lectureIds }: { lectureId?: string; lectureIds?: string[] }) {
+export default function Flashcards({ lectureId, lectureIds, title = "Flashcards", href = "/cards" }: { lectureId?: string; lectureIds?: string[]; title?: string; href?: string }) {
   const idsKey = lectureIds?.join(",");
   const cards = useLiveQuery(
     () =>
@@ -27,8 +28,9 @@ export default function Flashcards({ lectureId, lectureIds }: { lectureId?: stri
   const [flipped, setFlipped] = useState(false);
   const [cram, setCram] = useState(false);
   const [browse, setBrowse] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
+  // The cards are written in the background, so leaving this page and coming back still shows the right thing.
+  const jobKey = `cards:${lectureId ?? idsKey ?? ""}`;
+  const { busy, error: err } = useJob(jobKey);
   const [cramIdx, setCramIdx] = useState(0);
   const [editing, setEditing] = useState<Card | null>(null);
   const [making, setMaking] = useState(false);
@@ -53,15 +55,9 @@ export default function Flashcards({ lectureId, lectureIds }: { lectureId?: stri
   const canMake = !!lectureId || !!lectureIds?.length;
   const more = async () => {
     if (!canMake) return;
-    setBusy(true);
-    setErr("");
-    try {
-      if (lectureId) await generateCards(lectureId, 20);
-      else await generateCardsForLectures(lectureIds!, 20);
-    } catch (e) {
-      setErr((e as Error).message);
-    }
-    setBusy(false);
+    await runJob({ key: jobKey, title, doing: "Making new flashcards", done: "Your new flashcards are ready", href, estimateMs: 45_000 }, () =>
+      lectureId ? generateCards(lectureId, 20) : generateCardsForLectures(lectureIds!, 20),
+    );
   };
 
   if (!cards.length) {

@@ -48,6 +48,9 @@ export default function StudyBear({
     async function load() {
       if (!visible || disposed || loading || scene.current) return;
       loading = true;
+      // The page itself comes first; the picture stands in until then.
+      await new Promise<void>((go) => (typeof requestIdleCallback === "function" ? requestIdleCallback(() => go(), { timeout: 1200 }) : setTimeout(go, 250)));
+      if (disposed) return;
       try {
         const { createBearScene } = await import("./bearScene");
         if (disposed) return;

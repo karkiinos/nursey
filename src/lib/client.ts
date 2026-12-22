@@ -2,6 +2,7 @@
 import { db, uid, type Lecture, type Question, type Card } from "./db";
 import { buildParts, fileProblem, partsSig, MAX_TOTAL_UPLOAD_BYTES, type UploadPart } from "./uploadParts";
 import { sameStem } from "./quality";
+import { beginJob, dropJob, endJob, jobReady, setLiveText } from "./jobs";
 import type { Guide, GenQuestion, GenCard, Coverage } from "./schemas";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -236,14 +237,23 @@ export async function createLecture(files: File[], course: string, title?: strin
   await db.files.bulkAdd(
     prepared.map((p, i) => ({ id: uid(), lectureId: id, name: p.name, mime: p.mime, blob: p.blob, kind: p.photo ? ("photo" as const) : ("document" as const), addedAt: base + i })),
   );
-  void workOn(id, async () => {
-    try {
-      await processLecture(id, prepared, title);
-    } catch (e) {
-      await db.lectures.update(id, { status: "error", statusText: (e as Error).message });
-    }
-  });
+  void workOn(id, () => lectureJob(id, prepared, title));
   return id;
+}
+
+/** Runs the pipeline and keeps the "working in the background" list up to date. */
+async function lectureJob(id: string, files: { blob: Blob; name: string; mime: string }[], title?: string) {
+  const key = `lecture:${id}`;
+  const lec = await db.lectures.get(id);
+  beginJob({ key, title: lec?.title ?? "Your lecture", doing: "Making your study guide", done: "Your study guide is ready", href: `/lecture/${id}`, estimateMs: 180_000 });
+  try {
+    await processLecture(id, files, title);
+    endJob(key, undefined, "Your quiz and flashcards are ready");
+  } catch (e) {
+    if (!(await db.lectures.get(id))) return dropJob(key); // she deleted it
+    await db.lectures.update(id, { status: "error", statusText: (e as Error).message });
+    endJob(key, e);
+  }
 }
 
 async function processLecture(id: string, prepared: { blob: Blob; name: string; mime: string }[], title?: string) {
@@ -261,6 +271,7 @@ async function processLecture(id: string, prepared: { blob: Blob; name: string; 
   const guideThenCards = async () => {
     if (!lec.guide) {
       await buildGuide(id);
+      jobReady(`lecture:${id}`);
       await setStatus(id, writingQuiz);
     }
     if (!cardCount) await generateCards(id, 25);
@@ -334,12 +345,8 @@ export async function retryLecture(id: string) {
     if (!lec) return;
     await db.lectures.update(id, { status: "processing", statusText: lec.notes ? "Picking up where it stopped…" : "Reading your lecture…", stepAt: Date.now() });
     const files = (await db.files.where({ lectureId: id }).toArray()).sort((a, b) => a.addedAt - b.addedAt);
-    try {
-      // A title the student typed stays; otherwise the AI's title (from the slides) replaces the file name.
-      await processLecture(id, files, lec.customTitle ? lec.title : undefined);
-    } catch (e) {
-      await db.lectures.update(id, { status: "error", statusText: (e as Error).message });
-    }
+    // A title the student typed stays; otherwise the AI's title (from the slides) replaces the file name.
+    await lectureJob(id, files, lec.customTitle ? lec.title : undefined);
   });
 }
 
@@ -561,10 +568,10 @@ export function isWritingFullGuide(id: string) {
 }
 
 /**
- * Streams a long Markdown guide from /api/fullguide, calling save() with the
- * text so far every moment. Returns the finished text; throws on failure.
+ * Streams a long Markdown guide from /api/fullguide. The page shows it from liveKey as it arrives; save() stores the
+ * text so far every few seconds. Returns the finished text; throws on failure.
  */
-async function streamGuide(body: unknown, save: (text: string) => Promise<unknown>) {
+async function streamGuide(liveKey: string, body: unknown, save: (text: string) => Promise<unknown>) {
   let res: Response;
   try {
     res = await fetch("/api/fullguide", {
@@ -584,12 +591,17 @@ async function streamGuide(body: unknown, save: (text: string) => Promise<unknow
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let text = "";
-  let lastSave = 0;
+  let lastShown = 0;
+  let lastSave = Date.now();
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
     text += decoder.decode(value, { stream: true });
-    if (Date.now() - lastSave > 700) {
+    if (Date.now() - lastShown > 500) {
+      lastShown = Date.now();
+      setLiveText(liveKey, text);
+    }
+    if (Date.now() - lastSave > 5000) {
       lastSave = Date.now();
       await save(text);
     }
@@ -612,21 +624,28 @@ export async function writeFullGuide(id: string) {
     await onlyOneTab(`nursely-fullguide-${id}`, async () => {
       const lec = await db.lectures.get(id);
       if (!lec) return;
+      const key = `fullguide:${id}`;
+      beginJob({ key, title: lec.title, doing: "Writing your full guide", done: "Your full guide is ready", href: `/lecture/${id}?tab=guide`, estimateMs: 150_000 });
       const previous = lec.fullGuideStatus === "done" ? lec.fullGuide : undefined;
       await db.lectures.update(id, { fullGuide: "", fullGuideStatus: "writing", fullGuideError: undefined, fullGuideStartedAt: Date.now() });
       try {
-        let text = await streamGuide({ notes: lec.notes, course: lec.course }, (t) => db.lectures.update(id, { fullGuide: t }));
+        let text = await streamGuide(key, { notes: lec.notes, course: lec.course }, (t) => db.lectures.update(id, { fullGuide: t }));
         text = text.replace(
           /\n*\[\[TRUNCATED\]\]\s*$/,
           "\n\n> ⚠️ This lecture is very long, so the full guide stopped here. Use the quick review and quizzes for the rest.",
         );
         await db.lectures.update(id, { fullGuide: text, fullGuideStatus: "done" });
+        endJob(key);
       } catch (e) {
+        if (await db.lectures.get(id)) endJob(key, e);
+        else dropJob(key);
         await db.lectures.update(id, {
           fullGuideStatus: "error",
           fullGuideError: (e as Error).message,
           ...(previous ? { fullGuide: previous } : {}),
         });
+      } finally {
+        setLiveText(key, undefined);
       }
     });
   } finally {
@@ -676,6 +695,8 @@ export async function writeFolderGuide(folderId: string) {
     await onlyOneTab(`nursely-folderguide-${folderId}`, async () => {
       const folder = await db.folders.get(folderId);
       if (!folder) return;
+      const key = `folderguide:${folderId}`;
+      beginJob({ key, title: folder.name, doing: "Writing your class guide", done: "Your class guide is ready", href: `/folder/${folderId}?tab=guide`, estimateMs: 180_000 });
       const previous = folder.guideStatus === "done" ? { guide: folder.guide, guideLectureIds: folder.guideLectureIds } : undefined;
       try {
         const lectures = await folderLectures(folderId);
@@ -688,6 +709,7 @@ export async function writeFolderGuide(folderId: string) {
           guideLectureIds: lectures.map((l) => l.id),
         });
         let text = await streamGuide(
+          key,
           { notes: combineNotes(lectures), course: mainCourse(lectures), lectureTitles: lectures.map((l) => l.title) },
           (t) => db.folders.update(folderId, { guide: t }),
         );
@@ -696,8 +718,13 @@ export async function writeFolderGuide(folderId: string) {
           "\n\n> ⚠️ This class is very big, so the guide stopped here. Open each lecture's own study guide for the rest.",
         );
         await db.folders.update(folderId, { guide: text, guideStatus: "done" });
+        endJob(key);
       } catch (e) {
+        if (await db.folders.get(folderId)) endJob(key, e);
+        else dropJob(key);
         await db.folders.update(folderId, { guideStatus: "error", guideError: (e as Error).message, ...(previous ?? {}) });
+      } finally {
+        setLiveText(key, undefined);
       }
     });
   } finally {

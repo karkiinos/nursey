@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, uid, topicStats, type Attempt, type Lecture, type StoredFile } from "@/lib/db";
 import { addPhotos, studentNotes } from "@/lib/client";
+import { beginJob, dropJob, endJob, runJob, useJob } from "@/lib/jobs";
 import { startQuiz, startMissed, weakTopics } from "@/lib/study";
 import { useStudentProfile, type GateFeature } from "@/lib/plans";
 import { Md } from "./Source";
@@ -347,6 +348,8 @@ export function Tutor({ lecture }: { lecture: Lecture }) {
     await db.chats.add({ id: uid(), lectureId: lecture.id, role: "user", content: text, at: Date.now() });
     const history = await db.chats.where({ lectureId: lecture.id }).sortBy("at");
     setStreaming("");
+    const job = `ask:${lecture.id}`;
+    beginJob({ key: job, title: lecture.title, doing: "Answering your question", done: "Your question has an answer", href: `/lecture/${lecture.id}?tab=ask`, estimateMs: 20_000, quiet: true });
     let out = "";
     try {
       const res = await fetch("/api/chat", {
@@ -372,6 +375,8 @@ export function Tutor({ lecture }: { lecture: Lecture }) {
       out = `${out ? `${out}\n\n` : ""}⚠️ The connection dropped. Please ask again.`;
     }
     await db.chats.add({ id: uid(), lectureId: lecture.id, role: "assistant", content: out, at: Date.now() });
+    endJob(job);
+    if (location.pathname === `/lecture/${lecture.id}`) dropJob(job); // she is here and can see it
     setStreaming(null);
   };
 
@@ -459,8 +464,8 @@ export function Sources({ lecture }: { lecture: Lecture }) {
     [lecture.id],
   );
   const [urls, setUrls] = useState<Record<string, string>>({});
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
+  const jobKey = `photos:${lecture.id}`;
+  const { busy, error: err } = useJob(jobKey);
   const [showNotes, setShowNotes] = useState(false);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const pick = useRef<HTMLInputElement>(null);
@@ -481,14 +486,11 @@ export function Sources({ lecture }: { lecture: Lecture }) {
       setUpgradeOpen(true);
       return;
     }
-    setBusy(true);
-    setErr("");
-    try {
-      await addPhotos(lecture.id, Array.from(list));
-    } catch (e) {
-      setErr((e as Error).message);
-    }
-    setBusy(false);
+    const picked = Array.from(list); // copied now: the file box is emptied right after this
+    await runJob(
+      { key: jobKey, title: lecture.title, doing: "Reading your photos", done: "Your photos are in the study guide", href: `/lecture/${lecture.id}?tab=sources`, estimateMs: 90_000 },
+      () => addPhotos(lecture.id, picked),
+    );
   };
 
   if (!files) return null;
@@ -531,7 +533,7 @@ export function Sources({ lecture }: { lecture: Lecture }) {
         </p>
         <input ref={pick} type="file" accept="image/*" multiple hidden onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
         <input ref={cam} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
-        {busy && <p className="mb-2 text-sm text-amber-700">⏳ Reading your images and updating the study guide…</p>}
+        {busy && <p className="mb-2 text-sm text-amber-700">⏳ Reading your images and updating the study guide. You can use other pages meanwhile.</p>}
         {err && <p className="mb-2 text-sm text-rose-600">{err}</p>}
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
           {photos.map((f, i) => (

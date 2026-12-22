@@ -54,9 +54,9 @@ export const PRICING = {
   pro: {
     name: "Future RN Pro",
     tagline: "Everything you need to crush every nursing exam",
+    // Exactly what Stripe charges. Never show the yearly price split into months: it looks like a different price.
     priceMonthly: 12.99,
     priceYearlyTotal: 99,
-    priceYearlyMonthly: 8.25,
     savingsPercent: 36,
     limits: {
       maxLectures: 300, // backstop only: the real limit is the monthly AI allowance (COST_CAP_MICROS in account.ts)
@@ -221,12 +221,16 @@ export function refreshAccount(): Promise<AccountState> {
   return accountRequest;
 }
 
+/** False only until the first page has drawn, which has to match what the server sent. */
+let started = false;
+
 export function useStudentProfile() {
-  const [local, setLocal] = useState<StudentProfile>(DEFAULT_PROFILE);
+  const [local, setLocal] = useState<StudentProfile>(() => (started ? readProfile() : DEFAULT_PROFILE));
   const [acct, setAcct] = useState<AccountState>(account);
-  const [hydrated, setHydrated] = useState(false);
+  const [hydrated, setHydrated] = useState(started);
 
   useEffect(() => {
+    started = true;
     setLocal(readProfile());
     setAcct(account);
     setHydrated(true);

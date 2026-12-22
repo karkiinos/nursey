@@ -27,6 +27,29 @@ function reach(to: THREE.Vector3, side: 1 | -1) {
   return new THREE.Quaternion().setFromUnitVectors(from, dir);
 }
 
+// Every page has a bear, so its models are read once and copied. The copy owns its shapes and colours, so free() is safe.
+const models = new Map<string, Promise<THREE.Group>>();
+async function loadModel(url: string) {
+  let model = models.get(url);
+  if (!model) {
+    model = new GLTFLoader().loadAsync(url).then((g) => g.scene);
+    models.set(url, model);
+    model.catch(() => models.delete(url)); // try again next time
+  }
+  const copy = (await model).clone(true);
+  const materials = new Map<THREE.Material, THREE.Material>();
+  const own = (m: THREE.Material) => {
+    if (!materials.has(m)) materials.set(m, m.clone());
+    return materials.get(m)!;
+  };
+  copy.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    o.geometry = o.geometry.clone();
+    o.material = Array.isArray(o.material) ? o.material.map(own) : own(o.material);
+  });
+  return copy;
+}
+
 function free(object: THREE.Object3D) {
   object.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
@@ -43,8 +66,7 @@ export async function createBearScene(
 ): Promise<BearScene | null> {
   const gl = canvas.getContext("webgl2", { alpha: true, antialias: true });
   if (!gl) return null;
-  const loader = new GLTFLoader();
-  const { scene: model } = await loader.loadAsync("/bear/bear.glb");
+  const model = await loadModel("/bear/bear.glb");
   const part = (name: string) => model.getObjectByName(name)!;
   const body = part("Bear");
   const head = part("Head");
@@ -73,12 +95,14 @@ export async function createBearScene(
   const pose = { turn: 0, lift: 0, lean: 0, wave: 0, nod: 0, blink: 1, tilt: 0 };
   const focus = { x: 0, y: 0 };
   let yaw = 0;
+  let prepared = false;
   let height = TOP_WITH_CAP;
   const restL = new THREE.Quaternion();
   const restR = new THREE.Quaternion();
   const raise = new THREE.Quaternion();
   const Z = new THREE.Vector3(0, 0, 1);
   const render = () => {
+    if (!prepared) return;
     head.rotation.set(focus.y + pose.nod, focus.x, pose.tilt);
     armL.quaternion.copy(restL).premultiply(raise.setFromAxisAngle(Z, -pose.wave));
     armR.quaternion.copy(restR);
@@ -163,7 +187,7 @@ export async function createBearScene(
       wanted.map(async ({ slot, id }) => {
         if (!id || worn.get(slot)?.id === id) return null;
         // A missing item never stops the rest of the bear from showing.
-        return loader.loadAsync(`/bear/${id}.glb`).then((g) => g.scene, () => null);
+        return loadModel(`/bear/${id}.glb`).catch(() => null);
       }),
     );
     if (gone || turn !== dressing) return loaded.forEach((o) => o && free(o));
@@ -205,6 +229,8 @@ export async function createBearScene(
   }
   frame();
   await dress(firstLook);
+  await renderer.compileAsync(scene, camera).catch(() => {});
+  prepared = true;
   const theme = new MutationObserver(recolour);
   theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   const observer = new ResizeObserver(resize);

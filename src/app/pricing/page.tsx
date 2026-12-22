@@ -1,6 +1,7 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import PlanPicker from "@/components/PlanPicker";
 import { FREE_VISUAL_MINUTES, PRICING, useStudentProfile, type BillingCycle } from "@/lib/plans";
 import { openBillingPortal, startCheckout, useResetOnBackForward } from "@/lib/billing";
 
@@ -41,7 +42,11 @@ const FAQS = [
 ];
 
 export default function PricingPage() {
-  const [cycle, setCycle] = useState<BillingCycle>("yearly");
+  const [cycle, setCycle] = useState<BillingCycle>("monthly");
+  // Yearly was picked on the home page, or before signing in.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("plan") === "yearly") setCycle("yearly");
+  }, []);
   const { isPro, account } = useStudentProfile();
   // Until the account loads, a Pro student would look Free: don't show plan buttons or badges yet.
   const loaded = account.loaded;
@@ -70,7 +75,7 @@ export default function PricingPage() {
           🩺 Built exclusively for nursing students
         </span>
         <h1 className="font-display mt-4 text-3xl font-bold tracking-tight text-brand-950 sm:text-4xl">
-          One plan.{" "}
+          Monthly or yearly.{" "}
           <span className="italic text-brand-600 underline decoration-brand-300 decoration-wavy underline-offset-4">
             Every lecture.
           </span>
@@ -79,27 +84,6 @@ export default function PricingPage() {
           Start free on your first real lecture — no credit card required. Upgrade anytime during exam season and cancel over break.
         </p>
 
-        <div className="mt-6 inline-flex items-center gap-1 rounded-full border border-brand-200 bg-white p-1 shadow-xs">
-          <button
-            onClick={() => setCycle("monthly")}
-            className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${
-              cycle === "monthly" ? "bg-ink text-white" : "text-ink-soft hover:text-brand-700"
-            }`}
-          >
-            Monthly
-          </button>
-          <button
-            onClick={() => setCycle("yearly")}
-            className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${
-              cycle === "yearly" ? "bg-ink text-white" : "text-ink-soft hover:text-brand-700"
-            }`}
-          >
-            Yearly
-            <span className="ml-1.5 rounded-full bg-brand-100 px-2 py-0.5 text-xs font-bold text-brand-700">
-              Save {PRICING.pro.savingsPercent}%
-            </span>
-          </button>
-        </div>
       </section>
 
       <section className="grid gap-6 md:grid-cols-2">
@@ -169,17 +153,11 @@ export default function PricingPage() {
           </div>
           <p className="mt-1 text-sm text-ink-soft">{PRICING.pro.tagline}</p>
 
-          <div className="mt-5 flex items-baseline gap-1.5">
-            <span className="text-4xl font-extrabold text-brand-700">
-              ${cycle === "yearly" ? PRICING.pro.priceYearlyMonthly : PRICING.pro.priceMonthly}
-            </span>
-            <span className="text-sm text-ink-soft">/ month</span>
-          </div>
-          <p className="mt-1 text-xs text-brand-700">
-            {cycle === "yearly"
-              ? `Billed $${PRICING.pro.priceYearlyTotal}/year (save $${(PRICING.pro.priceMonthly * 12 - PRICING.pro.priceYearlyTotal).toFixed(0)} vs. monthly!)`
-              : "Billed monthly · cancel anytime in 1 click"}
-          </p>
+          {!(loaded && isPro) && (
+            <div className="mt-5">
+              <PlanPicker value={cycle} onChange={setCycle} />
+            </div>
+          )}
 
           <ul className="mt-6 flex-1 space-y-2.5 text-sm text-ink">
             <li>💗 <strong>Upload every lecture</strong> (generous monthly AI allowance)</li>
