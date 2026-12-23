@@ -27,7 +27,7 @@ export interface StudentProfile {
   heardFrom?: string; // answer to the one-time "Where did you hear about Nursely?" question
 }
 
-/** Anatomy practice a day on Free. It costs nothing to run, so it's there to bring students back. */
+/** Anatomy a day on Free (tests and exploring the 3D body). It costs nothing to run, so it's there to bring students back. */
 export const FREE_VISUAL_MINUTES = 10;
 
 export const PRICING = {
@@ -40,9 +40,9 @@ export const PRICING = {
       maxLectures: 1,
       maxQuestionsPerLecture: 20,
       maxFlashcardsPerLecture: 25,
-      maxTutorMessages: 5,
+      maxTutorMessages: 0,
       maxSharedQuizzes: 3,
-      maxPhotosPerLecture: 2,
+      maxPhotosPerLecture: 0,
       examReview: false,
       learnMode: false,
       listenMode: false,
@@ -167,6 +167,8 @@ export function recordStudyActivity() {
 
 export interface AccountState {
   loaded: boolean;
+  /** The server couldn't be asked, so the plan isn't known. */
+  failed: boolean;
   configured: boolean;
   signedIn: boolean;
   email: string;
@@ -185,6 +187,7 @@ export interface AccountState {
 
 const EMPTY_ACCOUNT: AccountState = {
   loaded: false,
+  failed: false,
   configured: false,
   signedIn: false,
   email: "",
@@ -211,14 +214,27 @@ export function refreshAccount(): Promise<AccountState> {
   if (typeof window === "undefined") return Promise.resolve(account);
   accountRequestedAt = Date.now();
   accountRequest = fetch("/api/me", { cache: "no-store" })
-    .then((r) => (r.ok ? r.json() : {}))
-    .catch(() => ({}))
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null)
     .then((data) => {
-      account = { ...EMPTY_ACCOUNT, ...data, loaded: true };
+      // A dropped connection keeps the last known plan: it must never lock out someone who pays.
+      if (data) account = { ...EMPTY_ACCOUNT, ...data, loaded: true };
+      else if (!account.loaded || account.failed) account = { ...EMPTY_ACCOUNT, loaded: true, failed: true };
       window.dispatchEvent(new Event(EVENT_NAME));
       return account;
     });
   return accountRequest;
+}
+
+/** The account, once the server has answered. */
+export async function knownAccount(): Promise<AccountState> {
+  return account.loaded ? account : (accountRequest ?? refreshAccount());
+}
+
+/** How many new questions may still be written for a lecture that has `have` already. If the plan isn't known, the server decides. */
+export async function newQuestionsAllowed(have: number) {
+  const { plan, failed } = await knownAccount();
+  return plan === "pro" || failed ? Infinity : Math.max(0, PRICING.free.limits.maxQuestionsPerLecture - have);
 }
 
 /** False only until the first page has drawn, which has to match what the server sent. */
@@ -293,7 +309,14 @@ export type GateFeature =
   | "exam_calendar"
   | "share_quiz"
   | "more_photos"
-  | "visual_time";
+  | "visual_time"
+  | "custom_quiz"
+  | "more_cards"
+  | "topic_map"
+  | "all_cards"
+  | "all_notes"
+  | "folders"
+  | "bear";
 
 export const GATE_COPY: Record<GateFeature, { title: string; subtitle: string; badge: string }> = {
   more_lectures: {
@@ -327,9 +350,9 @@ export const GATE_COPY: Record<GateFeature, { title: string; subtitle: string; b
     subtitle: "Nursely automatically finds topics under 75% mastery and drills you right where your professor will test hardest.",
   },
   tutor_limit: {
-    badge: "Free tutor limit reached",
-    title: "Keep chatting with your Ask-My-Notes tutor",
-    subtitle: "You've used all 5 free tutor questions. Upgrade to Pro for 300 slide-cited clinical tutor chats every month.",
+    badge: "Pro feature",
+    title: "Ask your notes anything",
+    subtitle: "Get answers from a clinical tutor that only uses your professor's slides, with the slide cited every time.",
   },
   exam_calendar: {
     badge: "Pro feature",
@@ -345,6 +368,41 @@ export const GATE_COPY: Record<GateFeature, { title: string; subtitle: string; b
     badge: "Today's free minutes are used",
     title: "Keep going with unlimited anatomy practice",
     subtitle: `Free includes ${FREE_VISUAL_MINUTES} minutes a day, and tomorrow you get ${FREE_VISUAL_MINUTES} more. Go Pro to practice bones, muscles and ligaments for as long as you like.`,
+  },
+  custom_quiz: {
+    badge: "Pro feature",
+    title: "Quiz exactly what you need",
+    subtitle: "Pick topics, type a focus, or turn your own notes and highlights into fresh NCLEX questions.",
+  },
+  more_cards: {
+    badge: "Pro feature",
+    title: "Make more flashcards",
+    subtitle: "Free includes your lecture's first deck. Go Pro to keep adding new AI cards until exam day.",
+  },
+  topic_map: {
+    badge: "Pro feature",
+    title: "See which topics need work",
+    subtitle: "Track your score on every topic in the lecture and quiz any of them in one tap.",
+  },
+  all_cards: {
+    badge: "Pro feature",
+    title: "Review every flashcard in one place",
+    subtitle: "Study all your decks together with spaced repetition. Your free lecture's cards are still on its own page.",
+  },
+  all_notes: {
+    badge: "Pro feature",
+    title: "All your notes in one place",
+    subtitle: "Every highlight and note, sorted by lecture. Notes on a lecture are still on its own page.",
+  },
+  folders: {
+    badge: "Pro feature",
+    title: "Study a whole class at once",
+    subtitle: "Group lectures into class folders, then make class quizzes, a class study guide and one shared deck.",
+  },
+  bear: {
+    badge: "Pro feature",
+    title: "Dress up your study bear",
+    subtitle: "Open a chest every day, collect coins and unlock outfits. Anything you already earned is saved for you.",
   },
   more_photos: {
     badge: "Pro feature",

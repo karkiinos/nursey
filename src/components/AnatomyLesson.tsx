@@ -9,7 +9,8 @@ import type { Focus } from "./anatomyScene";
 import { MIX_SIZE, around, isMix, type StudySet } from "@/lib/anatomy";
 import { PART } from "@/lib/anatomyParts";
 import { FREE_VISUAL_MINUTES, useStudentProfile } from "@/lib/plans";
-import { minutesText, useSecondsLeft } from "@/lib/visualTime";
+import { minutesText, useExploreTime, useSecondsLeft } from "@/lib/visualTime";
+import Paywall from "./Paywall";
 
 const MODES: { id: Mode; icon: typeof Keyboard; title: string; text: string }[] = [
   { id: "learn", icon: Sparkles, title: "Learn it", text: "Type each name with hints, then again from memory" },
@@ -23,6 +24,8 @@ export default function AnatomyLesson({ set }: { set: StudySet }) {
   const close = useCallback(() => setMode(null), []);
   const { isPro, account } = useStudentProfile();
   const left = useSecondsLeft();
+  const free = account.loaded && !account.failed && !isPro;
+  useExploreTime(free && !mode && left > 0);
 
   // The Test section links straight into a test: /visual/skull-hidden?go=learn
   useEffect(() => {
@@ -34,6 +37,9 @@ export default function AnatomyLesson({ set }: { set: StudySet }) {
 
   const look = useMemo(() => ({ visible: [...new Set([...around(set), ...set.parts])], oneSide: set.oneSide }), [set]);
   const focus = useMemo<Focus>(() => (isMix(set) ? { view: "front" } : { fit: [...set.parts], view: PART.get(set.parts[0])!.view }), [set]);
+
+  // A test that is open finishes its question and shows its own message first.
+  if (free && !mode && left <= 0) return <Paywall feature="visual_time" />;
 
   return (
     <section className="card-cute lesson">
@@ -54,9 +60,9 @@ export default function AnatomyLesson({ set }: { set: StudySet }) {
             </button>
           ))}
         </div>
-        {account.loaded && !isPro && (
+        {free && (
           <p className="mt-3 text-sm text-ink-soft">
-            {left ? `${minutesText(left)} of free practice left today.` : "Today's free practice is used up."} You get {FREE_VISUAL_MINUTES} minutes every day.{" "}
+            {minutesText(left)} of free practice left today. You get {FREE_VISUAL_MINUTES} minutes every day.{" "}
             <Link href="/pricing" className="font-bold text-brand-700 underline">Get unlimited</Link>
           </p>
         )}

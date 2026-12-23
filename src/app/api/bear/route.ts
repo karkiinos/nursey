@@ -1,5 +1,5 @@
 import { FieldValue } from "firebase-admin/firestore";
-import { currentUser, getProfile, userDoc, type Profile } from "@/lib/account";
+import { currentUser, getProfile, planOf, userDoc, type Profile } from "@/lib/account";
 import { buyItem, cleanLook, dayIn, openChest, readBear, unlockAll } from "@/lib/bear";
 import { adminDb, firebaseConfigured } from "@/lib/firebase/admin";
 
@@ -7,6 +7,7 @@ export const dynamic = "force-dynamic";
 
 const notReady = () => Response.json({ error: "Accounts aren't set up yet." }, { status: 503 });
 const loginFirst = () => Response.json({ error: "Please log in first.", code: "login_required" }, { status: 401 });
+const proOnly = () => Response.json({ error: "Your study bear is part of Future RN Pro.", code: "pro_only" }, { status: 402 });
 
 /** What the student can wear. The owner's testing code opens the whole closet. */
 const closet = (p: Profile) => (p.unlimited ? unlockAll(readBear(p.bear)) : readBear(p.bear));
@@ -31,7 +32,7 @@ export async function PUT(req: Request) {
   if (!user) return loginFirst();
   const look = await req.json().catch(() => null);
   if (!look) return Response.json({ error: "Nothing to save." }, { status: 400 });
-  await getProfile(user.uid, user.email);
+  if (planOf(await getProfile(user.uid, user.email)) !== "pro") return proOnly();
   await adminDb().runTransaction(async (tx) => {
     const ref = userDoc(user.uid);
     const p = (await tx.get(ref)).data() as Profile;
@@ -51,7 +52,7 @@ export async function POST(req: Request) {
   const body = (await req.json().catch(() => null)) as { timeZone?: unknown; buy?: unknown } | null;
   const buy = typeof body?.buy === "string" ? body.buy : null;
   const day = dayIn(typeof body?.timeZone === "string" ? body.timeZone : "UTC");
-  await getProfile(user.uid, user.email);
+  if (planOf(await getProfile(user.uid, user.email)) !== "pro") return proOnly();
   const result = await adminDb().runTransaction(async (tx) => {
     const ref = userDoc(user.uid);
     const p = (await tx.get(ref)).data() as Profile;

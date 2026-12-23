@@ -8,11 +8,18 @@ import type { Focus } from "@/components/anatomyScene";
 import { LAYERS, MIXES, SETS, plain } from "@/lib/anatomy";
 import { PART, PARTS, type Layer } from "@/lib/anatomyParts";
 import { useVisualProgress } from "@/lib/visual";
+import Paywall from "@/components/Paywall";
+import { useStudentProfile } from "@/lib/plans";
+import { useExploreTime, useSecondsLeft } from "@/lib/visualTime";
 
 const WHOLE: Focus = { view: "front" };
 
 export default function VisualStudyPage() {
   const progress = useVisualProgress();
+  const { isPro, account } = useStudentProfile();
+  const left = useSecondsLeft();
+  const free = account.loaded && !account.failed && !isPro;
+  useExploreTime(free && left > 0);
   const [layers, setLayers] = useState<Layer[]>(["bones"]);
   const [hidden, setHidden] = useState<string[]>([]);
   const [picked, setPicked] = useState<string | null>(null);
@@ -49,6 +56,8 @@ export default function VisualStudyPage() {
     setLayers(on ? layers.filter((l) => l !== layer) : [...layers, layer]);
     if (on && part?.layer === layer) setPicked(null);
   };
+
+  if (free && left <= 0) return <Paywall feature="visual_time" />;
 
   return (
     <div className="visual space-y-8">

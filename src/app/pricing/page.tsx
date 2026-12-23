@@ -25,7 +25,7 @@ const FAQS = [
   },
   {
     q: "What happens to my lectures and flashcards if I cancel Pro?",
-    a: "Nothing is ever deleted! Your account smoothly returns to the Starter plan and all your saved lectures, guides, notes, and flashcards stay right where you left them.",
+    a: "Nothing is ever deleted! Your account returns to the Starter plan, and you can still open every lecture you saved with its guide, questions, notes and flashcards. Pro tools lock until you come back.",
   },
   {
     q: "Can my nursing study group take my quizzes without paying?",
@@ -109,13 +109,11 @@ export default function PricingPage() {
             <li>✓ Full nursing study guide (Meds, Labs, Priorities, NCLEX focus)</li>
             <li>✓ Up to <strong>20 NCLEX-style questions</strong> (MC &amp; SATA) with every-option rationales</li>
             <li>✓ <strong>25 spaced-repetition flashcards</strong></li>
-            <li>✓ <strong>Learn Mode</strong> for any 2 topics in your lecture</li>
-            <li>✓ <strong>5 Ask-My-Notes tutor</strong> messages</li>
             <li>✓ Take up to <strong>3 shared classmate quizzes</strong></li>
             <li>✓ <strong>{FREE_VISUAL_MINUTES} minutes of anatomy practice</strong> every day</li>
-            <li>✓ A <strong>daily chest</strong> with coins and outfits for your bear</li>
-            <li className="text-ink-mute">✕ Multi-lecture Exam Review &amp; Quiz My Gaps</li>
-            <li className="text-ink-mute">✕ Full Learn Mode, Listen Audio &amp; Exam Calendar</li>
+            <li className="text-ink-mute">✕ Ask-My-Notes tutor, Learn Mode &amp; Listen Audio</li>
+            <li className="text-ink-mute">✕ Exam Review, Quiz My Gaps &amp; Exam Calendar</li>
+            <li className="text-ink-mute">✕ Class folders, all-in-one flashcards &amp; your study bear</li>
           </ul>
 
           <div className="mt-7">
@@ -164,7 +162,7 @@ export default function PricingPage() {
             <li>🩺 Up to <strong>100 fresh NCLEX MC &amp; SATA questions</strong> per lecture</li>
             <li>📚 <strong>Exam Review</strong> — combine up to 10 lectures into one cumulative test</li>
             <li>🦴 <strong>Unlimited anatomy practice</strong> on the 3D body</li>
-            <li>🎯 <strong>Quiz My Gaps</strong> &amp; <strong>Review Missed</strong> replay</li>
+            <li>🎯 <strong>Quiz My Gaps</strong>, topic quizzes &amp; quizzes from your own notes</li>
             <li>🌸 <strong>Learn Mode</strong> — step-by-step clinical mastery per topic</li>
             <li>🎧 <strong>Listen Mode</strong> — hands-free audio study guides for commutes</li>
             <li>🗓️ <strong>Exam Calendar</strong> + daily study plan &amp; countdowns</li>

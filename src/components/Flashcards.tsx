@@ -9,12 +9,15 @@ import { db, type Card } from "@/lib/db";
 import { generateCards, generateCardsForLectures } from "@/lib/client";
 import { runJob, useJob } from "@/lib/jobs";
 import { schedule, previewIntervals, type Grade } from "@/lib/study";
-import { recordStudyActivity } from "@/lib/plans";
+import { recordStudyActivity, useStudentProfile } from "@/lib/plans";
+import UpgradeModal from "./UpgradeModal";
 import { Cited } from "./Source";
 import { AutoSaveText, CardDialog, Highlightable } from "./StudyNotes";
 
 /** One lecture (lectureId), a set of lectures such as a class folder (lectureIds), or every card. */
 export default function Flashcards({ lectureId, lectureIds, title = "Flashcards", href = "/cards" }: { lectureId?: string; lectureIds?: string[]; title?: string; href?: string }) {
+  const { isPro } = useStudentProfile();
+  const [upgradeOpen, setUpgradeOpen] = useState(false);
   const idsKey = lectureIds?.join(",");
   const cards = useLiveQuery(
     () =>
@@ -111,11 +114,11 @@ export default function Flashcards({ lectureId, lectureIds, title = "Flashcards"
           )}
           {canMake && (
             <button
-              onClick={more}
+              onClick={() => (isPro ? void more() : setUpgradeOpen(true))}
               disabled={busy}
               className="rounded-full btn-soft px-3.5 py-1 text-xs font-bold text-ink disabled:opacity-50"
             >
-              {busy ? "Making…" : "+20 AI cards"}
+              {busy ? "Making…" : isPro ? "+20 AI cards" : "+20 AI cards 🔒"}
             </button>
           )}
         </div>
@@ -207,6 +210,7 @@ export default function Flashcards({ lectureId, lectureIds, title = "Flashcards"
           )}
         </>
       )}
+      {upgradeOpen && <UpgradeModal feature="more_cards" onClose={() => setUpgradeOpen(false)} />}
       {editing && <CardDialog lectureId={editing.lectureId} card={editing} onClose={() => setEditing(null)} />}
       {making && newCardLecture && <CardDialog lectureId={newCardLecture} onClose={() => setMaking(false)} />}
     </div>

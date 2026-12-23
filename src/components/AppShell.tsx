@@ -17,7 +17,8 @@ import { StudyToy } from "./StudyArt";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { returnTo, useLibraryLink } from "@/lib/kept";
-import { useStudentProfile } from "@/lib/plans";
+import { useStudentProfile, type GateFeature } from "@/lib/plans";
+import { ProGate } from "./Paywall";
 import Navbar, { NurseyLogo } from "./Navbar";
 import HeardFromModal from "./HeardFromModal";
 import LogoutDialog from "./LogoutDialog";
@@ -40,6 +41,15 @@ const WORKSPACE_ROUTES = [
   "/notes",
 ];
 
+/** Whole pages that are Pro only. Exam review draws its own preview, and a class folder still lists its lectures. */
+const PRO_PAGES: Record<string, GateFeature> = {
+  "/calendar": "exam_calendar",
+  "/cards": "all_cards",
+  "/notes": "all_notes",
+  "/closet": "bear",
+};
+const PRO_NAV = [...Object.keys(PRO_PAGES), "/review"];
+
 /** Only drawn inside the workspace, so public pages never ask for a bear. */
 function ChestBadge() {
   return useBear().chestReady ? <small className="crate-badge" title="Your daily chest is ready">1<span className="sr-only"> chest ready</span></small> : null;
@@ -48,7 +58,9 @@ function ChestBadge() {
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const libraryHref = useLibraryLink(path);
-  const { profile, hydrated } = useStudentProfile();
+  const { profile, hydrated, isPro, account } = useStudentProfile();
+  // Today is Pro only, so Free students start in their library.
+  const home = account.loaded && !isPro ? "/library" : "/calendar";
   const [collapsed, setCollapsedState] = useState(false);
   // Remember the sidebar choice between visits.
   useEffect(() => setCollapsedState(localStorage.getItem("nursely_sidebar_collapsed") === "1"), []);
@@ -137,7 +149,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       return (
         <div className={`study-rail ${narrow ? "narrow" : ""}`}>
           <div className="rail-head">
-            <Link href="/calendar" onClick={closeMenu} className="study-logo" aria-label="Nursely">
+            <Link href={home} onClick={closeMenu} className="study-logo" aria-label="Nursely">
               <NurseyLogo size={33} />
               {!narrow && "Nursely"}
             </Link>
@@ -183,8 +195,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 >
                   {item.icon === "bear" || item.icon === "skull" ? <span aria-hidden className={`study-toy ${item.icon}-face`} /> : <StudyToy name={item.icon} size={34} />}
                   {!narrow && item.label}
-                  {!narrow && item.href === "/review" && profile.plan !== "pro" && <small>Pro</small>}
-                  {item.href === "/closet" && <ChestBadge />}
+                  {!narrow && account.loaded && !isPro && PRO_NAV.includes(item.href) && <small>Pro</small>}
+                  {item.href === "/closet" && isPro && <ChestBadge />}
                 </Link>
               );
             })}
@@ -260,7 +272,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             <button onClick={() => setMobileOpen(true)} aria-label="Open menu">
               <Menu />
             </button>
-            <Link href="/calendar" className="study-logo">
+            <Link href={home} className="study-logo">
               <NurseyLogo size={28} />
               Nursely
             </Link>
@@ -277,7 +289,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             </StudyDialog>
           )}
           <main key={path} className="study-main">
-            {children}
+            {PRO_PAGES[path] ? <ProGate feature={PRO_PAGES[path]}>{children}</ProGate> : children}
           </main>
           <HeardFromModal />
           <DailyChest path={path} />

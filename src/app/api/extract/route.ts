@@ -55,7 +55,8 @@ export async function POST(req: Request) {
       claim = { start: parts };
     }
 
-    const guard = await guardAI(kind, claim);
+    // Free is one upload; adding photos to it afterwards is Pro.
+    const guard = await guardAI(kind, claim, !!photoStart);
     if (guard.denied) return guard.denied;
     const partNote =
       parts > 1 ? `\n\nThis is part ${part + 1} of ${parts} of one lecture. Transcribe only this part, and use the page or slide numbers given above.` : "";

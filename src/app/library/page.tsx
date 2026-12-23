@@ -44,6 +44,7 @@ export default function LibraryPage() {
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [folderFormOpen, setFolderFormOpen] = useState(false);
   const [folderName, setFolderName] = useState("");
+  const [folderLocked, setFolderLocked] = useState(false);
 
   if (!lectures || !folders) return null;
 
@@ -86,7 +87,7 @@ export default function LibraryPage() {
     }
   };
 
-  const newFolder = () => setFolderFormOpen(true);
+  const newFolder = () => (account.loaded && !isPro ? setFolderLocked(true) : setFolderFormOpen(true));
   const submitFolder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!folderName.trim()) return;
@@ -404,6 +405,7 @@ export default function LibraryPage() {
         </StudyDialog>
       )}
 
+      {folderLocked && <UpgradeModal feature="folders" onClose={() => setFolderLocked(false)} />}
       {upgradeOpen && <UpgradeModal feature="more_lectures" onClose={() => setUpgradeOpen(false)} />}
     </div>
   );

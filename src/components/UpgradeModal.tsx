@@ -1,10 +1,8 @@
 "use client";
 import StudyDialog from "@/components/StudyDialog";
-import PlanPicker from "@/components/PlanPicker";
-import { useState } from "react";
+import { UpgradeOffer } from "@/components/Paywall";
 import Link from "next/link";
-import { GATE_COPY, PRICING, type BillingCycle, type GateFeature } from "@/lib/plans";
-import { startCheckout, useResetOnBackForward } from "@/lib/billing";
+import { GATE_COPY, type GateFeature } from "@/lib/plans";
 
 export default function UpgradeModal({
   feature,
@@ -13,23 +11,7 @@ export default function UpgradeModal({
   feature: GateFeature;
   onClose: () => void;
 }) {
-  const [cycle, setCycle] = useState<BillingCycle>("monthly");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
   const copy = GATE_COPY[feature];
-
-  // Real payment: Stripe Checkout. Pro switches on when Stripe confirms the subscription.
-  const upgrade = async () => {
-    setBusy(true);
-    setError("");
-    const err = await startCheckout(cycle);
-    if (err) {
-      setError(err);
-      setBusy(false);
-    }
-  };
-  // Came back from Stripe with the Back button: the page is restored as it was, still busy.
-  useResetOnBackForward(() => setBusy(false));
 
   return (
     <StudyDialog label={copy.title} onClose={onClose}>
@@ -42,39 +24,15 @@ export default function UpgradeModal({
           <p className="mt-1.5 text-sm text-ink-soft">{copy.subtitle}</p>
         </div>
 
-        <div className="space-y-4 p-6">
-          <PlanPicker value={cycle} onChange={setCycle} />
-
-          <ul className="space-y-1.5 text-sm text-ink">
-            <li>💗 Unlimited nursing lectures (up to 35/mo fair use)</li>
-            <li>🩺 Up to 100 fresh NCLEX MC &amp; SATA questions per lecture</li>
-            <li>📚 Multi-lecture Exam Review, Quiz My Gaps &amp; Learn Mode</li>
-            <li>🦴 Unlimited anatomy practice on the 3D body</li>
-            <li>🎧 Hands-free Listen audio + Exam Calendar + Cohort Share Links</li>
-          </ul>
-
-          <div className="space-y-2 pt-1">
-            {error && <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">{error}</p>}
-            <button
-              onClick={upgrade}
-              disabled={busy}
-              className="btn-pink w-full rounded-2xl py-3 text-sm font-bold disabled:opacity-50"
-            >
-              {busy ? "Opening secure checkout…" : cycle === "yearly"
-                ? `Unlock Future RN Pro — $${PRICING.pro.priceYearlyTotal}/yr`
-                : `Unlock Future RN Pro — $${PRICING.pro.priceMonthly}/mo`}
+        <div className="space-y-3 p-6">
+          <UpgradeOffer />
+          <div className="flex items-center justify-between text-xs">
+            <Link href="/pricing" onClick={onClose} className="font-semibold text-brand-600 hover:underline">
+              Compare Free vs. Pro →
+            </Link>
+            <button onClick={onClose} className="text-ink-mute hover:text-brand-900">
+              Maybe later
             </button>
-            <p className="text-center text-[11px] text-ink-mute">
-              Cancel anytime · Your lectures and flashcards stay saved if you ever downgrade.
-            </p>
-            <div className="flex items-center justify-between pt-1 text-xs">
-              <Link href="/pricing" onClick={onClose} className="font-semibold text-brand-600 hover:underline">
-                Compare Free vs. Pro →
-              </Link>
-              <button onClick={onClose} className="text-ink-mute hover:text-brand-900">
-                Maybe later
-              </button>
-            </div>
           </div>
         </div>
       </div>

@@ -152,7 +152,7 @@ export default function QuestionTutor({ question: q, picked, since = 0 }: { ques
             <div className="text-sm font-extrabold text-ink">💬 Ask about this question</div>
             <div className="text-[11px] font-semibold text-ink-soft">
               {picked ? "Ask why, or about the concept" : "Hints only until you check your answer"}
-              {!isPro && ` · ${profile.tutorMessagesUsed}/${limits.maxTutorMessages} chats used`}
+              {!isPro && " · 🔒 Pro"}
             </div>
           </div>
           <button onClick={() => setOpen(false)} className="rounded-full px-2 py-1 text-sm font-bold text-ink-mute hover:bg-brand-50 hover:text-ink lg:hidden" aria-label="Close">

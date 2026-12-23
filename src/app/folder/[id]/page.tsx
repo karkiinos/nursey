@@ -9,6 +9,7 @@ import { useLiveText } from "@/lib/jobs";
 import { useKept } from "@/lib/kept";
 import { startExamReview, startMissed } from "@/lib/study";
 import { courseBadgeClass } from "@/lib/plans";
+import { ProGate } from "@/components/Paywall";
 import { Md, SourceProvider } from "@/components/Source";
 import { EstimatedProgress } from "@/components/Progress";
 import Flashcards from "@/components/Flashcards";
@@ -136,6 +137,7 @@ function FolderView({ id }: { id: string }) {
         </ul>
       </section>
 
+      <ProGate feature="folders">
       <div className="mb-5">
         <div className="card-cute flex flex-wrap gap-1.5 rounded-[1.6rem] p-2">
           {TABS.map(([k, label]) => (
@@ -165,6 +167,7 @@ function FolderView({ id }: { id: string }) {
           {tab === "cards" && <Flashcards lectureIds={ready.map((l) => l.id)} title={folder.name} href={`/folder/${id}?tab=cards`} />}
         </>
       )}
+      </ProGate>
     </SourceProvider>
   );
 }

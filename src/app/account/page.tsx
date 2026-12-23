@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "@/lib/db";
 import PlanPicker from "@/components/PlanPicker";
-import { lecturesUsed, PRICING, refreshAccount, useStudentProfile, type BillingCycle, type StudentProfile, type ThemeLook } from "@/lib/plans";
+import { FREE_VISUAL_MINUTES, lecturesUsed, PRICING, refreshAccount, useStudentProfile, type BillingCycle, type StudentProfile, type ThemeLook } from "@/lib/plans";
 import { openBillingPortal, signOut, startCheckout, useResetOnBackForward } from "@/lib/billing";
 import { clearDeviceData } from "@/lib/deviceData";
 import LogoutDialog from "@/components/LogoutDialog";
@@ -51,8 +51,11 @@ export default function SettingsPage() {
       body: JSON.stringify({ sessionId }),
     })
       .catch(() => null)
-      .then(() => refreshAccount())
-      .then(() => setWelcome("done"));
+      .then(async () => {
+        // Usually Pro at once. If Stripe or the connection is slow, the webhook switches it on a few seconds later.
+        for (let i = 0; i < 6 && (await refreshAccount()).plan !== "pro"; i++) await new Promise((r) => setTimeout(r, 2000));
+        setWelcome("done");
+      });
   }, []);
 
   const [code, setCode] = useState("");
@@ -474,9 +477,8 @@ export default function SettingsPage() {
                   <div className="text-[10px] font-extrabold uppercase tracking-wider text-ink-mute">Includes</div>
                   <ul className="mt-2 space-y-1.5 text-ink-soft">
                     <li>✓ 1 lecture upload, one time ({Math.min(lectureCount, limits.maxLectures)}/{limits.maxLectures} used)</li>
-                    <li>✓ 1 NCLEX practice quiz (up to 20 questions with every-option rationales)</li>
-                    <li>✓ Ask My Notes ({tutorUsed}/{limits.maxTutorMessages} chats), study guides &amp; flashcards</li>
-                    <li>✓ Learn (Beta): 2 clinical topics per lecture</li>
+                    <li>✓ Its study guide, 20 NCLEX-style questions and 25 flashcards</li>
+                    <li>✓ {FREE_VISUAL_MINUTES} minutes of anatomy a day</li>
                   </ul>
                 </div>
 

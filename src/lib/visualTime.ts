@@ -3,7 +3,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { localDay } from "./dates";
 import { FREE_VISUAL_MINUTES } from "./plans";
 
-// Free students get FREE_VISUAL_MINUTES of anatomy practice a day. Counted here second by second, and reported
+// Free students get FREE_VISUAL_MINUTES of anatomy a day, tests and exploring together. Counted here second by second, and reported
 // to the account about once a minute so it's the same on every device.
 const KEY = "nursely_visual_time";
 const REPORT_EVERY = 60;
@@ -70,6 +70,31 @@ export function countSecond() {
 /** Leaving practice: report what's left. */
 export function finishCounting() {
   if (unsent) void report();
+}
+
+/** No touch, key or mouse for this long means she has stepped away, so the time isn't counted. */
+export const AWAY_MS = 40_000;
+/** Counts time spent looking around the 3D body while `on`. (A test counts its own time: see AnatomyStage.) */
+export function useExploreTime(on: boolean) {
+  useEffect(() => {
+    if (!on) return;
+    let lastMove = Date.now();
+    const moved = () => {
+      lastMove = Date.now();
+    };
+    const events = ["keydown", "pointerdown", "pointermove"] as const;
+    events.forEach((e) => addEventListener(e, moved));
+    addEventListener("pagehide", finishCounting);
+    const timer = setInterval(() => {
+      if (!document.hidden && Date.now() - lastMove <= AWAY_MS && secondsLeft() > 0) countSecond();
+    }, 1000);
+    return () => {
+      clearInterval(timer);
+      events.forEach((e) => removeEventListener(e, moved));
+      removeEventListener("pagehide", finishCounting);
+      finishCounting();
+    };
+  }, [on]);
 }
 
 const subscribe = (l: () => void) => {

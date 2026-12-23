@@ -117,7 +117,7 @@ export default function Navbar() {
             </div>
 
             <Link
-              href="/calendar"
+              href={hydrated && isPro ? "/calendar" : "/library"}
               className="rounded-full btn-soft px-3 py-1.5 text-xs font-bold text-ink md:hidden"
             >
               Open app

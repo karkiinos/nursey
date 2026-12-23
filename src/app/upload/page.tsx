@@ -8,7 +8,7 @@ import { db } from "@/lib/db";
 import { createLecture, isImage } from "@/lib/client";
 import { fileProblem } from "@/lib/uploadParts";
 import { lecturesUsed, courseBadgeClass, NURSING_COURSES, useStudentProfile } from "@/lib/plans";
-import UpgradeModal from "@/components/UpgradeModal";
+import Paywall from "@/components/Paywall";
 
 const ACCEPT = ".pdf,.pptx,.ppsx,.docx,.txt,.md,image/*";
 
@@ -32,7 +32,6 @@ function Upload() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [drag, setDrag] = useState(false);
-  const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [previews, setPreviews] = useState<string[]>([]);
   const pickRef = useRef<HTMLInputElement>(null);
 
@@ -59,10 +58,6 @@ function Upload() {
 
   const start = async () => {
     if (!files.length) return;
-    if (atLimit) {
-      setUpgradeOpen(true);
-      return;
-    }
     setBusy(true);
     try {
       const id = await createLecture(files, course.trim() || "Med-Surg", title.trim() || undefined, folderId || undefined);
@@ -73,24 +68,15 @@ function Upload() {
     }
   };
 
+  // Not while an upload is starting: it uses the free lecture, and the page is about to change.
+  if (atLimit && !busy) return <Paywall feature="more_lectures" />;
+
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       <div className="page-intro">
         <h1>Upload a lecture</h1>
         <p className="text-ink-soft">Turn your slides, notes or photos into a nursing study guide, NCLEX quiz and flashcards.</p>
       </div>
-
-      {atLimit && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand-300 bg-brand-50 p-4 text-sm">
-          <div>
-            <div className="font-bold text-brand-900">You&apos;ve used your 1 free lecture on Starter!</div>
-            <div className="text-xs text-ink-soft">Upgrade to Future RN Pro to upload slides &amp; photos for all your nursing classes.</div>
-          </div>
-          <button onClick={() => setUpgradeOpen(true)} className="btn-pink rounded-full px-4 py-2 text-xs font-bold">
-            Unlock Pro ✨
-          </button>
-        </div>
-      )}
 
       <div
         onDragOver={(e) => {
@@ -224,7 +210,6 @@ function Upload() {
         Reading your lecture, meds, and diagrams takes about 1–2 minutes. Keep this tab open while Nursely builds your study studio.
       </p>
 
-      {upgradeOpen && <UpgradeModal feature="more_lectures" onClose={() => setUpgradeOpen(false)} />}
     </div>
   );
 }

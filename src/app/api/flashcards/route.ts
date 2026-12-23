@@ -18,7 +18,8 @@ export async function POST(req: Request) {
       return Response.json({ error: "Invalid lecture notes payload." }, { status: 400 });
     }
     // Checked after the body, so a bad request never uses up the student's quota.
-    const { denied } = await guardAI("generation");
+    // Free gets the lecture's first deck. A long avoid list means that deck exists and this is an extra one.
+    const { denied } = await guardAI("generation", undefined, Array.isArray(avoid) && avoid.length >= 20);
     if (denied) return denied;
     const n = typeof count === "number" && Number.isFinite(count) ? count : 25;
     const { cards } = await generateJSON(

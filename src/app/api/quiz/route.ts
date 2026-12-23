@@ -35,11 +35,13 @@ export async function POST(req: Request) {
       return Response.json({ error: "Invalid lecture notes payload." }, { status: 400 });
     }
     // Checked after the body, so a bad request never uses up the student's quota.
-    const { denied } = await guardAI("generation");
+    // Quizzes aimed at chosen topics, a typed focus or her own notes are Pro only.
+    const topics = strings(body.topics, 15, 80);
+    const focus = typeof body.focus === "string" ? body.focus.trim().slice(0, 200) : "";
+    const { denied } = await guardAI("generation", undefined, topics.length > 0 || !!focus || body.fromNotes === true);
     if (denied) return denied;
     const count = Math.min(Math.max(num(body.count, 10), 1), 25);
     const sataCount = Math.min(Math.max(num(body.sataCount, 0), 0), count);
-    const topics = strings(body.topics, 15, 80);
     const studentNotes = typeof body.studentNotes === "string" ? body.studentNotes.trim().slice(0, 4000) : "";
     const { questions } = await generateJSON(
       QuizDraftSchema,
@@ -47,7 +49,7 @@ export async function POST(req: Request) {
       quizInstructions({
         count,
         sataCount,
-        focus: typeof body.focus === "string" ? body.focus.slice(0, 200) : undefined,
+        focus: focus || undefined,
         topics: topics.length ? topics : undefined,
         avoidStems: strings(body.avoidStems, 120, 300, true),
         course: typeof body.course === "string" ? body.course.slice(0, 60) : undefined,

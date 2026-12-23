@@ -58,14 +58,14 @@ export const COST_CAP_MICROS: Record<Plan, number> = {
 };
 
 /**
- * Count limits. On Free these set the one-time offer (1 lecture, 5 tutor questions, ever).
+ * Count limits. On Free these set the one-time offer (1 lecture, ever; the tutor is Pro only).
  * On Pro they are only a runaway backstop: the dollar cap above is what normally applies.
  * Keep in step with PRICING in src/lib/plans.ts.
  * "generation" = every other AI call: study guides, quiz batches, flashcards, photo add-ons, and each extra part of a big upload
  * (a 100 MB file can be about 50 parts, so keep these well above that).
  */
 export const SERVER_LIMITS: Record<Plan, Record<QuotaKind, number>> = {
-  free: { lecture: 1, tutor: 5, generation: 100 },
+  free: { lecture: 1, tutor: 0, generation: 100 },
   pro: { lecture: 300, tutor: 2000, generation: 3000 },
 };
 
@@ -181,7 +181,7 @@ const QUOTA_MESSAGES: Record<QuotaKind, Record<Plan, string>> = {
     pro: "You've reached this month's fair-use limit for uploads. It resets on the 1st.",
   },
   tutor: {
-    free: "You've used all 5 free tutor questions. Upgrade to Pro to keep asking.",
+    free: "The Ask My Notes tutor is part of Future RN Pro. Upgrade to ask as much as you like.",
     pro: "You've reached this month's fair-use limit for tutor questions. It resets on the 1st.",
   },
   generation: {
@@ -198,7 +198,7 @@ const COST_CAP_MESSAGES: Record<Plan, string> = {
 type SpendResult = {
   ok: boolean;
   plan: Plan;
-  reason?: "count" | "cost" | "burst" | "busy" | "upload";
+  reason?: "pro" | "count" | "cost" | "burst" | "busy" | "upload";
   slot?: string;
   uploadId?: string;
 };
@@ -208,7 +208,7 @@ type SpendResult = {
  * Also refuses once the real AI spend has reached the plan's dollar cap, or when the student already has
  * MAX_IN_FLIGHT requests running (their cost isn't known yet, so they could otherwise all pass the cap).
  */
-async function spendQuota(uid: string, email: string | null, kind: QuotaKind, claim?: UploadClaim): Promise<SpendResult> {
+async function spendQuota(uid: string, email: string | null, kind: QuotaKind, claim?: UploadClaim, proOnly = false): Promise<SpendResult> {
   const ref = userDoc(uid);
   return adminDb().runTransaction(async (tx) => {
     const snap = await tx.get(ref);
@@ -217,6 +217,7 @@ async function spendQuota(uid: string, email: string | null, kind: QuotaKind, cl
     const usage = usageNow(p.usage, plan);
     const field = USAGE_FIELD[kind];
     const now = Date.now();
+    if (proOnly && plan !== "pro") return { ok: false, plan, reason: "pro" };
     if (!p.unlimited && usage.costMicros >= COST_CAP_MICROS[plan]) return { ok: false, plan, reason: "cost" };
     if (!p.unlimited && usage[field] >= SERVER_LIMITS[plan][kind]) return { ok: false, plan, reason: "count" };
     const burst = p.burst && now - p.burst.start < BURST_WINDOW_MS ? { ...p.burst } : { start: now, count: 0 };
@@ -269,9 +270,9 @@ export type Guard = { denied: Response; uploadId?: undefined } | { denied: null;
 /**
  * Call in every AI route, after checking the request body. Returns { denied } with a Response to send back
  * (not signed in / over quota / too busy), or { denied: null } to carry on. For uploads it also returns the
- * id of a newly opened upload (see UploadClaim).
+ * id of a newly opened upload (see UploadClaim). proOnly = this request uses a Pro feature, so Free is refused.
  */
-export async function guardAI(kind: QuotaKind, claim?: UploadClaim): Promise<Guard> {
+export async function guardAI(kind: QuotaKind, claim?: UploadClaim, proOnly = false): Promise<Guard> {
   if (!firebaseConfigured()) {
     if (openWithoutAccounts()) return { denied: null };
     console.error("AI refused: Firebase isn't configured on this server (check the FIREBASE_* environment variables).");
@@ -284,11 +285,14 @@ export async function guardAI(kind: QuotaKind, claim?: UploadClaim): Promise<Gua
     };
   }
   try {
-    const { ok, plan, reason, slot, uploadId } = await spendQuota(user.uid, user.email, kind, claim);
+    const { ok, plan, reason, slot, uploadId } = await spendQuota(user.uid, user.email, kind, claim, proOnly);
     if (ok) {
       // Runs once the response has been sent (or the stream has ended or been cancelled).
       if (slot) after(() => releaseSlot(user.uid, slot));
       return { denied: null, uploadId };
+    }
+    if (reason === "pro") {
+      return { denied: Response.json({ error: "This is part of Future RN Pro. Upgrade to unlock it.", code: "pro_only" }, { status: 402 }) };
     }
     if (reason === "burst") {
       return {
