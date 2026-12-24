@@ -23,6 +23,11 @@ Read this first, then README.md and RESEARCH.md.
 - **UI v2 (matches the "Nursely App Brief" artifact)**: Fredoka headings + Nunito body, cream page with pastel corner blobs, sidebar as a solid pastel band, page header band in a complementary pastel, 3px plum outlines with solid offset shadows (`card-cute`, `btn-pink`, `btn-soft`), colour-blocked guide sections (`pastel-*` classes), bubbly quiz options and flashcards.
 - Next: test with real lectures from several courses (OB, Peds, Psych) and tune `src/lib/prompts.ts` from what comes out.
 
+## Where things stand (December 24, 2026)
+- `main` is live on www.nursely.me. PR #9 (paywall) and PR #10 (Lecture Story, exam mode and more) are both merged and deployed. Details are in the last two sections of this file.
+- Still to do: make one real card purchase (never tested), and read Lecture Stories made from a few real lectures (the feature was only tested with a stand-in for the Claude API).
+- Left out on purpose: memes and reaction pictures. Not built: video or audio upload (needs a paid transcription service), importing Anki decks.
+
 ## Stack
 - Next.js 15 (App Router) + React 19 + Tailwind 4, TypeScript.
 - Lecture data lives in the browser (IndexedDB via Dexie): `src/lib/db.ts`. Accounts and the paid plan live on the server (Firebase + Stripe, see "Accounts & payments" below).
@@ -36,7 +41,7 @@ Read this first, then README.md and RESEARCH.md.
 - **Database** (Firestore): `users/{uid}` = email, plan, billingCycle, stripeCustomerId, stripeSubscriptionId, subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, usage {period, lectures, tutorMessages, generations}, createdAt, updatedAt. `stripeCustomers/{customerId}` = { uid }, so webhooks always find the student. Rules in `firebase/firestore.rules`: a student can read only their own `users` doc, nobody writes from the browser; the server uses the Admin SDK.
 - **Fixes made while moving**: quotas are spent and refunded in Firestore transactions (no double-spend from two tabs; refunds never cross into a new month); the Stripe customer is made with an idempotency key (two quick clicks on Upgrade no longer make two customers); the account row is made on first use (no database trigger needed, works on the free Spark plan).
 - **Where "Pro" comes from**: `/api/me` reads the account. `useStudentProfile()` (`plans.ts`) takes `plan`, `billingCycle`, `signedIn` and `email` from there, never from localStorage; `updateProfile` can't set plan. Name, school, theme and streaks stay per-device in localStorage.
-- **Server-side limits** (`src/lib/account.ts`, `guardAI`): every AI route (`/api/extract|guide|fullguide|quiz|flashcards|chat`) needs a signed-in student and uses a monthly quota: new lectures (free 1 / Pro 35), tutor messages (5 / 300), other generations (30 / 1000). A failed upload is refunded. Without Firebase keys (local dev) these checks are skipped.
+- **Server-side limits** (`src/lib/account.ts`, `guardAI`): every AI route (`/api/extract|guide|fullguide|quiz|flashcards|chat`) needs a signed-in student and uses a monthly quota: new lectures (free 1 / Pro 35), tutor messages (0 / 300; the tutor is Pro only since December 24), other generations (30 / 1000). A failed upload is refunded. Without Firebase keys (local dev) these checks are skipped.
 - **Page guard**: `middleware.ts` sends visitors without the `__session` cookie from /calendar, /library, /review, /cards, /upload, /account, /folder to /login (it only checks the cookie is there; the server routes check it properly). /lecture and /quiz stay open (they only show what's saved in that browser). The webhook path skips `APP_PASSWORD`.
 - **Node 22.11 quirk**: `next.config.ts` bundles `firebase-admin`, `jwks-rsa` and `jose` (`transpilePackages`), because jose 6 can't be `require()`d on Node 22.11. Can go once Node is 22.12+.
 - **Stripe** (`src/lib/stripe.ts`, `src/app/api/stripe/*`):
@@ -196,6 +201,12 @@ Only `src/lib/ai.ts` and `src/app/api/chat/route.ts` call Claude. To use Google'
 - Vercel Web Analytics (`src/components/SiteAnalytics.tsx`): page views only, no cookies. It drops everything after `?` and `#`
   (share links hold the whole quiz there) and hides lecture, quiz and folder ids. Keep that filter.
 - It records nothing until Web Analytics is turned on for the project in the Vercel dashboard and the site is deployed.
+
+## Paywall (December 24, 2026, PR #9)
+- **Free keeps:** one lecture ever (study guide, up to 20 questions, first 25 flashcards, its notes), 10 minutes of anatomy a day, 3 shared quizzes, the dosage page. PR #10 added one Lecture Story.
+- **Pro only:** tutor, Learn Mode, topic map, topic/focus/notes quizzes, extra AI decks, photos added later, Listen, Exam Review, Today/calendar, class folder tools, the all-flashcards and all-notes pages, the bear and daily chest.
+- `guardAI`'s `proOnly` flag enforces the main AI locks and the bear routes on the server. The 20-question cap, anatomy time, Listen and page locks are only enforced in the browser; the cost cap still limits Free AI use.
+- Students who were already Free lost the Pro tools. Nothing was deleted, and students who cancel can still open their saved lectures.
 
 ## Lecture Story, exam mode, slide pictures, Anki, transcripts (December 24, 2026, branch `feat/lecture-story-exam-mode`)
 Ideas taken from a competitor's ad. The user does **not** want memes, reaction pictures or meme-style wording anywhere.
