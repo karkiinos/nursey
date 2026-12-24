@@ -11,7 +11,8 @@ import { runJob, useJob } from "@/lib/jobs";
 import { schedule, previewIntervals, type Grade } from "@/lib/study";
 import { recordStudyActivity, useStudentProfile } from "@/lib/plans";
 import UpgradeModal from "./UpgradeModal";
-import { Cited } from "./Source";
+import { Cited, SlidePicture } from "./Source";
+import CardExplain from "./CardExplain";
 import { AutoSaveText, CardDialog, Highlightable } from "./StudyNotes";
 
 /** One lecture (lectureId), a set of lectures such as a class folder (lectureIds), or every card. */
@@ -37,6 +38,7 @@ export default function Flashcards({ lectureId, lectureIds, title = "Flashcards"
   const [cramIdx, setCramIdx] = useState(0);
   const [editing, setEditing] = useState<Card | null>(null);
   const [making, setMaking] = useState(false);
+  const [anki, setAnki] = useState<"" | "busy" | "failed">("");
   // Tapping the words flips the card too, unless she is selecting them to highlight.
   const flip = () => {
     if (window.getSelection()?.isCollapsed !== false) setFlipped(!flipped);
@@ -61,6 +63,19 @@ export default function Flashcards({ lectureId, lectureIds, title = "Flashcards"
     await runJob({ key: jobKey, title, doing: "Making new flashcards", done: "Your new flashcards are ready", href, estimateMs: 45_000 }, () =>
       lectureId ? generateCards(lectureId, 20) : generateCardsForLectures(lectureIds!, 20),
     );
+  };
+
+  const toAnki = async () => {
+    setAnki("busy");
+    try {
+      const lecture = await db.lectures.get(lectureId!);
+      const { downloadAnkiDeck } = await import("@/lib/anki");
+      await downloadAnkiDeck(lecture!, cards);
+      setAnki("");
+    } catch (e) {
+      console.warn("Couldn't make the Anki deck", e);
+      setAnki("failed");
+    }
   };
 
   if (!cards.length) {
@@ -112,6 +127,11 @@ export default function Flashcards({ lectureId, lectureIds, title = "Flashcards"
               + My own card
             </button>
           )}
+          {lectureId && (
+            <button onClick={() => void toAnki()} disabled={anki === "busy"} className="rounded-full btn-soft px-3.5 py-1 text-xs font-bold text-ink disabled:opacity-50">
+              {anki === "busy" ? "Packing your deck…" : "Download for Anki"}
+            </button>
+          )}
           {canMake && (
             <button
               onClick={() => (isPro ? void more() : setUpgradeOpen(true))}
@@ -124,6 +144,7 @@ export default function Flashcards({ lectureId, lectureIds, title = "Flashcards"
         </div>
       </div>
       {err && <p className="text-sm text-rose-600">{err}</p>}
+      {anki === "failed" && <p role="alert" className="text-sm text-rose-600">The Anki deck couldn&apos;t be made. Check your connection and try again.</p>}
 
       {browse ? (
         <div className="card-cute divide-y divide-brand-100 rounded-3xl">
@@ -167,6 +188,7 @@ export default function Flashcards({ lectureId, lectureIds, title = "Flashcards"
                 <div className="relative mx-auto mt-2 w-fit text-xs text-ink-mute">
                   <Cited text={card.source} lectureId={card.lectureId} />
                 </div>
+                {!card.mine && <div className="relative mt-3"><SlidePicture key={card.id} lectureId={card.lectureId} source={card.source} /></div>}
               </div>
             ) : (
               <div className="mt-7 flex items-center gap-2 text-sm font-semibold text-brand-700"><RotateCw size={16} /> Tap card to flip</div>
@@ -195,6 +217,7 @@ export default function Flashcards({ lectureId, lectureIds, title = "Flashcards"
               ))}
             </div>
           )}
+          {flipped && <CardExplain key={card.id} card={card} />}
           {flipped && (
             <div className="card-cute rounded-3xl p-4">
               <AutoSaveText

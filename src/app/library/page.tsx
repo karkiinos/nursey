@@ -3,6 +3,7 @@ import StudyDialog from "@/components/StudyDialog";
 import StudyBear from "@/components/StudyBear";
 import { useRef, useState } from "react";
 import { FolderPlus, ArrowUpRight } from "lucide-react";
+import LectureCover from "@/components/LectureCover";
 import { StudyToy } from "@/components/StudyArt";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -279,7 +280,7 @@ export default function LibraryPage() {
                 {list.map((l) => (
                   <div key={l.id} className="library-item group rounded-3xl p-5">
                     <Link href={`/lecture/${l.id}`} className="flex min-w-0 flex-1 items-center gap-3">
-                      <StudyToy name="notes" size={45} />
+                      <LectureCover lectureId={l.id} ready={l.status === "ready"} />
                       <div className="min-w-0 flex-1">
                       <div className="flex items-start justify-between gap-2">
                         <div className="font-bold leading-snug text-brand-950 group-hover:text-brand-700">{l.title}</div>

@@ -12,6 +12,7 @@ import { courseBadgeClass } from "@/lib/plans";
 import { ProGate } from "@/components/Paywall";
 import { Md, SourceProvider } from "@/components/Source";
 import { EstimatedProgress } from "@/components/Progress";
+import ExamChoice, { PRACTICE, toExam } from "@/components/ExamChoice";
 import Flashcards from "@/components/Flashcards";
 import { InProgressQuizzes, QuizSetup } from "@/components/LectureTabs";
 
@@ -258,6 +259,7 @@ function WholeClassQuiz({ folder, lectures }: { folder: Folder; lectures: Lectur
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
   const ids = lectures.map((l) => l.id).filter((id) => !skipped.includes(id));
+  const [mode, setMode] = useState(PRACTICE);
   const unfinished = useLiveQuery(
     async () => (await db.attempts.filter((a) => !a.finishedAt && a.folderId === folder.id).toArray()).sort((a, b) => b.startedAt - a.startedAt),
     [folder.id],
@@ -311,13 +313,14 @@ function WholeClassQuiz({ folder, lectures }: { folder: Folder; lectures: Lectur
           ))}
         </div>
       </div>
+      <ExamChoice value={mode} onChange={setMode} count={count} />
       {err && <p className="text-sm text-rose-600">{err}</p>}
       <button
         disabled={!ids.length || !!busy}
-        onClick={() => go("quiz", () => startExamReview(ids, count, `${folder.name} · class quiz`, folder.id))}
+        onClick={() => go("quiz", () => startExamReview(ids, count, `${folder.name} · class ${mode.exam ? "exam" : "quiz"}`, folder.id, toExam(mode, count)))}
         className="btn-pink w-full rounded-full py-3 text-sm font-bold disabled:opacity-40"
       >
-        {busy === "quiz" ? "Opening your class quiz…" : `Start ${count}-question class quiz ✨`}
+        {busy === "quiz" ? "Opening your class quiz…" : `Start ${count}-question class ${mode.exam ? "exam" : "quiz ✨"}`}
       </button>
       <button
         disabled={!ids.length || !!busy}

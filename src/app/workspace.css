@@ -358,7 +358,7 @@
 }
 .study-tabs {
   display: grid;
-  grid-template-columns: repeat(8, minmax(0,1fr));
+  grid-template-columns: repeat(9, minmax(0,1fr));
   padding: 7px;
   border-radius: 23px;
 }
@@ -406,7 +406,7 @@
 .guide-section .tile-butter { --tint: var(--color-butter); }
 .guide-section .border-2 { border-width: 1px; }
 @container (max-width: 885px) {
-  .study-tabs { grid-template-columns: repeat(4, minmax(0,1fr)); }
+  .study-tabs { grid-template-columns: repeat(3, minmax(0,1fr)); }
   .study-tabs button { flex-direction: row; }
   .guide-tips { grid-template-columns: 1fr; }
 }

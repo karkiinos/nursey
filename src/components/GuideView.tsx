@@ -532,7 +532,7 @@ function speechChunks(text: string, max = 160): string[] {
 }
 
 /** Reads the guide aloud with the device's built-in voices, highlighting each paragraph. */
-function Listen({ sections }: { sections: { title: string; paras: Para[] }[] }) {
+export function Listen({ sections }: { sections: { title: string; paras: Para[] }[] }) {
   const { isPro } = useStudentProfile();
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [voice, setVoice] = useState("");

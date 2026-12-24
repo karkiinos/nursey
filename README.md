@@ -34,6 +34,10 @@ Nursly is engineered from the ground up around how nursing faculty actually writ
   - Unseen questions come first, then missed ones; flagged questions are permanently removed.
   - **Review Missed** replay mode, **Topic Map** (*Solid* / *Getting there* / *Needs work*), and **Quiz My Gaps**.
 - **Learn Mode:** Master one lecture topic at a time (Clinical Pearl → Rapid Recall Cards → NCLEX Judgment Check).
+- **Lecture Story:** The lecture retold in short, plain-word chapters with the original slides shown where they help. Can be read aloud.
+- **Exam Mode:** Any quiz without answers until it is handed in, with an optional clock and a grid to skip around and mark questions.
+- **See the Slide:** Answers and flashcards show the slide they came from. Decks download as Anki files.
+- **Class Transcripts:** Paste what the professor said and it becomes part of the guide and quizzes.
 - **Spaced-Repetition Flashcards:** SM-2 scheduling (*Again / Hard / Good / Easy*) per lecture or across all lectures.
 - **Ask My Notes (Grounded Clinical Tutor):** Chat tutor that answers strictly from your uploaded slides, builds comparison tables, and cites slide numbers.
 - **Today & Exam Calendar:** Track syllabus exam dates, link lectures to each exam, and see daily countdowns.

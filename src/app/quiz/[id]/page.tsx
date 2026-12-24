@@ -9,7 +9,10 @@ import { buildQuiz, isBuildingQuiz, isCorrect, startMissed } from "@/lib/study";
 import { CJMM_LABEL } from "@/lib/labels";
 import { recordStudyActivity, useStudentProfile } from "@/lib/plans";
 import { encodeSharedQuiz } from "@/lib/share";
-import { Cited, SourceProvider } from "@/components/Source";
+import ExamPlayer from "@/components/ExamPlayer";
+import QuestionGrid from "@/components/QuestionGrid";
+import HighYieldBadge from "@/components/HighYieldBadge";
+import { Cited, SlidePicture, SourceProvider } from "@/components/Source";
 import UpgradeModal from "@/components/UpgradeModal";
 import { Highlightable, QuizNotes } from "@/components/StudyNotes";
 import QuestionTutor from "@/components/QuestionTutor";
@@ -42,7 +45,8 @@ function Quiz({ id }: { id: string }) {
 
   // Resume where she left off.
   useEffect(() => {
-    if (attempt && questions && idx === 0 && !checked) {
+    // An exam (ExamPlayer) looks after its own place, and only ends when it is handed in.
+    if (attempt && !attempt.exam && questions && idx === 0 && !checked) {
       const firstOpen = questions.findIndex((q) => !(q.id in attempt.answers));
       if (firstOpen > 0) setIdx(firstOpen);
       // Everything so far is answered and more are coming: wait for the next one.
@@ -67,13 +71,19 @@ function Quiz({ id }: { id: string }) {
   // She was waiting for one more question, but the quiz turned out complete: show the results.
   const waiting = !!questions?.length && idx >= questions.length;
   const finished = !!attempt?.finishedAt;
+  const exam = !!attempt?.exam;
   useEffect(() => {
-    if (!waiting || building || finished) return;
+    if (exam || !waiting || building || finished) return;
     void db.attempts.update(id, { finishedAt: Date.now() });
     setShowReview(true);
-  }, [id, waiting, building, finished]);
+  }, [id, exam, waiting, building, finished]);
 
   if (!attempt || !questions) return null;
+  if (exam && !finished) {
+    // Every question is written before the exam opens, so the clock and the question count are right from the start.
+    if (attempt.build) return <BuildingQuiz attempt={attempt} onFinish={questions.length ? () => void db.attempts.update(id, { build: undefined }) : undefined} />;
+    return <ExamPlayer attempt={attempt} questions={questions} back={attempt.folderId ? `/folder/${attempt.folderId}` : attempt.kind === "review" ? "/review" : `/lecture/${attempt.lectureIds[0]}?tab=quiz`} />;
+  }
   if (attempt.build && !attempt.finishedAt && idx >= questions.length) {
     return <BuildingQuiz attempt={attempt} onFinish={questions.length ? () => void db.attempts.update(id, { finishedAt: Date.now(), build: undefined }) : undefined} />;
   }
@@ -136,6 +146,7 @@ function Quiz({ id }: { id: string }) {
             {q.type === "sata" ? "Select all that apply" : "Multiple choice"}
           </span>
           <span className="rounded-full border-[1.5px] border-line bg-lilac px-3 py-1 font-extrabold text-ink">{q.topic}</span>
+          <HighYieldBadge question={q} />
         </div>
         <p className="text-xl font-semibold leading-relaxed tracking-tight text-ink">{q.stem}</p>
         {q.type === "sata" && !/select all/i.test(q.stem) && <p className="mt-2 text-sm font-extrabold text-brand-700">Select all that apply.</p>}
@@ -181,6 +192,7 @@ function Quiz({ id }: { id: string }) {
                 <span className="font-black">📌 From your lecture:</span> <Cited text={q.lecture_fact} lectureId={q.lectureId} />
               </p>
             )}
+            <SlidePicture lectureId={q.lectureId} source={q.source} />
             <p><span className="font-black">Nursing concept:</span> {q.concept}</p>
             <p><span className="font-black">Test-taking tip:</span> {q.tip}</p>
             <p className="flex flex-wrap gap-1.5 pt-1 text-xs font-bold text-ink-soft">
@@ -220,6 +232,8 @@ function BuildingQuiz({ attempt, onFinish }: { attempt: Attempt; onFinish?: () =
   const build = attempt.build!;
   const lectureId = attempt.lectureIds[0];
   const ready = attempt.questionIds.length;
+  const exam = !!attempt.exam;
+  const what = exam ? "exam" : "quiz";
   const back = attempt.folderId ? `/folder/${attempt.folderId}` : build.lectures ? "/review" : `/lecture/${lectureId}?tab=quiz`;
   const [waitingSince] = useState(() => Date.now());
 
@@ -234,7 +248,7 @@ function BuildingQuiz({ attempt, onFinish }: { attempt: Attempt; onFinish?: () =
         {build.error ? (
           <div className="text-center">
             <div className="text-4xl">😿</div>
-            <h1 className="mt-2 text-2xl text-ink">{ready ? "The rest of the quiz hit a snag" : "The quiz hit a snag"}</h1>
+            <h1 className="mt-2 text-2xl text-ink">{ready ? `The rest of the ${what} hit a snag` : `The ${what} hit a snag`}</h1>
             <p className="mt-2 rounded-2xl bg-peach px-4 py-3 text-sm text-ink">{build.error}</p>
             <div className="mt-5 flex justify-center gap-3">
               <button onClick={() => void buildQuiz(attempt.id)} className="btn-pink rounded-full px-5 py-2.5 text-sm">
@@ -242,7 +256,7 @@ function BuildingQuiz({ attempt, onFinish }: { attempt: Attempt; onFinish?: () =
               </button>
               {onFinish ? (
                 <button onClick={onFinish} className="btn-soft rounded-full px-5 py-2.5 text-sm">
-                  See my results
+                  {exam ? `Take it with ${ready} questions` : "See my results"}
                 </button>
               ) : (
                 <Link href={back} className="btn-soft rounded-full px-5 py-2.5 text-sm">
@@ -255,9 +269,11 @@ function BuildingQuiz({ attempt, onFinish }: { attempt: Attempt; onFinish?: () =
           <>
             <div className="mb-6 text-center">
               <StudyBear reading className="mx-auto mb-4 w-32" />
-              <h1 className="mt-2 text-2xl text-ink">{ready ? "You're fast! More questions are coming" : `Writing your ${build.count}-question ${build.lectures ? "exam review" : "quiz"}`}</h1>
+              <h1 className="mt-2 text-2xl text-ink">{ready && !exam ? "You're fast! More questions are coming" : `Writing your ${build.count}-question ${exam ? "exam" : build.lectures ? "exam review" : "quiz"}`}</h1>
               <p className="mt-1 text-sm text-ink-soft">
-                {ready ? (
+                {exam ? (
+                  "It opens when every question is ready, so the clock is fair. You can use the rest of Nursely while you wait. We'll tell you when you can start."
+                ) : ready ? (
                   "The next ones are being checked against your slides. They open here by themselves."
                 ) : (
                   <>
@@ -267,7 +283,7 @@ function BuildingQuiz({ attempt, onFinish }: { attempt: Attempt; onFinish?: () =
                 )}
               </p>
             </div>
-            <EstimatedProgress startedAt={ready ? waitingSince : attempt.startedAt} estimateMs={FIRST_QUESTIONS_MS} messages={QUIZ_MESSAGES} />
+            <EstimatedProgress startedAt={ready && !exam ? waitingSince : attempt.startedAt} estimateMs={exam ? Math.max(FIRST_QUESTIONS_MS, build.count * 6_000) : FIRST_QUESTIONS_MS} messages={QUIZ_MESSAGES} />
           </>
         )}
       </div>
@@ -356,7 +372,7 @@ function Results({ attemptId, questions, onRetakeMissed }: { attemptId: string; 
         <StudyBear className="mx-auto mb-4 w-32" />
         <div className="mt-1 text-sm text-ink-soft">{attempt.title}</div>
         <div className="mt-1 text-5xl font-extrabold text-brand-700">{pct}%</div>
-        <div className="mt-1 text-sm text-ink-soft">{right} of {answered.length} correct</div>
+        <div className="mt-1 text-sm text-ink-soft">{right} of {answered.length} correct{attempt.exam?.startedAt && attempt.finishedAt ? ` · ${Math.max(1, Math.round((attempt.finishedAt - attempt.exam.startedAt) / 60_000))} min` : ""}</div>
         <div className="mt-5 flex flex-wrap justify-center gap-2">
           {missed > 0 && (
             <button onClick={() => void retakeMissed()} className="btn-pink rounded-2xl px-4 py-2 text-sm font-bold">
@@ -412,24 +428,43 @@ function Results({ attemptId, questions, onRetakeMissed }: { attemptId: string; 
         </div>
       )}
 
+      {attempt.exam && (
+        <div className="card-cute rounded-3xl p-5">
+          <h3 className="mb-1 font-bold text-brand-900">Your exam</h3>
+          <p className="mb-3 text-xs text-ink-soft">Green is right, orange is wrong or blank. Tap one to see why.</p>
+          <QuestionGrid
+            states={answered.map((q) => (attempt.correct[q.id] ? "right" : "wrong"))}
+            marked={answered.map((q) => !!attempt.exam?.marked?.includes(q.id))}
+            current={answered.findIndex((q) => q.id === open)}
+            onPick={(i) => {
+              setOpen(answered[i].id);
+              requestAnimationFrame(() => document.getElementById(`answer-${answered[i].id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+            }}
+          />
+        </div>
+      )}
+
       <div className="space-y-2">
         {answered.map((q, n) => {
           const ok = attempt.correct[q.id];
           const picked = attempt.answers[q.id] || [];
           return (
-            <div key={q.id} className="card-cute rounded-2xl">
+            <div key={q.id} id={`answer-${q.id}`} className="card-cute scroll-mt-4 rounded-2xl">
               <button onClick={() => setOpen(open === q.id ? null : q.id)} className="flex w-full items-start gap-3 p-4 text-left">
                 <span>{ok ? "✅" : "❌"}</span>
                 <span className="flex-1 text-sm text-brand-900"><span className="text-ink-mute">{n + 1}.</span> {q.stem}</span>
               </button>
               {open === q.id && (
                 <div className="space-y-2 border-t border-brand-100 p-4 text-sm">
+                  <HighYieldBadge question={q} />
+                  {!picked.length && <p className="font-bold text-ink-soft">You left this one blank.</p>}
                   {q.options.map((o, i) => (
                     <div key={i} className={`rounded-xl px-3 py-2 ${o.correct ? "bg-emerald-50" : picked.includes(i) ? "bg-rose-50" : "bg-brand-50/50"}`}>
                       <div className="font-semibold">{o.correct ? "✓ " : picked.includes(i) ? "✗ " : ""}{o.text}</div>
                       <div className="mt-0.5 text-ink-soft"><Cited text={o.rationale} lectureId={q.lectureId} /></div>
                     </div>
                   ))}
+                  <SlidePicture lectureId={q.lectureId} source={q.source} />
                   <p><span className="font-bold">Concept:</span> {q.concept}</p>
                   <p><span className="font-bold">Tip:</span> {q.tip}</p>
                 </div>

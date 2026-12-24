@@ -8,6 +8,7 @@ import { db } from "@/lib/db";
 import { createLecture, isImage } from "@/lib/client";
 import { fileProblem } from "@/lib/uploadParts";
 import { lecturesUsed, courseBadgeClass, NURSING_COURSES, useStudentProfile } from "@/lib/plans";
+import TranscriptBox from "@/components/TranscriptBox";
 import Paywall from "@/components/Paywall";
 
 const ACCEPT = ".pdf,.pptx,.ppsx,.docx,.txt,.md,image/*";
@@ -29,6 +30,7 @@ function Upload() {
   const [files, setFiles] = useState<File[]>([]);
   const [course, setCourse] = useState("Med-Surg");
   const [title, setTitle] = useState("");
+  const [transcript, setTranscript] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [drag, setDrag] = useState(false);
@@ -60,7 +62,7 @@ function Upload() {
     if (!files.length) return;
     setBusy(true);
     try {
-      const id = await createLecture(files, course.trim() || "Med-Surg", title.trim() || undefined, folderId || undefined);
+      const id = await createLecture(files, course.trim() || "Med-Surg", title.trim() || undefined, folderId || undefined, transcript);
       router.push(`/lecture/${id}`);
     } catch (e) {
       setError((e as Error).message);
@@ -190,6 +192,15 @@ function Upload() {
           </select>
         </label>
       )}
+
+      <details>
+        <summary className="cursor-pointer text-sm font-medium text-ink-soft">
+          Add what your professor said <span className="text-ink-mute">(optional transcript)</span>
+        </summary>
+        <div className="mt-2">
+          <TranscriptBox value={transcript} onChange={setTranscript} />
+        </div>
+      </details>
 
       {account.loaded && (
         <p className="text-xs text-ink-soft">

@@ -3,6 +3,7 @@ import { db, uid, type Lecture, type Question, type Card } from "./db";
 import { buildParts, fileProblem, partsSig, MAX_TOTAL_UPLOAD_BYTES, type UploadPart } from "./uploadParts";
 import { sameStem } from "./quality";
 import { beginJob, dropJob, endJob, jobReady, setLiveText } from "./jobs";
+import { transcriptCount, transcriptNotes } from "./transcript";
 import type { Guide, GenQuestion, GenCard, Coverage } from "./schemas";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -208,7 +209,7 @@ export async function isLectureRunning(id: string) {
 }
 
 /** Full pipeline for a new lecture: store files -> transcribe -> study guide and first questions together -> flashcards. */
-export async function createLecture(files: File[], course: string, title?: string, folderId?: string) {
+export async function createLecture(files: File[], course: string, title?: string, folderId?: string, transcript?: string) {
   const problem = files.map(fileProblem).find(Boolean);
   if (problem) throw new Error(problem);
   if (files.reduce((n, f) => n + f.size, 0) > MAX_TOTAL_UPLOAD_BYTES) {
@@ -225,6 +226,7 @@ export async function createLecture(files: File[], course: string, title?: strin
     customTitle: Boolean(title),
     course: course || "Med-Surg",
     ...(folderId ? { folderId } : {}),
+    ...(transcript?.trim() ? { transcript: transcript.trim() } : {}),
     createdAt: Date.now(),
     status: "processing",
     statusText: "Reading your nursing lecture (slides, tables & photos)…",
@@ -260,7 +262,9 @@ async function processLecture(id: string, prepared: { blob: Blob; name: string; 
   let lec = (await db.lectures.get(id))!;
   if (!lec.notes) {
     const { notes, title: aiTitle } = await readFiles(id, prepared);
-    await db.lectures.update(id, { notes, title: title || aiTitle, readParts: undefined });
+    const said = lec.transcript ? transcriptNotes(lec.transcript, MAX_NOTES_CHARS - notes.length - 100) : "";
+    // The transcript now lives in the notes, so the pasted copy isn't kept twice.
+    await db.lectures.update(id, { notes: said ? `${notes}\n\n${said}` : notes, title: title || aiTitle, readParts: undefined, transcript: undefined });
     lec = (await db.lectures.get(id))!;
   }
   // The guide and the first questions are written at the same time, so neither waits for the other.
@@ -310,7 +314,7 @@ export async function firstQuestionsComing(id: string) {
 /** "Slides 3-5, Photo 2" -> Set { "slide 3", "slide 4", "slide 5", "photo 2" } */
 function markersIn(text: string) {
   const out = new Set<string>();
-  for (const m of text.matchAll(/\b(Slide|Page|Photo)s?\s+((?:\d+|\s|,|&|and|to|[-–—])+)/gi)) {
+  for (const m of text.matchAll(/\b(Slide|Page|Photo|Transcript)s?\s+((?:\d+|\s|,|&|and|to|[-–—])+)/gi)) {
     for (const r of m[2].matchAll(/(\d+)(?:\s*(?:[-–—]|to)\s*(\d+))?/g)) {
       const from = Number(r[1]);
       const to = Math.min(r[2] ? Number(r[2]) : from, from + 300);
@@ -385,6 +389,26 @@ export async function addPhotos(id: string, files: File[]) {
         await db.lectures.update(id, { photoCount: start - 1 + prepared.length, notes });
       });
       await buildGuide(id);
+    } catch (e) {
+      error = e;
+    }
+  });
+  if (error) throw error;
+  if (!ran) throw new Error("This lecture is still being worked on. Try again in a moment.");
+}
+
+/** Adds what the professor said to a lecture she already has, then rewrites the study guide with it. No AI reads it first. */
+export async function addTranscript(id: string, raw: string) {
+  let error: unknown;
+  const ran = await workOn(id, async () => {
+    try {
+      const { notes } = (await db.lectures.get(id))!;
+      const said = transcriptNotes(raw, MAX_NOTES_CHARS - notes.length - 100, transcriptCount(notes) + 1);
+      if (!said) throw new Error(notes.length > NOTES_BUDGET - 3_000 ? "This lecture is already as long as one lecture can be." : "There are no words in that transcript.");
+      await db.lectures.update(id, { notes: `${notes.trim()}\n\n${said}\n` });
+      await buildGuide(id).catch((e) => {
+        throw new Error(`Your transcript is saved, but the study guide couldn't be rewritten: ${(e as Error).message}`);
+      });
     } catch (e) {
       error = e;
     }
@@ -501,7 +525,7 @@ async function generateBatch(lectureId: string, count: number, sataCount: number
 
 /** Every "## [Slide 4]" style marker in the notes, in order. */
 function sourceMarkers(notes: string) {
-  return [...new Set([...notes.matchAll(/^##\s*\[(Slide|Page|Photo)\s+(\d+)\]/gim)].map((m) => `${m[1]} ${m[2]}`))];
+  return [...new Set([...notes.matchAll(/^##\s*\[(Slide|Page|Photo|Transcript)\s+(\d+)\]/gim)].map((m) => `${m[1]} ${m[2]}`))];
 }
 
 /** Tells the quiz writer which topics/slides are under-tested and which facts are used up. */
@@ -518,7 +542,7 @@ function buildCoverage(lec: Lecture, existing: Question[]): Coverage {
   const cited = new Set<string>();
   for (const q of live) {
     const text = `${q.source} ${q.options.map((o) => o.rationale).join(" ")}`;
-    for (const m of text.matchAll(/\b(Slide|Page|Photo)s?\s+(\d+)/gi)) {
+    for (const m of text.matchAll(/\b(Slide|Page|Photo|Transcript)s?\s+(\d+)/gi)) {
       cited.add(`${m[1][0].toUpperCase()}${m[1].slice(1).toLowerCase()} ${m[2]}`);
     }
   }
@@ -560,12 +584,11 @@ export function shuffle<T>(a: T[]): T[] {
 
 export const lectureLabel = (l: Lecture) => l.title;
 
-const fullGuideJobs = new Set<string>();
+const longJobs = new Set<string>();
 
-/** True while this browser tab is writing the full study guide for the lecture. */
-export function isWritingFullGuide(id: string) {
-  return fullGuideJobs.has(id);
-}
+/** True while this browser tab is writing it. */
+export const isWritingFullGuide = (id: string) => longJobs.has(`fullguide:${id}`);
+export const isWritingStory = (id: string) => longJobs.has(`story:${id}`);
 
 /**
  * Streams a long Markdown guide from /api/fullguide. The page shows it from liveKey as it arrives; save() stores the
@@ -611,46 +634,97 @@ async function streamGuide(liveKey: string, body: unknown, save: (text: string) 
   return text;
 }
 
+type LongKind = "fullguide" | "story";
+const LONG = {
+  fullguide: {
+    read: (l: Lecture) => ({ text: l.fullGuide, status: l.fullGuideStatus }),
+    save: (p: LongPatch) => ({
+      ...("text" in p ? { fullGuide: p.text } : {}),
+      ...("status" in p ? { fullGuideStatus: p.status } : {}),
+      ...("error" in p ? { fullGuideError: p.error } : {}),
+      ...("startedAt" in p ? { fullGuideStartedAt: p.startedAt } : {}),
+    }),
+    job: { doing: "Writing your full guide", done: "Your full guide is ready", tab: "guide", estimateMs: 150_000 },
+    cutOff: "This lecture is very long, so the full guide stopped here. Use the quick review and quizzes for the rest.",
+  },
+  story: {
+    read: (l: Lecture) => ({ text: l.story, status: l.storyStatus }),
+    save: (p: LongPatch) => ({
+      ...("text" in p ? { story: p.text } : {}),
+      ...("status" in p ? { storyStatus: p.status } : {}),
+      ...("error" in p ? { storyError: p.error } : {}),
+      ...("startedAt" in p ? { storyStartedAt: p.startedAt } : {}),
+    }),
+    job: { doing: "Writing your lecture story", done: "Your lecture story is ready", tab: "story", estimateMs: 75_000 },
+    cutOff: "This lecture is very long, so the story stopped here. The full guide covers every slide.",
+  },
+};
+type LongPatch = { text?: string; status?: Lecture["storyStatus"]; error?: string; startedAt?: number };
+
 /**
- * Writes the full (long-form) study guide. It streams in and is saved every
+ * Writes a long read (the full study guide or the lecture story). It streams in and is saved every
  * moment, so she can watch it appear, switch tabs, and come back.
  * Only one tab writes it (another tab open on the same lecture just watches), and if a rewrite fails
- * the previous finished guide comes back instead of being lost.
+ * the previous finished one comes back instead of being lost.
  */
-export async function writeFullGuide(id: string) {
-  if (fullGuideJobs.has(id)) return;
-  fullGuideJobs.add(id);
+async function writeLong(kind: LongKind, id: string) {
+  const key = `${kind}:${id}`;
+  const { read, save, job, cutOff } = LONG[kind];
+  if (longJobs.has(key)) return;
+  longJobs.add(key);
   try {
-    await onlyOneTab(`nursely-fullguide-${id}`, async () => {
+    await onlyOneTab(`nursely-${kind}-${id}`, async () => {
       const lec = await db.lectures.get(id);
       if (!lec) return;
-      const key = `fullguide:${id}`;
-      beginJob({ key, title: lec.title, doing: "Writing your full guide", done: "Your full guide is ready", href: `/lecture/${id}?tab=guide`, estimateMs: 150_000 });
-      const previous = lec.fullGuideStatus === "done" ? lec.fullGuide : undefined;
-      await db.lectures.update(id, { fullGuide: "", fullGuideStatus: "writing", fullGuideError: undefined, fullGuideStartedAt: Date.now() });
+      const { tab, ...words } = job;
+      beginJob({ key, title: lec.title, ...words, href: `/lecture/${id}?tab=${tab}` });
+      const before = read(lec);
+      const previous = before.status === "done" ? before.text : undefined;
+      const put = (p: LongPatch) => db.lectures.update(id, save(p));
+      await put({ text: "", status: "writing", error: undefined, startedAt: Date.now() });
       try {
-        let text = await streamGuide(key, { notes: lec.notes, course: lec.course }, (t) => db.lectures.update(id, { fullGuide: t }));
-        text = text.replace(
-          /\n*\[\[TRUNCATED\]\]\s*$/,
-          "\n\n> ⚠️ This lecture is very long, so the full guide stopped here. Use the quick review and quizzes for the rest.",
-        );
-        await db.lectures.update(id, { fullGuide: text, fullGuideStatus: "done" });
+        const text = await streamGuide(key, { notes: lec.notes, course: lec.course, ...(kind === "story" ? { style: "story" } : {}) }, (t) => put({ text: t }));
+        await put({ text: text.replace(/\n*\[\[TRUNCATED\]\]\s*$/, `\n\n> ⚠️ ${cutOff}`), status: "done" });
         endJob(key);
       } catch (e) {
         if (await db.lectures.get(id)) endJob(key, e);
         else dropJob(key);
-        await db.lectures.update(id, {
-          fullGuideStatus: "error",
-          fullGuideError: (e as Error).message,
-          ...(previous ? { fullGuide: previous } : {}),
-        });
+        await put({ status: "error", error: (e as Error).message, ...(previous ? { text: previous } : {}) });
       } finally {
         setLiveText(key, undefined);
       }
     });
   } finally {
-    fullGuideJobs.delete(id);
+    longJobs.delete(key);
   }
+}
+export const writeFullGuide = (id: string) => writeLong("fullguide", id);
+export const writeStory = (id: string) => writeLong("story", id);
+
+/** Asks the lecture's tutor one question and returns the whole answer. onText gets the answer so far. */
+export async function askTutor(notes: string, question: string, onText: (soFar: string) => void) {
+  const res = await fetch("/api/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ notes, messages: [{ role: "user", content: question }] }),
+    signal: timeoutSignal(),
+  });
+  if (!res.ok || !res.body) {
+    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(data.error || "The tutor isn't available right now. Please try again in a moment.");
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    text += decoder.decode(value, { stream: true });
+    onText(text);
+  }
+  const err = text.match(/\[Error: ([^\]]*)\]\s*$/);
+  if (err || !text.trim()) throw new Error(err?.[1] || "No answer came back. Please try again.");
+  return text.trim();
 }
 
 // ---------- Class folders ----------
