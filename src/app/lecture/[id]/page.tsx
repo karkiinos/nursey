@@ -1,6 +1,6 @@
 "use client";
 import StudyBear from "@/components/StudyBear";
-import { BookOpen, Brain, ListChecks, Layers, MessagesSquare, Network, NotebookPen, Paperclip } from "lucide-react";
+import { BookHeart, BookOpen, Brain, ListChecks, Layers, MessagesSquare, Network, NotebookPen, Paperclip } from "lucide-react";
 import { Component, Suspense, use, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -16,12 +16,14 @@ import { EstimatedProgress, FINISHING_MESSAGES, StepProgress } from "@/component
 import { StudyToy } from "@/components/StudyArt";
 import GuideView from "@/components/GuideView";
 import Flashcards from "@/components/Flashcards";
+import StoryView from "@/components/StoryView";
 import LearnMode from "@/components/LearnMode";
 import { QuizSetup, Topics, Tutor, Sources } from "@/components/LectureTabs";
 import { Highlightable, MyNotes } from "@/components/StudyNotes";
 
 const TABS = [
   ["guide", "Study guide", BookOpen],
+  ["story", "Story", BookHeart],
   ["learn", "Learn", Brain],
   ["quiz", "Quiz", ListChecks],
   ["cards", "Flashcards", Layers],
@@ -185,7 +187,7 @@ function Lecture({ id }: { id: string }) {
     if (startingQuiz.current) return;
     startingQuiz.current = true;
     try {
-      const open = await db.attempts.where("lectureIds").equals(id).filter((a) => !a.finishedAt && a.kind === "quiz").first();
+      const open = await db.attempts.where("lectureIds").equals(id).filter((a) => !a.finishedAt && !a.exam && a.kind === "quiz").first();
       router.push(`/quiz/${open?.id ?? (await startQuiz(id, 10, 3))}`);
     } finally {
       startingQuiz.current = false;
@@ -336,6 +338,7 @@ function Lecture({ id }: { id: string }) {
       ) : (
       <TabBoundary resetKey={tab}>
         {tab === "guide" && <Highlightable lectureId={id} from="Study guide"><GuideView lecture={lecture} /></Highlightable>}
+        {tab === "story" && <Highlightable lectureId={id} from="Story"><StoryView lecture={lecture} /></Highlightable>}
         {tab === "learn" && <Highlightable lectureId={id} from="Learn"><LearnMode lecture={lecture} /></Highlightable>}
         {tab === "quiz" && <QuizSetup lecture={lecture} />}
         {tab === "cards" && <Flashcards lectureId={id} title={lecture.title} href={`/lecture/${id}?tab=cards`} />}

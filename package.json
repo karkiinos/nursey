@@ -28,6 +28,7 @@
         "react-markdown": "^10.1.0",
         "remark-gfm": "^4.0.1",
         "server-only": "^0.0.1",
+        "sql.js": "^1.17.0",
         "stripe": "^23.3.0",
         "three": "^0.187.0",
         "zod": "^4.6.7"
@@ -38,6 +39,7 @@
         "@types/node": "^20",
         "@types/react": "^19",
         "@types/react-dom": "^19",
+        "@types/sql.js": "^1.16.1",
         "@types/three": "^0.187.0",
         "eslint": "^9",
         "eslint-config-next": "15.5.29",

@@ -5,11 +5,13 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, uid, topicStats, type Attempt, type Lecture, type StoredFile } from "@/lib/db";
-import { addPhotos, studentNotes } from "@/lib/client";
+import { addPhotos, addTranscript, studentNotes } from "@/lib/client";
 import { beginJob, dropJob, endJob, runJob, useJob } from "@/lib/jobs";
-import { startQuiz, startMissed, weakTopics } from "@/lib/study";
+import { finishExam, startQuiz, startMissed, weakTopics } from "@/lib/study";
 import { useStudentProfile, type GateFeature } from "@/lib/plans";
 import { Md } from "./Source";
+import ExamChoice, { PRACTICE, toExam } from "./ExamChoice";
+import TranscriptBox from "./TranscriptBox";
 import UpgradeModal from "./UpgradeModal";
 
 // ---------------------------------------------------------------- Quiz setup
@@ -20,6 +22,7 @@ export function QuizSetup({ lecture }: { lecture: Lecture }) {
   const [sata, setSata] = useState(3);
   const [focus, setFocus] = useState("");
   const [topics, setTopics] = useState<string[]>([]);
+  const [mode, setMode] = useState(PRACTICE);
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
   const [upgradeFeature, setUpgradeFeature] = useState<GateFeature | null>(null);
@@ -137,13 +140,15 @@ export function QuizSetup({ lecture }: { lecture: Lecture }) {
           />
         </label>
 
+        <ExamChoice value={mode} onChange={setMode} count={count} />
+
         {err && <p className="text-sm text-rose-600">{err}</p>}
         <button
           disabled={!!busy}
-          onClick={() => run("quiz", () => startQuiz(lecture.id, count, sata, { focus: focus || undefined, topics: topics.length ? topics : undefined }))}
+          onClick={() => run("quiz", () => startQuiz(lecture.id, count, sata, { focus: focus || undefined, topics: topics.length ? topics : undefined, exam: toExam(mode, count) }))}
           className="btn-pink w-full rounded-2xl py-3 text-sm font-bold disabled:opacity-50"
         >
-          {busy === "quiz" ? "Building your NCLEX quiz…" : "Start nursing quiz ✨"}
+          {busy === "quiz" ? "Building your NCLEX quiz…" : mode.exam ? "Start nursing exam" : "Start nursing quiz ✨"}
         </button>
       </div>
 
@@ -203,7 +208,7 @@ export function QuizSetup({ lecture }: { lecture: Lecture }) {
                   <li key={a.id}>
                     <Link href={`/quiz/${a.id}`} className="flex justify-between text-ink-soft hover:text-brand-700">
                       <span className="truncate">
-                        {new Date(a.startedAt).toLocaleDateString()} · {a.kind === "missed" ? "Missed" : a.kind === "gaps" ? "Gaps" : "Quiz"}
+                        {new Date(a.startedAt).toLocaleDateString()} · {a.exam ? "Exam" : a.kind === "missed" ? "Missed" : a.kind === "gaps" ? "Gaps" : "Quiz"}
                       </span>
                       <span className="font-bold text-brand-700">{answered ? Math.round((r / answered) * 100) : 0}%</span>
                     </Link>
@@ -232,14 +237,14 @@ export function InProgressQuizzes({ attempts }: { attempts: Attempt[] }) {
         {attempts.slice(0, 5).map((a) => {
           const answered = Object.keys(a.answers).length;
           const total = a.build ? a.build.count : a.questionIds.length;
-          const status = a.build ? (a.build.error ? "Couldn't finish building" : a.questionIds.length ? `${answered} of ${total} answered · more on the way` : "Still writing questions…") : `${answered} of ${total} answered`;
+          const status = a.build ? (a.build.error ? "Couldn't finish building" : a.questionIds.length && !a.exam ? `${answered} of ${total} answered · more on the way` : "Still writing questions…") : `${answered} of ${total} answered`;
           return (
             <li key={a.id} className="flex items-center gap-3 rounded-2xl border-[1.5px] border-line bg-white px-3 py-2.5">
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-extrabold text-ink">{a.title}</div>
                 <div className="flex items-center gap-2 text-xs font-semibold text-ink-soft">
                   {a.build && !a.build.error && <span className="bounce-dot inline-block text-brand-500">●</span>}
-                  {status} · {new Date(a.startedAt).toLocaleDateString()}
+                  {a.exam && "Exam · "}{status} · {new Date(a.startedAt).toLocaleDateString()}
                 </div>
                 {a.questionIds.length > 0 && total > 0 && (
                   <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-brand-50">
@@ -252,6 +257,11 @@ export function InProgressQuizzes({ attempts }: { attempts: Attempt[] }) {
               </Link>
               <button
                 onClick={() => {
+                  if (a.exam) {
+                    if (!confirm(answered ? "Hand in this exam now? Blank answers count as wrong." : "Discard this exam?")) return;
+                    void (answered ? finishExam(a.id) : db.attempts.delete(a.id));
+                    return;
+                  }
                   if (!confirm(answered ? "End this quiz now? It moves to Past quizzes with the answers you checked." : "Discard this quiz?")) return;
                   // Keep checked answers (they feed the topic map and missed-question review); drop empty quizzes.
                   if (answered) void db.attempts.update(a.id, { finishedAt: Date.now(), questionIds: a.questionIds.filter((q) => q in a.answers) });
@@ -558,6 +568,8 @@ export function Sources({ lecture }: { lecture: Lecture }) {
         </div>
       </div>
 
+      <AddTranscript lecture={lecture} />
+
       <div className="card-cute rounded-3xl p-5">
         <button onClick={() => setShowNotes(!showNotes)} className="font-bold text-brand-900">
           {showNotes ? "▾" : "▸"} What Nursely read from your slides
@@ -567,6 +579,38 @@ export function Sources({ lecture }: { lecture: Lecture }) {
       </div>
 
       {upgradeOpen && <UpgradeModal feature="more_photos" onClose={() => setUpgradeOpen(false)} />}
+    </div>
+  );
+}
+
+/** Adds what the professor said out loud to a lecture that is already here. */
+function AddTranscript({ lecture }: { lecture: Lecture }) {
+  const [text, setText] = useState("");
+  const jobKey = `transcript:${lecture.id}`;
+  const { busy, error } = useJob(jobKey);
+  const add = async () => {
+    const said = text;
+    const before = lecture.notes;
+    setText("");
+    await runJob(
+      { key: jobKey, title: lecture.title, doing: "Adding your transcript", done: "Your transcript is in the study guide", href: `/lecture/${lecture.id}?tab=sources`, estimateMs: 60_000 },
+      () => addTranscript(lecture.id, said),
+    );
+    // Give her words back only if they weren't kept, so she never pastes them twice.
+    if ((await db.lectures.get(lecture.id))?.notes === before) setText(said);
+  };
+  return (
+    <div className="card-cute rounded-3xl p-5">
+      <div className="font-bold text-brand-900">🎙️ What your professor said</div>
+      <p className="mb-3 text-xs text-ink-soft">
+        Add a transcript to catch what wasn&apos;t on the slides. Nursely rewrites the study guide with it, and new questions and answers can cite it.
+      </p>
+      <TranscriptBox value={text} onChange={setText} />
+      {busy && <p className="mt-2 text-sm text-amber-700">⏳ Adding it and updating the study guide. You can use other pages meanwhile.</p>}
+      {error && <p role="alert" className="mt-2 text-sm text-rose-600">{error}</p>}
+      <button disabled={busy || !text.trim()} onClick={() => void add()} className="btn-pink mt-3 rounded-xl px-4 py-2 text-xs font-bold disabled:opacity-50">
+        Add transcript
+      </button>
     </div>
   );
 }

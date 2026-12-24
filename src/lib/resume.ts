@@ -1,6 +1,6 @@
 "use client";
 import { db } from "./db";
-import { retryLecture, writeFolderGuide, writeFullGuide } from "./client";
+import { retryLecture, writeFolderGuide, writeFullGuide, writeStory } from "./client";
 import { buildQuiz } from "./study";
 
 /** Older than this, she has moved on: don't spend her AI allowance on it without asking. */
@@ -16,13 +16,14 @@ export async function resumeUnfinished() {
   checked = true;
   const recent = (at?: number) => !!at && Date.now() - at < RECENT_MS;
   const [lectures, attempts, folders] = await Promise.all([
-    db.lectures.filter((l) => l.status === "processing" || l.fullGuideStatus === "writing").toArray(),
+    db.lectures.filter((l) => l.status === "processing" || l.fullGuideStatus === "writing" || l.storyStatus === "writing").toArray(),
     db.attempts.filter((a) => !!a.build && !a.build.error && !a.finishedAt).toArray(),
     db.folders.filter((f) => f.guideStatus === "writing").toArray(),
   ]);
   for (const l of lectures) {
     if (l.status === "processing" && recent(l.stepAt)) void retryLecture(l.id);
     if (l.fullGuideStatus === "writing" && recent(l.fullGuideStartedAt)) void writeFullGuide(l.id);
+    if (l.storyStatus === "writing" && recent(l.storyStartedAt)) void writeStory(l.id);
   }
   for (const f of folders) if (recent(f.guideStartedAt)) void writeFolderGuide(f.id);
   // One at a time: each quiz already sends several requests at once.

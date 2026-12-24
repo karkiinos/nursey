@@ -315,6 +315,24 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 </button>
               </div>
               <ul className="mt-4 space-y-3 text-sm text-ink-soft">
+                <li className="tile tile-sky">
+                  <div className="font-extrabold text-ink">📖 Lecture Story</div>
+                  <div className="text-xs">
+                    Didn&apos;t click in class? Read or listen to your lecture in plain words, with your professor&apos;s slides.
+                  </div>
+                </li>
+                <li className="tile tile-butter">
+                  <div className="font-extrabold text-ink">⏱️ Exam mode</div>
+                  <div className="text-xs">
+                    Take any quiz like the real thing: timed, skip around, answers only at the end.
+                  </div>
+                </li>
+                <li className="tile tile-peach">
+                  <div className="font-extrabold text-ink">🖼️ See the slide</div>
+                  <div className="text-xs">
+                    Answers and flashcards now show the slide they came from. You can also download your cards for Anki.
+                  </div>
+                </li>
                 <li className="tile tile-mint">
                   <div className="font-extrabold text-ink">⏳ No more waiting around</div>
                   <div className="text-xs">

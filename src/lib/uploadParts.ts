@@ -55,7 +55,7 @@ async function canvasJpeg(canvas: HTMLCanvasElement, quality = 0.82): Promise<Ui
 type PdfJs = typeof import("pdfjs-dist/legacy/build/pdf.mjs");
 type PdfJsDoc = Awaited<ReturnType<PdfJs["getDocument"]>["promise"]>;
 
-async function openPdfJs(name: string, data: Uint8Array): Promise<PdfJsDoc> {
+export async function openPdfJs(name: string, data: Uint8Array): Promise<PdfJsDoc> {
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
   pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/legacy/build/pdf.worker.min.mjs", import.meta.url).toString();
   try {
@@ -158,7 +158,7 @@ async function shrink(bytes: Uint8Array, max: number): Promise<{ bytes: Uint8Arr
   }
 }
 
-async function openZip(name: string, data: Uint8Array): Promise<JSZipType> {
+export async function openZip(name: string, data: Uint8Array): Promise<JSZipType> {
   const JSZip = (await import("jszip")).default;
   try {
     return await JSZip.loadAsync(data);

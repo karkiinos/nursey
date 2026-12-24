@@ -107,7 +107,8 @@ export default function PricingPage() {
           <ul className="mt-6 flex-1 space-y-2.5 text-sm text-ink">
             <li>✓ <strong>1 full lecture upload</strong> (PDF, PPTX, Word, or photos)</li>
             <li>✓ Full nursing study guide (Meds, Labs, Priorities, NCLEX focus)</li>
-            <li>✓ Up to <strong>20 NCLEX-style questions</strong> (MC &amp; SATA) with every-option rationales</li>
+            <li>✓ <strong>Lecture Story</strong>: your lecture explained in plain words</li>
+            <li>✓ Up to <strong>20 NCLEX-style questions</strong> (MC &amp; SATA) with every-option rationales, in practice or exam mode</li>
             <li>✓ <strong>25 spaced-repetition flashcards</strong></li>
             <li>✓ Take up to <strong>3 shared classmate quizzes</strong></li>
             <li>✓ <strong>{FREE_VISUAL_MINUTES} minutes of anatomy practice</strong> every day</li>

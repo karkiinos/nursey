@@ -22,7 +22,7 @@ export const NURSING_SYSTEM = `You are Nursely, a nursing-school study partner b
 
 # Ground rules
 - The LECTURE MATERIAL in the conversation is your ONLY source of facts. Every question, answer, rationale, definition, and study-guide point must be supported by it. Never introduce drugs, lab values, doses, procedures, or facts the lecture does not contain. You may use universal nursing frameworks (ABCs, Maslow, nursing process, scope of practice, therapeutic communication) to reason, but the CONTENT being tested must come from the lecture.
-- Cite where something came from using the exact markers in the material, written like "Slide 12", "Page 4" or "Photo 2". If a point spans several, cite the main one. Never cite a marker that does not exist in the material.
+- Cite where something came from using the exact markers in the material, written like "Slide 12", "Page 4", "Photo 2", or "Transcript 3" (what the professor said in class). If a point spans several, cite the main one. Never cite a marker that does not exist in the material.
 - Use professional nursing-exam language: "the client", "the nurse", "assistive personnel (AP)", "LPN/LVN", "health care provider (HCP)", "requires immediate follow-up", "indicates understanding", "indicates a need for further teaching", "expected finding", "priority". Say "client", never "patient", in question stems.
 - Use clean clinical typography: K⁺, Na⁺, Mg²⁺, Ca²⁺, Cl⁻, SpO₂, PaCO₂, HCO₃⁻, ≥, ≤ (never "K+" or ">=").
 - Write for a NURSE at the bedside, not a physician: what the nurse assesses, monitors, holds, does independently, reports, teaches, delegates, and evaluates.
@@ -211,7 +211,7 @@ export function quizInstructions(opts: {
 2. trap: the trap pattern you will use.
 3. The question itself, built so that knowing lecture_fact is what gets it right. Distractors come from other facts in the same lecture.`,
     `Use each lecture fact at most once in this batch. Spread questions across different topics and slides. Use at least 5 different trap patterns per 10 questions. Almost every question must be "application" or "analysis".`,
-    `Also provide: topic (use the lecture's topic names), concept (the clinical takeaway, 1 sentence), tip (an exam strategy for this exact trap, 1 sentence), and source (the exact Slide/Page/Photo marker).`,
+    `Also provide: topic (use the lecture's topic names), concept (the clinical takeaway, 1 sentence), tip (an exam strategy for this exact trap, 1 sentence), and source (the exact Slide/Page/Photo/Transcript marker).`,
     `Before you output, check every question and rewrite any that fails:
 1. Does the student have to APPLY the lecture fact to a client situation (decide, prioritize, interpret, respond)? A scenario wrapped around "which of these are types/stages/parts of X" is still recall: rewrite it so the student must recognize that type/stage/part in a client's words or behaviour.
 2. Does the stem use one of the NCLEX stem formats?
@@ -279,7 +279,7 @@ export function reviewInstructions(questions: unknown[]) {
   return `You are now an independent nursing exam reviewer. You did NOT write the questions below; another writer did, and your job is to catch what they missed before a student sees it. Be strict: a wrong answer key or a fact that is not in the lecture can make a student fail a real exam.
 
 Check each question against the lecture material above, one by one. MUST FIX if any of these is true:
-1. WRONG FACT: the correct answer, a rationale, or a number (dose, value, age, time, threshold) does not match the lecture, or the cited Slide/Page/Photo does not contain that fact.
+1. WRONG FACT: the correct answer, a rationale, or a number (dose, value, age, time, threshold) does not match the lecture, or the cited Slide/Page/Photo/Transcript does not contain that fact.
 2. WRONG KEY: an option marked correct is not correct by the lecture, or an option marked incorrect is actually correct or defensible.
 3. TWO BEST ANSWERS (mc): a second option could also be defended as best from the lecture.
 4. RECALL IN DISGUISE: the student can answer by reciting a list or definition from a slide without applying it to the client situation.
@@ -323,6 +323,34 @@ Sections:
 - nclex_focus: the exact question styles the professor is likely to write from this lecture: name the scenario, the right move, and the tempting wrong answer students pick.
 - memory_tips: mnemonics from the lecture first; otherwise short hooks tied to its specific content.
 - topics: split the lecture into 3–10 topics in teaching order (1–2 for very short lectures), each with a short consistent name, a 1–2 sentence clinical summary, and the markers it spans.`;
+}
+
+/** Lecture Story: the lecture retold so it finally makes sense. Comes before the full guide in depth, not in detail. */
+export function storyInstructions(course?: string) {
+  return `Course: ${course || "Nursing"}.
+
+Write a LECTURE STORY: this lecture retold the way a kind, funny senior nursing student would explain it to a friend who sat through class and still doesn't get it. The goal is understanding, not coverage. A cram sheet and a full slide-by-slide guide already exist, so leave out minor details.
+
+Shape:
+- 4 to 7 short chapters in the order that makes the idea easiest to follow. Each starts with "## " and a plain, inviting title that says what clicks in it (like "## Why the water won't leave", not "## Pathophysiology"). No "# " title.
+- Each chapter is 120 to 220 words in short paragraphs (2 to 4 sentences each) with a blank line between them. Plain spoken sentences: it will also be read aloud. No bullet lists, no tables, no sub-headings.
+- Open the first chapter with a client or a moment the lecture itself supports, then keep asking and answering "so what happens next?". Link every chapter to the one before it: cause, then what the nurse sees, then what the nurse does and why.
+- End with one last chapter, "## The whole story in one breath": 3 to 5 sentences that retell the chain from start to finish.
+
+Slides:
+- Where seeing the original slide would help (a diagram, chart, table, picture or key list), put its marker alone on its own line in double square brackets, like [[Slide 4]] or [[Page 4]] or [[Photo 2]]. Use 3 to 8 in total, each at most once, right after the paragraph that talks about it. Only use Slide, Page or Photo markers that exist in the lecture. Never point at title, objectives or reference slides.
+
+Comparisons:
+- Give each hard idea one everyday comparison, in its own paragraph that starts exactly with "> 💡 **Picture it like this:** ". Say where the comparison stops working if it could mislead. A comparison is the only thing you may add that is not in the lecture, and it must contain no clinical facts.
+
+Accuracy:
+- Every clinical fact, number, drug, sign and nursing action comes from the lecture. Say the exact numbers and thresholds. Put the marker in parentheses at the end of the sentence, like (Slide 4).
+- If the lecture leaves a gap in the story, say so in a few words ("your slides don't say why") instead of filling it in.
+- Any person you describe has only details the lecture gives or that don't matter clinically. Never invent vitals, labs, doses or outcomes.
+
+Tone: warm and direct, "you" and "we". Light humor is fine, never about clients' suffering. No emoji except the 💡 line. No "In this lecture". **Bold** each key term the first time it matters.
+
+Output only the Markdown.`;
 }
 
 export const FLASHCARD_INSTRUCTIONS = (count: number, avoid: string[], course?: string) =>

@@ -36,6 +36,19 @@ export interface Lecture {
   fullGuideStatus?: "writing" | "done" | "error";
   fullGuideStartedAt?: number;
   fullGuideError?: string;
+  /** Lecture Story (Markdown): the lecture told in plain, friendly words, with [[Slide 4]] lines where a slide belongs. */
+  story?: string;
+  storyStatus?: "writing" | "done" | "error";
+  storyStartedAt?: number;
+  storyError?: string;
+  /** What the professor said in class, as she pasted it. Added to the notes once the slides are read. */
+  transcript?: string;
+}
+
+/** A small picture of a lecture's first page, for the library (null = it has none). */
+export interface Cover {
+  lectureId: string;
+  blob: Blob | null;
 }
 
 /** A class folder she names herself (e.g. "NURS 210 Med-Surg II") holding several lectures. */
@@ -90,6 +103,11 @@ export interface Attempt {
   finishedAt?: number;
   /** Set when the quiz was started from a class folder (back links return there). */
   folderId?: string;
+  /**
+   * Set for an exam: no answers, hints or tutor until it is handed in, and `correct` stays empty until then.
+   * startedAt = when she tapped Begin (the clock runs from there); marked = questions to come back to.
+   */
+  exam?: { minutes?: number; startedAt?: number; marked?: string[] };
   /** Present while the quiz's questions are still being written (in the background). questionIds fills up as they arrive. */
   build?: { lectureId: string; count: number; sataCount: number; focus?: string; topics?: string[]; fromNotes?: boolean; /** Exam review: every lecture it covers. */ lectures?: string[]; error?: string };
 }
@@ -105,6 +123,8 @@ export interface Card extends GenCard {
   lapses: number;
   /** Her own note on this card. */
   note?: string;
+  /** The tutor's explanation of this card, kept so it is only asked for once. */
+  explain?: string;
   /** True when she wrote the card herself. */
   mine?: boolean;
 }
@@ -158,6 +178,7 @@ export const db = new Dexie("nursey") as Dexie & {
   learnProgress: EntityTable<LearnProgress, "id">;
   sharedQuizzes: EntityTable<SharedQuizRecord, "id">;
   folders: EntityTable<Folder, "id">;
+  covers: EntityTable<Cover, "lectureId">;
 };
 
 db.version(1).stores({
@@ -238,6 +259,8 @@ db.version(5).upgrade(async (tx) => {
   }
 });
 
+db.version(6).stores({ covers: "lectureId" });
+
 export const uid = () => crypto.randomUUID();
 
 /** Changes the saved highlights in one step, so two quick edits can't overwrite each other. */
@@ -294,13 +317,14 @@ export async function moveLecture(lectureId: string, folderId: string | undefine
 }
 
 export async function deleteLecture(id: string) {
-  await db.transaction("rw", [db.lectures, db.files, db.questions, db.cards, db.chats, db.learnProgress, db.exams], async () => {
+  await db.transaction("rw", [db.lectures, db.files, db.covers, db.questions, db.cards, db.chats, db.learnProgress, db.exams], async () => {
     await db.lectures.delete(id);
     // Exams that listed it would otherwise try to quiz a lecture that's gone.
     await db.exams.toCollection().modify((e) => {
       if (e.lectureIds?.includes(id)) e.lectureIds = e.lectureIds.filter((x) => x !== id);
     });
     await db.files.where({ lectureId: id }).delete();
+    await db.covers.delete(id);
     // "Ask about this question" chats are stored under "quiz-q:<questionId>".
     const questionIds = await db.questions.where({ lectureId: id }).primaryKeys();
     await db.chats.where("lectureId").anyOf(questionIds.map((q) => `quiz-q:${q}`)).delete();

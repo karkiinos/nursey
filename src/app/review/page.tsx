@@ -9,6 +9,7 @@ import { db } from "@/lib/db";
 import { useSaved } from "@/lib/useSaved";
 import { startExamReview, startMissed } from "@/lib/study";
 import { courseBadgeClass, useStudentProfile } from "@/lib/plans";
+import ExamChoice, { PRACTICE, toExam } from "@/components/ExamChoice";
 import UpgradeModal from "@/components/UpgradeModal";
 import { InProgressQuizzes } from "@/components/LectureTabs";
 
@@ -29,6 +30,7 @@ export default function ExamReview() {
   const [picked, setPicked] = useState<string[]>([]);
   const [count, setCount] = useState(50);
   const [title, setTitle] = useState("");
+  const [mode, setMode] = useState(PRACTICE);
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
   const [upgradeOpen, setUpgradeOpen] = useState(false);
@@ -173,13 +175,14 @@ export default function ExamReview() {
               placeholder="Name your exam, e.g. Med-Surg II Exam 2"
               className="w-full rounded-xl border border-brand-200 bg-white px-3 py-2 text-sm"
             />
+            <ExamChoice value={mode} onChange={setMode} count={count} />
             {err && <p className="text-sm text-rose-600">{err}</p>}
             <button
               disabled={!picked.length || !!busy}
-              onClick={() => go("review", () => startExamReview(picked, count, title))}
+              onClick={() => go("review", () => startExamReview(picked, count, title, undefined, toExam(mode, count)))}
               className="btn-pink w-full rounded-full py-3 text-sm font-bold disabled:opacity-40"
             >
-              {busy === "review" ? "Opening your exam review…" : `Start ${count}-question exam review ✨`}
+              {busy === "review" ? "Opening your exam review…" : mode.exam ? `Start ${count}-question practice exam` : `Start ${count}-question exam review ✨`}
             </button>
             <button
               disabled={!picked.length || !!busy}

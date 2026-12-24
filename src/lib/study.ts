@@ -35,7 +35,8 @@ async function fillQuiz(id: string, build: NonNullable<Attempt["build"]>) {
           // The clock starts with the first questions; later ones must not move it (the tutor chat is tied to it).
           ...(a.questionIds.length ? {} : { startedAt: Date.now() }),
         });
-        jobReady(`quiz:${id}`);
+        // An exam opens once every question is written, so the clock is fair.
+        if (!a.exam) jobReady(`quiz:${id}`);
       }
       return count - a.questionIds.length - chosen.length;
     });
@@ -84,7 +85,7 @@ async function append(id: string, qs: Question[]) {
     const fresh = qs.map((q) => q.id).filter((q) => !a.questionIds.includes(q));
     if (fresh.length) {
       await db.attempts.update(id, { questionIds: [...a.questionIds, ...fresh], ...(a.questionIds.length ? {} : { startedAt: Date.now() }) });
-      jobReady(`quiz:${id}`);
+      if (!a.exam) jobReady(`quiz:${id}`);
     }
     return true;
   });
@@ -162,7 +163,7 @@ async function makeAttempt(kind: Attempt["kind"], title: string, lectureIds: str
  * and come back while it builds. The build lives in this module, not in a
  * component, so switching tabs or pages inside the app doesn't stop it.
  */
-export async function startQuiz(lectureId: string, count: number, sataCount: number, opts: { focus?: string; topics?: string[]; fromNotes?: boolean } = {}) {
+export async function startQuiz(lectureId: string, count: number, sataCount: number, opts: { focus?: string; topics?: string[]; fromNotes?: boolean; exam?: Attempt["exam"] } = {}) {
   const lec = (await db.lectures.get(lectureId))!;
   const label = opts.fromNotes ? `My notes: ${lec.title}` : opts.focus ? `Focus: ${opts.focus}` : opts.topics?.length ? `Topics: ${opts.topics.join(", ")}` : lec.title;
   const id = uid();
@@ -175,6 +176,7 @@ export async function startQuiz(lectureId: string, count: number, sataCount: num
     answers: {},
     correct: {},
     startedAt: Date.now(),
+    ...(opts.exam ? { exam: opts.exam } : {}),
     build: { lectureId, count, sataCount, focus: opts.focus, topics: opts.topics, fromNotes: opts.fromNotes },
   });
   void buildQuiz(id);
@@ -202,7 +204,7 @@ export async function buildQuiz(id: string) {
       const { error: _old, ...build } = a.build;
       void _old;
       const key = `quiz:${id}`;
-      const what = build.lectures ? "exam review" : "quiz";
+      const what = a.exam ? "exam" : build.lectures ? "exam review" : "quiz";
       beginJob({ key, title: a.title, doing: `Writing your ${what}`, done: `Your ${what} is ready`, href: `/quiz/${id}`, estimateMs: 45_000 + 2_500 * build.count });
       await db.attempts.update(id, { build, ...(a.questionIds.length ? {} : { startedAt: Date.now() }) });
       try {
@@ -253,7 +255,7 @@ export async function weakTopics(lectureId: string) {
 }
 
 /** Exam review: one quiz spread across several lectures. Opens right away and is written in the background. */
-export async function startExamReview(lectureIds: string[], count: number, title: string, folderId?: string) {
+export async function startExamReview(lectureIds: string[], count: number, title: string, folderId?: string, exam?: Attempt["exam"]) {
   // Skip lectures deleted since the exam was set up (otherwise the review fails after paying for the others).
   lectureIds = (await db.lectures.bulkGet(lectureIds)).filter((l) => !!l).map((l) => l!.id);
   if (!lectureIds.length) throw new Error("This exam has no lectures left. Link a lecture to it first.");
@@ -268,6 +270,7 @@ export async function startExamReview(lectureIds: string[], count: number, title
     correct: {},
     startedAt: Date.now(),
     ...(folderId ? { folderId } : {}),
+    ...(exam ? { exam } : {}),
     build: { lectureId: lectureIds[0], count, sataCount: Math.round(count * 0.3), lectures: lectureIds },
   });
   void buildQuiz(id);
@@ -277,6 +280,33 @@ export async function startExamReview(lectureIds: string[], count: number, title
 export function isCorrect(q: Question, selected: number[]) {
   const right = q.options.map((o, i) => (o.correct ? i : -1)).filter((i) => i >= 0);
   return right.length === selected.length && right.every((i) => selected.includes(i));
+}
+
+/** Hands in an exam: marks every question at once. Ones she left blank count as wrong, like on a real exam. */
+export async function finishExam(id: string) {
+  await db.transaction("rw", [db.attempts, db.questions], async () => {
+    const a = await db.attempts.get(id);
+    if (!a?.exam || a.finishedAt) return;
+    const answers: Attempt["answers"] = {};
+    const correct: Attempt["correct"] = {};
+    for (const q of await db.questions.bulkGet(a.questionIds)) {
+      if (!q || q.flagged) continue;
+      answers[q.id] = a.answers[q.id] ?? [];
+      correct[q.id] = isCorrect(q, answers[q.id]);
+    }
+    const { startedAt, minutes } = a.exam;
+    const now = Date.now();
+    // Time ran out while Nursely was closed: it ended then, not when she came back.
+    const finishedAt = startedAt && minutes ? Math.min(now, startedAt + minutes * 60_000) : now;
+    await db.attempts.update(id, { answers, correct, finishedAt, build: undefined });
+  });
+}
+
+/** Changes the exam's saved answers in one step, so quick taps can't overwrite each other. */
+export async function editExam(id: string, change: (a: Attempt) => void) {
+  await db.attempts.where("id").equals(id).modify((a) => {
+    if (a.exam && !a.finishedAt) change(a);
+  });
 }
 
 // ---------- Flashcards: SM-2 style spaced repetition (Anki-like) ----------

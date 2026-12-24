@@ -196,3 +196,14 @@ Only `src/lib/ai.ts` and `src/app/api/chat/route.ts` call Claude. To use Google'
 - Vercel Web Analytics (`src/components/SiteAnalytics.tsx`): page views only, no cookies. It drops everything after `?` and `#`
   (share links hold the whole quiz there) and hides lecture, quiz and folder ids. Keep that filter.
 - It records nothing until Web Analytics is turned on for the project in the Vercel dashboard and the site is deployed.
+
+## Lecture Story, exam mode, slide pictures, Anki, transcripts (December 24, 2026, branch `feat/lecture-story-exam-mode`)
+Ideas taken from a competitor's ad. The user does **not** want memes, reaction pictures or meme-style wording anywhere.
+- **Slide pictures** (`src/lib/slides.ts`, `SlidePicture` in `Source.tsx`): drawn on the device from the saved file, no AI. PDF pages are drawn whole with pdf.js. Browsers can't draw a PowerPoint slide, so there the slide's biggest picture is shown, or nothing. With two PDFs in one lecture "Page 4" is ambiguous, so nothing is shown rather than a wrong page. Used in quiz answers, results, flashcards, the story, the source popup and Anki decks. Library thumbnails are made once and kept in the `covers` table (Dexie version 6).
+- **Lecture Story** (tab `story`, `StoryView.tsx`, `storyInstructions` in `prompts.ts`): `/api/fullguide` with `style: "story"`. `writeLong` in `client.ts` now writes both the full guide and the story. Slides are `[[Slide 4]]` lines; numbers that aren't in the notes are dropped. Comparisons start with 💡 and are the only thing not taken from the lecture. Free students can write one; "Write a new story" and Listen are Pro.
+- **Exam mode** (`ExamPlayer.tsx`, `ExamChoice.tsx`, `QuestionGrid.tsx`, `attempt.exam`): `attempt.correct` stays empty until `finishExam`, because topic mastery and missed questions are counted from it. The exam opens only when every question is written. The clock runs from `exam.startedAt`, also while the site is closed.
+- **Anki** (`src/lib/anki.ts`): real `.apkg` made in the browser with sql.js. `public/sql-wasm-1.17.0.wasm` must match the installed sql.js version: copy it again (and rename it) when updating. Never change `MODEL_ID`. Checked with Anki's own Python library: imports cleanly, and a second import adds no doubles.
+- **Transcripts** (`src/lib/transcript.ts`): pasted text or .txt/.vtt/.srt, cleaned and added to the notes as `## [Transcript N]`, citable like slides. Audio and video files can't be uploaded: that needs a paid transcription service.
+- **High yield badge** (`src/lib/highYield.ts`): a question that matches one of the study guide's key points (same slide, same words). No AI.
+- **Explain this card** (`CardExplain.tsx`): uses the tutor quota, saved on the card.
+- Tested in the browser with a stand-in for the Claude API, so the story's real wording still needs a read with a few real lectures.

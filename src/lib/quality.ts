@@ -28,7 +28,7 @@ export function applyReviews<T>(questions: T[], reviews: Review[]): { kept: T[];
 const BANNED_OPTION_RE = /\b(all of the above|none of the above|both [a-d] and [a-d])\b/i;
 const ABSOLUTE_RE = /\b(always|never|only|all|none|every|completely)\b/i;
 const PURE_RECALL_RE = /^(what is|define|list the|which of the following is the definition|what class of drug is)\b/i;
-const CITATION_RE = /\b(Slide|Page|Photo)s?\s+\d+/i;
+const CITATION_RE = /\b(Slide|Page|Photo|Transcript)s?\s+\d+/i;
 
 // Boilerplate answer choices that make a quiz feel generic. Fine once in a
 // while as a distractor, but a question full of them isn't testing the lecture.
@@ -104,7 +104,7 @@ const DEFINITION_GLOSS_RE =
 
 export function validateQuizBatch(questions: Draft[], notes: string): GenQuestion[] {
   const validRefs = new Set<string>();
-  for (const m of notes.matchAll(/^##\s*\[(Slide|Page|Photo)\s+(\d+)\]/gim)) {
+  for (const m of notes.matchAll(/^##\s*\[(Slide|Page|Photo|Transcript)\s+(\d+)\]/gim)) {
     validRefs.add(`${m[1].toLowerCase()} ${m[2]}`);
   }
   const noteWords = new Set(words(notes, 5));
@@ -130,7 +130,7 @@ export function validateQuizBatch(questions: Draft[], notes: string): GenQuestio
       if (q.lecture_fact) {
         const factWords = words(q.lecture_fact, 5).filter((w) => !GENERIC_WORDS.has(w));
         const overlap = factWords.length ? factWords.filter((w) => noteWords.has(w)).length / factWords.length : 1;
-        const factNums = numbers(q.lecture_fact.replace(/\b(Slide|Page|Photo)s?\s+\d+/gi, ""));
+        const factNums = numbers(q.lecture_fact.replace(/\b(Slide|Page|Photo|Transcript)s?\s+\d+/gi, ""));
         const numHit = factNums.length ? factNums.filter((n) => noteNumbers.has(n)).length / factNums.length : 1;
         if (overlap < 0.35 && numHit < 0.5) return false;
       }
@@ -174,7 +174,7 @@ export function validateQuizBatch(questions: Draft[], notes: string): GenQuestio
 
       // 7. Bonus for citing an actual [Slide N] / [Page N] / [Photo N] from the lecture.
       if (validRefs.size > 0) {
-        const refMatch = q.source.match(/\b(Slide|Page|Photo)s?\s+(\d+)/i);
+        const refMatch = q.source.match(/\b(Slide|Page|Photo|Transcript)s?\s+(\d+)/i);
         if (refMatch && validRefs.has(`${refMatch[1].toLowerCase()} ${refMatch[2]}`)) quality += 15;
         else quality -= 10;
       }

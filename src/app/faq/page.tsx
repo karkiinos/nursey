@@ -33,6 +33,21 @@ const ALL_FAQS: { cat: Exclude<Category, "All">; q: string; a: string }[] = [
   },
   {
     cat: "Beyond the quiz",
+    q: "What is Lecture Story?",
+    a: "Your lecture explained in short chapters and plain words, with your professor's slides shown where they help. Everyday comparisons are marked with a 💡 so you can tell them from the facts, which all come from your lecture.",
+  },
+  {
+    cat: "Beyond the quiz",
+    q: "Can I practice under exam conditions?",
+    a: "Yes. Choose Exam when you start a quiz: no answers or hints until you hand it in, a clock if you want one, and a grid to skip around and mark questions to check again.",
+  },
+  {
+    cat: "Beyond the quiz",
+    q: "Can I use my flashcards in Anki?",
+    a: "Yes. Open a lecture's flashcards and tap Download for Anki. The slide each card came from is included when Nursely can show it.",
+  },
+  {
+    cat: "Beyond the quiz",
     q: "How does classmate quiz sharing work?",
     a: "Pro members can generate a share link from any quiz results page. Classmates can take the exact same questions with full rationales without uploading slides — and each student's score stays private.",
   },
