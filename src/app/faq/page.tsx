@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { PRICING } from "@/lib/plans";
+import { FREE_VISUAL_MINUTES, PRICING } from "@/lib/plans";
 
 type Category = "All" | "What it is" | "Beyond the quiz" | "Pricing" | "Accuracy" | "The app";
 
@@ -29,7 +29,7 @@ const ALL_FAQS: { cat: Exclude<Category, "All">; q: string; a: string }[] = [
   {
     cat: "Beyond the quiz",
     q: "What is Learn Mode?",
-    a: "Learn Mode teaches your lecture one topic at a time before you take a full quiz: Clinical Snapshot → Quick Recall Cards → NCLEX Clinical Check. Free accounts can try 2 topics per lecture; Pro unlocks every topic.",
+    a: "Learn Mode teaches your lecture one topic at a time before you take a full quiz: Clinical Snapshot → Quick Recall Cards → NCLEX Clinical Check. Learn Mode is part of Pro.",
   },
   {
     cat: "Beyond the quiz",
@@ -44,7 +44,7 @@ const ALL_FAQS: { cat: Exclude<Category, "All">; q: string; a: string }[] = [
   {
     cat: "Pricing",
     q: "What do I get on the Free Starter plan?",
-    a: "Your first full lecture is free forever with no credit card required: full nursing study guide, up to 20 NCLEX-style MC & SATA questions with every-option rationales, 25 flashcards, 2 Learn Mode topics, 5 Ask-My-Notes tutor chats, and up to 3 shared classmate quizzes.",
+    a: `Your first full lecture is free forever with no credit card required: full nursing study guide, up to 20 NCLEX-style MC & SATA questions with every-option rationales, and 25 flashcards. You also get ${FREE_VISUAL_MINUTES} minutes of anatomy practice a day and up to 3 shared classmate quizzes. Everything else is part of Pro.`,
   },
   {
     cat: "Pricing",

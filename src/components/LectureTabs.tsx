@@ -105,13 +105,13 @@ export function QuizSetup({ lecture }: { lecture: Lecture }) {
         {allTopics.length > 1 && (
           <div>
             <div className="mb-2 text-sm font-semibold text-brand-900">
-              Topics <span className="font-normal text-ink-mute">(none selected = whole lecture)</span>
+              Topics <span className="font-normal text-ink-mute">{isPro ? "(none selected = whole lecture)" : "🔒 Pro"}</span>
             </div>
             <div className="flex flex-wrap gap-2">
               {allTopics.map((t) => (
                 <button
                   key={t}
-                  onClick={() => setTopics(topics.includes(t) ? topics.filter((x) => x !== t) : [...topics, t])}
+                  onClick={() => !isPro ? setUpgradeFeature("custom_quiz") : setTopics(topics.includes(t) ? topics.filter((x) => x !== t) : [...topics, t])}
                   className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
                     topics.includes(t) ? "border-brand-500 bg-brand-100 text-brand-700" : "border-brand-200 bg-white text-ink-soft hover:bg-brand-50"
                   }`}
@@ -125,10 +125,12 @@ export function QuizSetup({ lecture }: { lecture: Lecture }) {
 
         <label className="block">
           <span className="text-sm font-semibold text-brand-900">
-            Focus on something specific <span className="font-normal text-ink-mute">(optional)</span>
+            Focus on something specific <span className="font-normal text-ink-mute">{isPro ? "(optional)" : "🔒 Pro"}</span>
           </span>
           <input
             value={focus}
+            readOnly={!isPro}
+            onClick={() => !isPro && setUpgradeFeature("custom_quiz")}
             onChange={(e) => setFocus(e.target.value)}
             placeholder='e.g. "potassium-wasting diuretics" or "delegation"'
             className="mt-1 w-full rounded-xl border border-brand-200 bg-white px-3 py-2 text-sm"
@@ -156,11 +158,14 @@ export function QuizSetup({ lecture }: { lecture: Lecture }) {
         </button>
 
         <button
-          disabled={!!busy || !hasNotes}
-          onClick={() => run("notes", () => startQuiz(lecture.id, 5, 1, { fromNotes: true }))}
+          disabled={!!busy || (isPro && !hasNotes)}
+          onClick={() => !isPro ? setUpgradeFeature("custom_quiz") : run("notes", () => startQuiz(lecture.id, 5, 1, { fromNotes: true }))}
           className="card-cute w-full rounded-3xl p-4 text-left transition hover:border-brand-300 disabled:opacity-50"
         >
-          <div className="font-bold text-brand-900">📝 Quiz me on my notes</div>
+          <div className="flex items-center justify-between font-bold text-brand-900">
+            <span>📝 Quiz me on my notes</span>
+            {!isPro && <span className="rounded-full bg-lavender-100 px-2 py-0.5 text-[10px] font-bold text-lavender-700">🔒 Pro</span>}
+          </div>
           <div className="text-xs text-ink-soft">{hasNotes ? "5 new questions on what you wrote and highlighted" : "Write or highlight something first"}</div>
         </button>
 
@@ -520,11 +525,11 @@ export function Sources({ lecture }: { lecture: Lecture }) {
         <div className="mb-1 flex flex-wrap items-center gap-2">
           <span className="font-bold text-brand-900">📸 Whiteboard photos &amp; screenshots</span>
           <div className="ml-auto flex gap-2">
-            <button disabled={busy} onClick={() => cam.current?.click()} className="rounded-xl btn-soft px-3 py-1.5 text-xs font-bold text-ink disabled:opacity-50">
+            <button disabled={busy} onClick={() => (isPro ? cam.current?.click() : setUpgradeOpen(true))} className="rounded-xl btn-soft px-3 py-1.5 text-xs font-bold text-ink disabled:opacity-50">
               📷 Take photo
             </button>
-            <button disabled={busy} onClick={() => pick.current?.click()} className="btn-pink rounded-xl px-3 py-1.5 text-xs font-bold disabled:opacity-50">
-              + Add images
+            <button disabled={busy} onClick={() => (isPro ? pick.current?.click() : setUpgradeOpen(true))} className="btn-pink rounded-xl px-3 py-1.5 text-xs font-bold disabled:opacity-50">
+              + Add images{!isPro && " 🔒"}
             </button>
           </div>
         </div>

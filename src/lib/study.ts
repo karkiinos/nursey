@@ -2,6 +2,7 @@
 import { db, uid, questionHistory, topicStats, type Attempt, type Card, type Question } from "./db";
 import { firstQuestionsComing, generateQuestions, onlyOneTab, shuffle } from "./client";
 import { beginJob, dropJob, endJob, jobReady } from "./jobs";
+import { newQuestionsAllowed } from "./plans";
 
 /**
  * Fills a quiz a few questions at a time, so the student can start on the first ones while the rest are written.
@@ -53,9 +54,11 @@ async function fillQuiz(id: string, build: NonNullable<Attempt["build"]>) {
     left = await add(await fresh(), false);
   }
   if (left > 0) {
-    const sata = Math.min(left, Math.round((sataCount / count) * left));
+    // Free stops at its question bank; after that the quiz is filled with ones she has seen.
+    const write = Math.min(left, await newQuestionsAllowed(await db.questions.where({ lectureId }).count()));
+    const sata = Math.min(write, Math.round((sataCount / count) * write));
     let gone = false;
-    await generateQuestions(lectureId, left, sata, { focus, topics, fromNotes }, async (rows) => {
+    if (write > 0) await generateQuestions(lectureId, write, sata, { focus, topics, fromNotes }, async (rows) => {
       await add(shuffle(rows), false);
       const a = await db.attempts.get(id);
       gone = !a || !!a.finishedAt;

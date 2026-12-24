@@ -16,9 +16,9 @@ import { useInsideAnotherApp } from "@/lib/inApp";
 import { NurseyLogo } from "./Navbar";
 
 /** Where to go after logging in. Only ever a page on this site (never another website). */
-function nextPath() {
+function nextPath(home: string) {
   const n = new URLSearchParams(window.location.search).get("next");
-  if (!n) return "/calendar";
+  if (!n) return home;
   try {
     const url = new URL(n, window.location.origin);
     const path = url.pathname + url.search + url.hash;
@@ -27,7 +27,7 @@ function nextPath() {
   } catch {
     // Not a real address.
   }
-  return "/calendar";
+  return home;
 }
 
 /** Set while Google sends the student away and back (redirect login), so the page knows to finish it. */
@@ -87,8 +87,9 @@ export default function AuthCard({ initialMode }: { initialMode: "login" | "sign
       const derived = userEmail.split("@")[0].replace(/[._-]+/g, " ");
       updateProfile({ name: derived.charAt(0).toUpperCase() + derived.slice(1) || "Future RN" });
     }
-    await refreshAccount();
-    router.push(nextPath());
+    const { plan } = await refreshAccount();
+    // Today is Pro only, so Free students start in their library.
+    router.push(nextPath(plan === "pro" ? "/calendar" : "/library"));
     router.refresh();
   };
 

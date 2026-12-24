@@ -104,15 +104,14 @@ export default function ExamReview() {
                 See Pro
               </button>
               <Link
-                href="/calendar"
+                href="/library"
                 className="rounded-full btn-soft px-4 py-2 text-xs font-bold text-ink"
               >
-                Back to Today
+                Back to Library
               </Link>
             </div>
           </div>
 
-          <p className="text-xs text-ink-mute">Quizzing one lecture at a time stays free, as usual.</p>
         </div>
       ) : (
         /* Full Interactive Multi-Lecture Exam Review Builder (Pro) */

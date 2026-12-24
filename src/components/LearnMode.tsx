@@ -5,14 +5,12 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db, type Lecture, type Question } from "@/lib/db";
 import { isCorrect } from "@/lib/study";
 import { CJMM_LABEL } from "@/lib/labels";
-import { recordStudyActivity, useStudentProfile } from "@/lib/plans";
+import { recordStudyActivity } from "@/lib/plans";
 import { Cited } from "./Source";
-import UpgradeModal from "./UpgradeModal";
 
 const LETTERS = "ABCDEFGH";
 
 export default function LearnMode({ lecture }: { lecture: Lecture }) {
-  const { isPro } = useStudentProfile();
   const topics = lecture.guide?.topics || [];
   const questions = useLiveQuery(() => db.questions.where({ lectureId: lecture.id }).filter((q) => !q.flagged).toArray(), [lecture.id]) || [];
   const cards = useLiveQuery(() => db.cards.where({ lectureId: lecture.id }).toArray(), [lecture.id]) || [];
@@ -27,16 +25,11 @@ export default function LearnMode({ lecture }: { lecture: Lecture }) {
   const [checked, setChecked] = useKept(`nursely_learn:${lecture.id}:checked`, false);
   const [rightCount, setRightCount] = useKept(`nursely_learn:${lecture.id}:rightCount`, 0);
   const [finished, setFinished] = useKept(`nursely_learn:${lecture.id}:finished`, false);
-  const [upgradeOpen, setUpgradeOpen] = useState(false);
 
   const progMap = new Map(progress.map((p) => [p.topic, p]));
   const masteredCount = topics.filter((t) => progMap.get(t.name)?.completed).length;
 
-  const openTopic = (name: string, index: number) => {
-    if (!isPro && index >= 2) {
-      setUpgradeOpen(true);
-      return;
-    }
+  const openTopic = (name: string) => {
     setActiveTopic(name);
     setStep(1);
     setCardIdx(0);
@@ -76,7 +69,6 @@ export default function LearnMode({ lecture }: { lecture: Lecture }) {
         <div className="space-y-2.5">
           {topics.map((t, idx) => {
             const p = progMap.get(t.name);
-            const locked = !isPro && idx >= 2;
             const topicQs = questions.filter((q) => q.topic === t.name).length;
             const topicCards = cards.filter((c) => c.topic === t.name).length;
             return (
@@ -92,11 +84,6 @@ export default function LearnMode({ lecture }: { lecture: Lecture }) {
                         Mastered 💗
                       </span>
                     )}
-                    {locked && (
-                      <span className="rounded-full bg-lavender-100 px-2 py-0.5 text-[11px] font-bold text-lavender-700">
-                        🔒 Pro
-                      </span>
-                    )}
                   </div>
                   <p className="mt-0.5 text-sm text-ink-soft">{t.summary}</p>
                   <div className="mt-1 text-xs text-ink-mute">
@@ -104,21 +91,15 @@ export default function LearnMode({ lecture }: { lecture: Lecture }) {
                   </div>
                 </div>
                 <button
-                  onClick={() => openTopic(t.name, idx)}
-                  className={`rounded-xl px-4 py-2 text-sm font-bold transition ${
-                    locked
-                      ? "border border-lavender-200 bg-lavender-50 text-lavender-700 hover:bg-lavender-100"
-                      : "btn-pink"
-                  }`}
+                  onClick={() => openTopic(t.name)}
+                  className="btn-pink rounded-xl px-4 py-2 text-sm font-bold transition"
                 >
-                  {locked ? "Unlock ✨" : p?.completed ? "Review again" : "Start lesson →"}
+                  {p?.completed ? "Review again" : "Start lesson →"}
                 </button>
               </div>
             );
           })}
         </div>
-
-        {upgradeOpen && <UpgradeModal feature="learn_mode" onClose={() => setUpgradeOpen(false)} />}
       </div>
     );
   }

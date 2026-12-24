@@ -1,6 +1,6 @@
 import { currentUser, getProfile } from "@/lib/account";
 import { firebaseConfigured } from "@/lib/firebase/admin";
-import { ensureStripeCustomer, PRICE_LOOKUP, siteUrl, stripe, stripeConfigured } from "@/lib/stripe";
+import { ensureStripeCustomer, findLiveSubscription, PRICE_LOOKUP, siteUrl, stripe, stripeConfigured, syncSubscription } from "@/lib/stripe";
 
 /** Starts Stripe Checkout for Future RN Pro. Body: { cycle: "monthly" | "yearly" }. Returns { url }. */
 export async function POST(req: Request) {
@@ -24,6 +24,12 @@ export async function POST(req: Request) {
     if (!price) return Response.json({ error: "Pro price not found in Stripe. Run scripts/stripe-setup.mjs." }, { status: 500 });
 
     const customerId = await ensureStripeCustomer(user.uid, user.email, profile.stripeCustomerId);
+    // Already paying but Nursely missed it (a lost webhook): switch Pro on instead of charging twice.
+    const live = await findLiveSubscription(customerId);
+    if (live) {
+      await syncSubscription(live);
+      return Response.json({ error: "You're already on Future RN Pro. Refresh the page to see it.", code: "already_pro" }, { status: 409 });
+    }
     const base = siteUrl(req);
     const session = await s.checkout.sessions.create({
       mode: "subscription",

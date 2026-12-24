@@ -17,11 +17,12 @@ export async function POST(req: Request) {
       return Response.json({ error: "Invalid lecture notes payload." }, { status: 400 });
     }
     // Checked after the body, so a bad request never uses up the student's quota.
-    const { denied } = await guardAI("generation");
+    // lectureTitles present = a class guide across every lecture in a folder, which is Pro only.
+    const isClassGuide = Array.isArray(lectureTitles) && lectureTitles.length > 0;
+    const { denied } = await guardAI("generation", undefined, isClassGuide);
     if (denied) return denied;
     const courseName = typeof course === "string" ? course.slice(0, 60) : undefined;
-    // lectureTitles present = a class guide across every lecture in a folder.
-    const instructions = Array.isArray(lectureTitles) && lectureTitles.length
+    const instructions = isClassGuide
       ? classGuideInstructions(courseName, lectureTitles.slice(0, 40).map((t) => String(t).slice(0, 120)))
       : fullGuideInstructions(courseName);
     const stream = streamFromLecture(notes, instructions, "medium");

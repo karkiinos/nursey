@@ -43,6 +43,17 @@ export async function ensureStripeCustomer(uid: string, email: string | null, ex
   return after?.stripeCustomerId ?? customer.id;
 }
 
+/** The customer's subscription that is in good standing, if there is one. A failed look-up is logged and never blocks a new checkout. */
+export async function findLiveSubscription(customerId: string): Promise<Stripe.Subscription | null> {
+  try {
+    const { data } = await stripe().subscriptions.list({ customer: customerId, status: "all", limit: 20 });
+    return data.find((s) => isProStatus(s.status)) ?? null;
+  } catch (err) {
+    console.error("looking up existing subscriptions failed", err);
+    return null;
+  }
+}
+
 /** Copies a Stripe subscription onto the student's account. The single place plan changes happen. */
 export async function syncSubscription(sub: Stripe.Subscription) {
   const customerId = typeof sub.customer === "string" ? sub.customer : sub.customer.id;

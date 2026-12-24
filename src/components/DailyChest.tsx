@@ -13,10 +13,10 @@ const PAGES = ["/calendar", "/library"];
 /** Pops the daily chest up by itself on the first visit of the day. */
 export default function DailyChest({ path }: { path: string }) {
   const { chestReady } = useBear();
-  const { profile, hydrated } = useStudentProfile();
+  const { profile, hydrated, isPro } = useStudentProfile();
   const [open, setOpen] = useState(false);
   // New students answer "Where did you hear about Nursely?" first.
-  const ready = chestReady && hydrated && PAGES.includes(path) && !(profile.signedIn && !profile.heardFrom);
+  const ready = isPro && chestReady && hydrated && PAGES.includes(path) && !(profile.signedIn && !profile.heardFrom);
 
   useEffect(() => {
     if (!ready || open) return;

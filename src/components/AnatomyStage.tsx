@@ -14,7 +14,7 @@ import { FREE_VISUAL_MINUTES, useStudentProfile } from "@/lib/plans";
 import { setShowWord, useShowWord } from "@/lib/showWord";
 import { setSound, sounds, useSoundOn } from "@/lib/sound";
 import { saveScore } from "@/lib/visual";
-import { countSecond, finishCounting, minutesText, secondsLeft, useSecondsLeft } from "@/lib/visualTime";
+import { AWAY_MS, countSecond, finishCounting, minutesText, secondsLeft, useSecondsLeft } from "@/lib/visualTime";
 
 export type Mode = "learn" | "type" | "find";
 interface Step {
@@ -26,7 +26,6 @@ interface Step {
 }
 
 /** No key, tap or move for this long: she's away, so the free minutes stop counting. */
-const AWAY_MS = 40_000;
 
 function shuffle<T>(list: readonly T[]) {
   const out = [...list];
@@ -327,7 +326,7 @@ function TimeUp({ right, onClose }: { right: number; onClose: () => void }) {
       <StudyBear className="stage-bear" />
       <h1 className="font-display text-3xl font-extrabold text-ink">That&apos;s your {FREE_VISUAL_MINUTES} free minutes for today</h1>
       <p className="mt-2 text-ink-soft">
-        {right > 0 ? `You just got ${right} right. ` : ""}Come back tomorrow for {FREE_VISUAL_MINUTES} more, or keep going now with Pro. You can still explore the 3D body as much as you like.
+        {right > 0 ? `You just got ${right} right. ` : ""}Come back tomorrow for {FREE_VISUAL_MINUTES} more, or keep going now with Pro.
       </p>
       <div className="mt-6 flex flex-wrap justify-center gap-2.5">
         <button type="button" autoFocus className="btn-pink rounded-full px-7 text-sm font-bold" onClick={() => setUpgrade(true)}>Get unlimited practice</button>

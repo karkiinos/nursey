@@ -9,7 +9,8 @@ import { db, deleteLecture, moveLecture, type Lecture as LectureRow } from "@/li
 import { isLectureRunning, retryLecture } from "@/lib/client";
 import { useKept } from "@/lib/kept";
 import { startQuiz } from "@/lib/study";
-import { courseBadgeClass } from "@/lib/plans";
+import { courseBadgeClass, useStudentProfile, type GateFeature } from "@/lib/plans";
+import { ProGate } from "@/components/Paywall";
 import { SourceProvider } from "@/components/Source";
 import { EstimatedProgress, FINISHING_MESSAGES, StepProgress } from "@/components/Progress";
 import { StudyToy } from "@/components/StudyArt";
@@ -30,6 +31,8 @@ const TABS = [
   ["sources", "Sources", Paperclip],
 ] as const;
 type Tab = (typeof TABS)[number][0];
+/** The free lecture is its study guide, quiz and first deck. These tabs are Pro only. */
+const PRO_TABS: Partial<Record<Tab, GateFeature>> = { learn: "learn_mode", ask: "tutor_limit", topics: "topic_map" };
 
 class TabBoundary extends Component<{ children: ReactNode; resetKey: string }, { hasError: boolean }> {
   state = { hasError: false };
@@ -168,6 +171,7 @@ function Lecture({ id }: { id: string }) {
   const tab = followLink && asked ? asked : savedTab;
   const lecture = useLiveQuery(() => db.lectures.get(id), [id]);
   const folders = useLiveQuery(() => db.folders.orderBy("createdAt").toArray(), []);
+  const { isPro, account } = useStudentProfile();
   const [editing, setEditing] = useState(false);
   const startingQuiz = useRef(false);
   const processing = lecture?.status === "processing";
@@ -312,7 +316,7 @@ function Lecture({ id }: { id: string }) {
         <nav className="card-cute study-tabs" aria-label="Lecture tools">
           {TABS.map(([k, label, Icon]) => (
             <button key={k} onClick={() => setTab(k)} aria-pressed={tab === k}>
-              <Icon size={21} strokeWidth={1.85} />{label}
+              <Icon size={21} strokeWidth={1.85} /><span>{label}{PRO_TABS[k] && account.loaded && !isPro && <span title="Pro feature"> 🔒</span>}</span>
             </button>
           ))}
         </nav>
@@ -320,7 +324,9 @@ function Lecture({ id }: { id: string }) {
 
       <FinishingBanner lecture={lecture} running={running} questionCount={questionCount} openQuiz={() => setTab("quiz")} />
 
-      {onTheWay ? (
+      {PRO_TABS[tab] && !isPro ? (
+        <ProGate feature={PRO_TABS[tab]}>{null}</ProGate>
+      ) : onTheWay ? (
         <section className="card-cute rounded-3xl px-6 py-10 text-center">
           <StudyBear reading className="mx-auto mb-4 w-32" />
           <h2 className="text-2xl">{tab === "cards" ? "Your flashcards are on the way" : "Your questions are on the way"}</h2>
